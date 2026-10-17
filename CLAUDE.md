@@ -3,13 +3,11 @@
 macOS theme switcher on Omarchy's theme format. The plan is in DESIGN.md, the user docs in
 README.md, and the Mac verification checklist in TESTING.md.
 
-## State (2026-10-18)
-- Engine (`Sources/UThemeKit`), CLI (`Sources/utheme`), 20+ adapters (incl. Zen, VSCodium, Zed) and 64 tests: built and
-  tested on Linux via `./scripts/linux-test.sh` (Docker `swift:6.1`).
-- Menu bar app (`Sources/UThemeApp`): written but **never compiled**. The first Mac pass
-  must build it and fix compile errors (TESTING.md §1).
-- Every "VERIFY" item (reload signals, accent liveness, VS Code local extension, …) is
-  unconfirmed until tested on a Mac.
+## State (2026-10-18, after the first Mac pass)
+- Engine, CLI, 20+ adapters and 72 tests pass on macOS 27 / Swift 6.4 (`swift test`) and on
+  Linux via `./scripts/linux-test.sh`.
+- Menu bar app compiles and launches; its UI (picker, settings, maker) hasn't been checked by
+  a person yet. See the results table in TESTING.md for what's verified and what's open.
 
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file

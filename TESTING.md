@@ -26,7 +26,7 @@ commit fixes as you go (small commits, plain messages).
 ```sh
 swift --version            # 5.9+ (Xcode 15+); macOS 14+
 swift build 2>&1 | tee /tmp/build.log
-swift test                 # expect: Executed 64 tests, with 0 failures
+swift test                 # expect: Executed 72 tests, with 0 failures
 ```
 
 - [ ] `swift build` succeeds. App compile errors: fix them, keep behaviour the same.
@@ -44,7 +44,7 @@ $U adapters                      # macOS rows present; apps detected via /Applic
 $U set tokyo-night               # "no integrations enabled yet"
 $U enable shell -y && $U set nord && tail -5 $UTHEME_HOME/.zshrc
 $U set gruvbox -n                # dry run shows a diff and changes nothing
-$U undo; $U current              # back to nord
+$U undo; $U current              # back to tokyo-night (the dry run isn't in history)
 $U new --from-image /System/Library/Desktop\ Pictures/*.heic --name Test 2>/dev/null || \
   $U new --accent '#ff6b9d' --name Test
 $U doctor
@@ -160,13 +160,21 @@ comments and your own settings:
 
 ## Results
 
+Mac pass 2026-10-18: macOS 27.0.1 (26A434), Swift 6.4, M2 Pro, two displays. No Screen
+Recording permission, so colours were checked by asking the terminal for its background
+(OSC 11) from inside a real window, plus file/defaults comparisons. Items that need a
+person looking at the screen are marked **eyes**.
+
 | Section | Result | Notes / fixes made |
 |---|---|---|
-| 1 build + tests | | |
-| 2 CLI | | |
-| 3 app bundle | | |
-| 4 picker | | |
-| 5 integrations | | (one line per VERIFY item) |
-| 6 settings / auto / maker | | |
-| 7 safety | | |
-| 8 robustness | | |
+| 1 build + tests | ✅ | App compiled after one fix: `main.swift` top-level AppKit calls need `MainActor.assumeIsolated` under Swift 6. One Linux-only-green test failed on macOS: folder import broke because `FileManager`'s URL enumerator returns `/private/var/…` for `/var/…` (fixed with the path enumerator). 64 → 72 tests, all passing. |
+| 2 CLI | ✅ | All steps as described. The checklist's "undo → back to nord" was wrong (the dry run isn't history; undo goes to tokyo-night) and is fixed above. `.heic` wallpapers no longer live in `/System/Library/Desktop Pictures` top level on macOS 27 (there's an `iMac Blue.heic` one level down). CLI now prints why an enable was refused (it used to say ✓ for a read-only config). |
+| 3 app bundle | ✅ / eyes | Builds, ad-hoc signed, LSUIElement. Bundled CLI finds its resources with `.build` moved away. Welcome window opens on first run with 13 detected integrations; Review Changes shows the exact diffs and `defaults` commands. Menu bar item present (`utheme: Nord`). Icon look: eyes. SwiftUI buttons/checkboxes have no accessibility labels (VoiceOver can't name them). |
+| 4 picker | eyes | Not verified: the popover is transient, and the ⌃⌥⌘T keystroke sent via System Events opened no window I could see. Needs a person (or Screen Recording for the agent). |
+| 5 integrations | see notes | **ghostty** ✅ SIGUSR2 reloads live on macOS (Ghostty 1.3.2), absolute `config-file` path works; disable now signals too, so the user's colours come back at once. **zed** ✅ settings + theme object round trip; no theme errors in Zed's log; live look: eyes. **zen** ✅ files: both profiles, `@import` goes first, everything removed on disable; CSS coverage: eyes (Zen was in use). Leftover: once Zen restarts while enabled, `prefs.js` keeps `toolkit.legacyUserProfileCustomizations.stylesheets=true`. **terminal-app** ✅ other profiles untouched (checked with a domain compare), new windows use the utheme profile; ❌ live: a running Terminal ignores profile edits from outside, so the AppleScript reload was removed (Shell integration covers open windows). **macos-accent** ✅ written, and an unset (Multicolour) accent is deleted again on disable; live pickup: eyes. **macos-appearance** ✅ flips; was not restored on disable (fixed). **macos-wallpaper** ✅ both displays; was not restored on disable and uninstall deleted the picture it pointed to (fixed). Other Spaces: eyes. **xcode** ✅ defaults + valid `.xccolortheme`, removed on disable; Xcode picking it up: eyes. **ctui / ttyp** ✅ `~/Library/Application Support/<name>` is where both keep their data. **claude-code**, **shell** ✅ round trip. **neovim**: the real `init.lua` here is a self-referencing symlink, so nothing could be hooked; utheme now says so instead of a silent ✓. VS Code, VSCodium, Helix, kitty, iTerm2, Warp, btop, tmux, Obsidian, JankyBorders, SketchyBar: not installed, so only file round trips in a scratch home. |
+| 6 settings / auto / maker | eyes | Not verified (GUI). `utheme new --from-image` and `--accent` work from the CLI. |
+| 7 safety | ✅ after fixes | Ghostty, Zed, Zen, Claude Code, ttyp, ctui, .zshrc, Terminal prefs, Xcode/accent defaults, wallpaper and appearance: enable → 3 switches → disable/uninstall gives the original back byte for byte. Kept-own-pick (Zed) ✅, backups per edit ✅, `chmod 444` refused with "left untouched for safety" ✅. VS Code/VSCodium/Helix in a scratch home. **Release-blocking bugs found and fixed, each with a SafetyTests case:** (1) a TOML/conf key edit dropped a trailing comment and reformatted the line, so Helix's `theme = "x"  # mine` came back without the comment; (2) CRLF files lost their final newline on every edit type (`"\r\n"` is one Character, so `hasSuffix("\n")` is false); (3) VS Code's `extensions.json` (every installed extension) was re-serialised with `atomicWrite`, bypassing the guard; now a guarded one-entry edit (`EditKind.arrayEntry`); (4) Terminal.app rewrote all profiles from a possibly empty read, with no backup or check; now refused/backed up/verified, and utheme's profile is removed on disable. |
+| 8 robustness | ✅ | Symlinked config: target edited, link kept. 8 concurrent `set`s: no errors, doctor clean. `kill -9` mid-switch ×5: `current` always valid, doctor clean. App + CLI sharing state: eyes. |
+
+Still open: everything marked eyes, plus VS Code accepting the local extension (not installed
+here), Warp reload, btop's signal crash, and Ghostty's ⌘⇧, fallback (not needed: SIGUSR2 works).
