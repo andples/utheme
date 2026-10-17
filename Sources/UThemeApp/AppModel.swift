@@ -240,12 +240,16 @@ final class AppModel: ObservableObject {
     func setEnabled(_ id: String, _ on: Bool, done: (@MainActor ([String]) -> Void)? = nil) {
         work({ e -> [String] in
             if on { return try e.enable(id) }
-            try e.disable(id)
-            return []
+            return try e.disable(id)
         }) { [weak self] r in
             guard let self else { return }
             switch r {
-            case .success(let conflicts): done?(conflicts)
+            case .success(let notes):
+                if on { done?(notes) } else {
+                    // Things deliberately left alone, e.g. a setting you changed yourself.
+                    if !notes.isEmpty { self.flash("Turned off. " + notes.joined(separator: "; ") + ".") }
+                    done?([])
+                }
             case .failure(let e): self.flash("\(e)")
             }
             self.reload()
@@ -317,5 +321,6 @@ final class AppModel: ObservableObject {
     }
 
     var userThemesDir: URL { engine.paths.userThemesDir }
+    var backupsDir: URL { engine.paths.stateDir.appendingPathComponent("backups") }
 }
 #endif

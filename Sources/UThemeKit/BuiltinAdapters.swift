@@ -23,6 +23,7 @@ public enum BuiltinAdapters {
                           macSettings: "~/Library/Application Support/Windsurf/User/settings.json",
                           linuxSettings: "~/.config/Windsurf/User/settings.json", extensions: "~/.windsurf/extensions"),
             ObsidianAdapter(),
+            ZenAdapter(),
             TerminalAppAdapter(),
         ]
     }
@@ -297,6 +298,87 @@ struct ObsidianAdapter: Adapter {
             p.changes.append(.setKey(file: v.appendingPathComponent(".obsidian/appearance.json"), format: .jsonc,
                                      key: "cssTheme", rawValue: "\"utheme\"", createFile: true))
         }
+        return p
+    }
+}
+
+// MARK: - Zen Browser
+
+/// Zen (Firefox-based) reads `chrome/userChrome.css` in each profile at startup,
+/// once `toolkit.legacyUserProfileCustomizations.stylesheets` is on. utheme adds
+/// one `@import` of its own file to userChrome.css and one pref line to user.js,
+/// both as removable marked blocks. It only overrides Zen's root colour variables,
+/// so Zen derives every other shade itself. It never restarts the browser.
+struct ZenAdapter: Adapter {
+    let info = AdapterInfo(id: "zen", name: "Zen Browser", category: .app, tier: .generated,
+                           summary: "Browser colours for every Zen profile. Applies the next time Zen starts.",
+                           platforms: ["macos", "linux"],
+                           manualSteps: "Quit and reopen Zen to see a new theme (Zen only reads its styles at startup).",
+                           experimental: false)
+
+    func roots(_ ctx: PlanContext) -> [URL] {
+        ctx.system.isMac
+            ? [ctx.paths.expand("~/Library/Application Support/zen")]
+            : [ctx.paths.expand("~/.zen"), ctx.paths.expand("~/.config/zen")]
+    }
+
+    /// Profile folders listed in profiles.ini (relative or absolute paths).
+    func profiles(_ ctx: PlanContext) -> [URL] {
+        var out: [URL] = []
+        for root in roots(ctx) {
+            guard let text = try? String(contentsOf: root.appendingPathComponent("profiles.ini"), encoding: .utf8) else { continue }
+            var path: String?
+            var relative = true
+            func flush() {
+                if let p = path {
+                    let url = relative ? root.appendingPathComponent(p) : URL(fileURLWithPath: p)
+                    if FileManager.default.isDirectory(url), !out.contains(url) { out.append(url) }
+                }
+                path = nil
+                relative = true
+            }
+            for raw in text.components(separatedBy: .newlines) {
+                let line = raw.trimmingCharacters(in: .whitespaces)
+                if line.hasPrefix("[") { flush(); continue }
+                if line.hasPrefix("Path=") { path = String(line.dropFirst(5)) }
+                if line.hasPrefix("IsRelative=") { relative = line.hasSuffix("1") }
+            }
+            flush()
+        }
+        return out.sorted { $0.path < $1.path }
+    }
+
+    func detect(_ ctx: PlanContext) -> Detection {
+        for app in ["Zen.app", "Zen Browser.app"] {
+            if let a = ctx.system.appInstalled(app) { return .installed(a.path) }
+        }
+        if ctx.system.which("zen") != nil || ctx.system.which("zen-browser") != nil { return .installed("zen") }
+        return profiles(ctx).isEmpty ? .absent : .installed("Zen profiles")
+    }
+
+    func hooks(_ ctx: PlanContext) -> [Hook] {
+        profiles(ctx).flatMap { profile -> [Hook] in
+            [
+                Hook(file: profile.appendingPathComponent("chrome/userChrome.css"),
+                     body: ["@import url(\"utheme.css\");"], comment: "/*", commentEnd: "*/",
+                     position: .start, create: true, conflict: nil),
+                Hook(file: profile.appendingPathComponent("user.js"),
+                     body: ["user_pref(\"toolkit.legacyUserProfileCustomizations.stylesheets\", true);"],
+                     comment: "//", position: .end, create: true, conflict: nil),
+            ]
+        }
+    }
+
+    func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {
+        var p = AdapterPlan()
+        let r = renderer(for: theme, ctx)
+        p.files.append(GeneratedFile(path: "zen.css", text: r.render(try ctx.templates.load("zen.css.tpl", adapter: "zen"))))
+        let ps = profiles(ctx)
+        if ps.isEmpty { p.notes.append("no Zen profiles found") }
+        for profile in ps {
+            p.changes.append(.copy(source: "zen.css", to: profile.appendingPathComponent("chrome/utheme.css")))
+        }
+        p.notes.append("takes effect the next time Zen starts")
         return p
     }
 }

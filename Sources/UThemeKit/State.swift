@@ -20,11 +20,16 @@ public struct State: Codable, Sendable, Equatable {
     public var hooks: [String: [String]] = [:]
     /// Hook files that didn't exist before utheme; deleted on disable if nothing else was added.
     public var createdHookFiles: [String: [String]] = [:]
+    /// Settings files utheme created to hold one key; deleted on disable only if empty again.
+    public var createdKeyFiles: [String: [String]] = [:]
+    /// Path → fingerprint of what utheme last wrote there, so it only ever deletes its own unchanged files.
+    public var fingerprints: [String: String] = [:]
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
         case current, generation, appliedAt, history, results, baseline, created, createdDirs, hooks, createdHookFiles
+        case createdKeyFiles, fingerprints
     }
 
     // Every field is optional on disk, so older and newer state files both load.
@@ -40,6 +45,8 @@ public struct State: Codable, Sendable, Equatable {
         createdDirs = try c.decodeIfPresent([String: [String]].self, forKey: .createdDirs) ?? [:]
         hooks = try c.decodeIfPresent([String: [String]].self, forKey: .hooks) ?? [:]
         createdHookFiles = try c.decodeIfPresent([String: [String]].self, forKey: .createdHookFiles) ?? [:]
+        createdKeyFiles = try c.decodeIfPresent([String: [String]].self, forKey: .createdKeyFiles) ?? [:]
+        fingerprints = try c.decodeIfPresent([String: String].self, forKey: .fingerprints) ?? [:]
     }
 
     static func load(_ paths: Paths) -> State {
@@ -69,6 +76,19 @@ public struct State: Codable, Sendable, Equatable {
     }
 
     func owns(_ id: String, _ url: URL) -> Bool { created[id]?.contains(url.path) ?? false }
+
+    mutating func addCreatedKeyFile(_ id: String, _ url: URL) {
+        var list = createdKeyFiles[id] ?? []
+        if !list.contains(url.path) { list.append(url.path) }
+        createdKeyFiles[id] = list
+    }
+
+    /// Remembers the value utheme last set, so a later restore can tell whether you've changed it since.
+    mutating func setOurs(_ id: String, _ target: String, _ key: String, _ value: String) {
+        guard var list = baseline[id], let i = list.firstIndex(where: { $0.target == target && $0.key == key }) else { return }
+        list[i].ours = value
+        baseline[id] = list
+    }
 }
 
 public struct BaselineEntry: Codable, Sendable, Equatable {
@@ -83,6 +103,8 @@ public struct BaselineEntry: Codable, Sendable, Equatable {
     public var value: String?
     /// For defaults: integer / float / boolean / string.
     public var type: String?
+    /// The value utheme last set. Restores happen only while the value is still this.
+    public var ours: String?
 }
 
 public enum ResultStatus: String, Codable, Sendable {

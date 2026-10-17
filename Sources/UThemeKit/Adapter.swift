@@ -52,6 +52,8 @@ public struct Hook: Sendable, Equatable {
     public var file: URL
     public var body: [String]
     public var comment: String
+    /// Closes a block comment ("*/") for formats without line comments, like CSS.
+    public var commentEnd: String = ""
     public var position: HookPosition
     /// Create the file if it doesn't exist (e.g. a fresh ~/.zshrc).
     public var create: Bool
@@ -69,6 +71,17 @@ public enum DefaultsValue: Sendable, Equatable, Codable {
     case float(Double)
     case bool(Bool)
     case delete
+
+    /// How `defaults read` prints this value back.
+    var readBack: String {
+        switch self {
+        case .string(let s): return s
+        case .int(let i): return String(i)
+        case .float(let d): return String(d)
+        case .bool(let b): return b ? "1" : "0"
+        case .delete: return ""
+        }
+    }
 
     var args: [String] {
         switch self {

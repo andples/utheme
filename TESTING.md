@@ -2,7 +2,7 @@
 
 This is the checklist for the Mac verification pass. Everything was written and
 unit-tested on Linux: the engine and CLI are built and tested there in the official
-Swift 6.1 image, with 48 tests passing. **The menu bar app (`Sources/UThemeApp`) has
+Swift 6.1 image, with 64 tests passing. **The menu bar app (`Sources/UThemeApp`) has
 never been compiled**, because SwiftUI and AppKit don't exist on Linux. Expect a few
 compile errors there; fix them in place.
 
@@ -26,7 +26,7 @@ commit fixes as you go (small commits, plain messages).
 ```sh
 swift --version            # 5.9+ (Xcode 15+); macOS 14+
 swift build 2>&1 | tee /tmp/build.log
-swift test                 # expect: Executed 48 tests, with 0 failures
+swift test                 # expect: Executed 64 tests, with 0 failures
 ```
 
 - [ ] `swift build` succeeds. App compile errors: fix them, keep behaviour the same.
@@ -107,6 +107,9 @@ open.
 | ctui / ttyp | Theme "utheme" in their configs | **VERIFY**: on macOS their config dir is `~/Library/Application Support/<name>`. Check it picks the right one |
 | jankyborders / sketchybar | Colours update if installed | command reloads |
 | obsidian | Each vault gets a "utheme" theme, selected | `obsidian.json` vault discovery on macOS |
+| zen | After quitting and reopening Zen, its sidebar, toolbar and accent follow the theme, in every profile | `~/Library/Application Support/zen/profiles.ini` discovery. **VERIFY** that the CSS variables in `adapters/zen/zen.css.tpl` cover Zen's current UI; adjust the template if parts stay unthemed |
+| vscodium | Same as VS Code, using `~/Library/Application Support/VSCodium` and `~/.vscode-oss/extensions` | |
+| zed | Also try a `"theme": { "mode": "system", "light": …, "dark": … }` object: enabling replaces it, and disabling puts the object back exactly | |
 
 Then:
 - [ ] Settings → Integrations shows a green dot per working integration. Failures show their message.
@@ -129,7 +132,24 @@ Then:
       and adds it to the picker. No contrast warnings in normal use.
 - [ ] Undo All Integrations… restores everything (compare with the backup).
 
-## 7. Robustness spot checks
+## 7. Safety (the most important section). Read SAFETY.md first
+
+For each of Ghostty, VS Code, Zed, VSCodium, Helix and Zen, starting from a real config with
+comments and your own settings:
+- [ ] Enable → switch themes 3× → disable: the file is byte-identical to before
+      (`cmp ~/config-backup/… ~/.config/…`).
+- [ ] Enable, then change the theme setting yourself in the app (e.g. pick a theme in VS Code),
+      then disable: **your pick is kept** and the app shows "kept your own …".
+- [ ] Enable, add your own setting to a settings file utheme created, then disable: the file
+      and your setting are still there.
+- [ ] Each edit left a copy in `~/.local/state/utheme/backups/<id>/` (Settings → General →
+      Open Backups Folder).
+- [ ] Make a config read-only (`chmod 444`) and enable: utheme reports "left untouched for
+      safety" and changes nothing.
+- [ ] If anything in this section fails, it's a release blocker. Stop, fix it, and add a test
+      to `SafetyTests`.
+
+## 8. Robustness spot checks
 
 - [ ] Quit the app mid-switch (Cmd-Q right after clicking): the next launch works and
       `utheme doctor` is clean (the `current` link is never half-written).
@@ -148,4 +168,5 @@ Then:
 | 4 picker | | |
 | 5 integrations | | (one line per VERIFY item) |
 | 6 settings / auto / maker | | |
-| 7 robustness | | |
+| 7 safety | | |
+| 8 robustness | | |

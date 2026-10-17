@@ -9,10 +9,11 @@ themes work on both systems.
   iTerm2 and Ghostty theme files.
 - **Make your own** with an Arc-style colour pad. The full palette is derived
   and checked for readability.
-- **Safe by design.** Nothing outside utheme's own folders is touched until you
-  turn an integration on, and you see the exact edit first. Each edit is one marked
-  block or one setting, and turning an integration off restores the original.
-  `utheme uninstall` undoes everything.
+- **It never wipes your settings.** Nothing is touched until you turn an integration
+  on, and you see the exact edit first. utheme only adds one marked block or changes
+  one setting. Every edit is checked, backed up and read back, and turning an
+  integration off restores the original while keeping anything you changed yourself.
+  See [SAFETY.md](SAFETY.md).
 
 Free. Optional donations; nothing is forced on you.
 
@@ -24,6 +25,7 @@ Free. Optional donations; nothing is forced on you.
 | Terminals | Ghostty, kitty, Alacritty, iTerm2, Warp, WezTerm (one manual step), Terminal.app (experimental) |
 | Editors | Neovim (live), VS Code, Cursor, VSCodium, Windsurf, Zed, Helix, Xcode (experimental) |
 | Shell & CLI | zsh/bash (bat, delta, fzf, glow, plus live recolouring of open terminal windows), tmux, btop, Claude Code, ctui, ttyp |
+| Browsers | Zen Browser (every profile; applies when Zen next starts) |
 | Desktop & apps | JankyBorders, SketchyBar, Obsidian |
 | Paste-in | Slack and others: right-click a theme → Copy Slack Theme |
 

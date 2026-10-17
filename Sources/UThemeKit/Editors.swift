@@ -23,8 +23,17 @@ public enum HookPosition: Equatable, Sendable {
 }
 
 public enum MarkerBlock {
-    static func open(_ id: String, _ c: String) -> String { "\(c) >>> utheme:\(id) >>> managed by utheme; `utheme disable \(id)` removes it" }
-    static func close(_ id: String, _ c: String) -> String { "\(c) <<< utheme:\(id) <<<" }
+    /// Recorded in the opening marker when the file had no final newline, so removal
+    /// gives back the exact original bytes.
+    static let noEOL = " (file had no final newline)"
+
+    static func open(_ id: String, _ c: String, _ end: String = "", noEOL flag: Bool = false) -> String {
+        "\(c) >>> utheme:\(id) >>> managed by utheme; `utheme disable \(id)` removes it" + (flag ? noEOL : "")
+            + (end.isEmpty ? "" : " \(end)")
+    }
+    static func close(_ id: String, _ c: String, _ end: String = "") -> String {
+        "\(c) <<< utheme:\(id) <<<" + (end.isEmpty ? "" : " \(end)")
+    }
 
     static func lines(_ text: String) -> [String] {
         var ls = text.components(separatedBy: "\n")
@@ -50,53 +59,54 @@ public enum MarkerBlock {
         return Array(ls[(r.lowerBound + 1)..<r.upperBound])
     }
 
-    /// Adds the block, or replaces its body if it is already there.
-    public static func install(_ text: String, id: String, body: [String], comment c: String, position: HookPosition) -> String {
+    /// Adds the block, or replaces its body if it is already there. The block is
+    /// purely additive (no separator lines), so `remove` restores the exact original.
+    public static func install(_ text: String, id: String, body: [String], comment c: String, commentEnd e: String = "",
+                               position: HookPosition) -> String {
         var ls = lines(text)
-        let endsWithNewline = text.isEmpty || text.hasSuffix("\n")
-        var block = [open(id, c)] + body + [close(id, c)]
-
         if let r = range(in: ls, id: id) {
+            let flag = ls[r.lowerBound].contains(noEOL)
+            var block = [open(id, c, e, noEOL: flag)] + body + [close(id, c, e)]
             // Keep a table header we created earlier inside the block.
             if case .tomlTable(let name) = position,
                ls[r].contains(where: { isHeader($0, name) }), !body.contains(where: { isHeader($0, name) }) {
-                block = [open(id, c), "[\(name)]"] + body + [close(id, c)]
+                block = [open(id, c, e, noEOL: flag), "[\(name)]"] + body + [close(id, c, e)]
             }
             ls.replaceSubrange(r, with: block)
-            return join(ls, trailingNewline: endsWithNewline || true)
+            return join(ls, trailingNewline: true)
         }
-
+        let flag = !text.isEmpty && !text.hasSuffix("\n")
+        let block = [open(id, c, e, noEOL: flag)] + body + [close(id, c, e)]
         switch position {
         case .end:
-            if let last = ls.last, !last.trimmingCharacters(in: .whitespaces).isEmpty { ls.append("") }
             ls += block
         case .start:
             let at = (ls.first?.hasPrefix("#!") ?? false) ? 1 : 0
-            ls.insert(contentsOf: block + (ls.count > at ? [""] : []), at: at)
+            ls.insert(contentsOf: block, at: at)
         case .tomlTable(let name):
             if let h = ls.firstIndex(where: { isHeader($0, name) }) {
                 ls.insert(contentsOf: block, at: h + 1)
             } else {
-                if let last = ls.last, !last.trimmingCharacters(in: .whitespaces).isEmpty { ls.append("") }
-                ls += [open(id, c), "[\(name)]"] + body + [close(id, c)]
+                ls += [open(id, c, e, noEOL: flag), "[\(name)]"] + body + [close(id, c, e)]
             }
         }
         return join(ls, trailingNewline: true)
     }
 
-    public static func remove(_ text: String, id: String) -> String {
+    /// Removes the block. With `keeping`, lines inside the block that utheme didn't put
+    /// there (anything not in `keeping`) stay where they were, unmarked.
+    public static func remove(_ text: String, id: String, keeping expected: [String]? = nil) -> String {
         var ls = lines(text)
         guard let r = range(in: ls, id: id) else { return text }
-        ls.removeSubrange(r)
-        // Drop the blank line we added before an end-of-file block.
-        if r.lowerBound == ls.count, let last = ls.last, last.trimmingCharacters(in: .whitespaces).isEmpty {
-            ls.removeLast()
-        } else if r.lowerBound < ls.count, r.lowerBound <= 1,
-                  ls[r.lowerBound].trimmingCharacters(in: .whitespaces).isEmpty {
-            ls.remove(at: r.lowerBound)
+        let hadNoEOL = ls[r.lowerBound].contains(noEOL)
+        var replacement: [String] = []
+        if let expected {
+            let inner = Array(ls[(r.lowerBound + 1)..<r.upperBound])
+            replacement = inner.filter { l in !expected.contains(l) && !(l.hasPrefix("[") && l.hasSuffix("]")) }
         }
+        ls.replaceSubrange(r, with: replacement)
         if ls.isEmpty { return "" }
-        return join(ls, trailingNewline: text.hasSuffix("\n"))
+        return join(ls, trailingNewline: !hadNoEOL && (text.hasSuffix("\n") || text.isEmpty))
     }
 
     static func isHeader(_ line: String, _ name: String) -> Bool {
@@ -303,7 +313,8 @@ public enum KeyLineEdit {
         return v
     }
 
-    /// Sets `key = rawValue` at the top level (before any `[table]`).
+    /// Sets `key = rawValue` at the top level (before any `[table]`). Inserts exactly
+    /// one line and keeps the file's final-newline style, so `remove` undoes it exactly.
     public static func set(_ text: String, key: String, rawValue: String) -> String {
         var ls = MarkerBlock.lines(text)
         let line = "\(key) = \(rawValue)"
@@ -312,17 +323,18 @@ public enum KeyLineEdit {
         } else if let firstTable = ls.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("[") }) {
             var at = firstTable
             while at > 0, ls[at - 1].trimmingCharacters(in: .whitespaces).hasPrefix("#") { at -= 1 }
-            ls.insert(contentsOf: [line, ""], at: at)
+            ls.insert(line, at: at)
         } else {
             ls.append(line)
         }
-        return MarkerBlock.join(ls, trailingNewline: true)
+        return MarkerBlock.join(ls, trailingNewline: text.isEmpty || text.hasSuffix("\n"))
     }
 
     public static func remove(_ text: String, key: String) -> String {
         var ls = MarkerBlock.lines(text)
         guard let i = keyLineIndex(ls, key: key) else { return text }
         ls.remove(at: i)
+        if ls.isEmpty { return "" }
         return MarkerBlock.join(ls, trailingNewline: text.hasSuffix("\n"))
     }
 }

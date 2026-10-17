@@ -114,6 +114,7 @@ public struct ManifestAdapter: Adapter {
                 file: file,
                 body: (h["lines"]?.stringArray ?? []).map { r.render($0) },
                 comment: h["comment"]?.string ?? "#",
+                commentEnd: h["comment_end"]?.string ?? "",
                 position: HookPosition(h["position"]?.string),
                 create: create,
                 conflict: conflict

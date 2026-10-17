@@ -301,7 +301,7 @@ public final class Engine: @unchecked Sendable {
     static func generationID(_ theme: Theme) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyyMMdd-HHmmss"
+        f.dateFormat = "yyyyMMdd-HHmmss-SSS"
         let safe = theme.id.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
         return "\(f.string(from: Date()))-\(UUID().uuidString.prefix(4).lowercased())-\(safe)"
     }
@@ -327,7 +327,9 @@ public final class Engine: @unchecked Sendable {
         let fm = FileManager.default
         let names = ((try? fm.contentsOfDirectory(atPath: paths.generationsDir.path)) ?? []).sorted()
         guard names.count > max else { return }
-        for n in names.prefix(names.count - max) where n != keep {
+        // Keep the current generation plus the newest others, max in total.
+        let others = names.filter { $0 != keep }
+        for n in others.dropLast(max - 1) {
             try? fm.removeItem(at: paths.generationsDir.appendingPathComponent(n))
         }
     }
@@ -371,17 +373,24 @@ public final class Engine: @unchecked Sendable {
             let real = resolvingSymlinks(file)
             let exists = fm.fileExists(atPath: real.path)
             if !exists && !create { return "\(paths.tildify(file)) not found" }
-            let text = (try? String(contentsOf: real, encoding: .utf8)) ?? ""
+            let text: String
+            do {
+                text = exists ? try EditGuard.checkReadable(Data(contentsOf: real), file) : ""
+            } catch { return "\(error)" }
             let old: String? = format == .jsonc ? JSONCEdit.get(text, key: key) : KeyLineEdit.get(text, key: key)
+            // If the user changed the value since utheme last set it, that's their choice now:
+            // record it as the value to restore later.
+            refreshBaseline(&st, id, file: file.path, key: key, current: old)
             recordBaseline(&st, id, BaselineEntry(kind: .key, target: file.path, key: key, format: format,
                                                   existed: old != nil, value: old, type: nil))
-            if old == raw { return nil }
+            if old == raw { st.setOurs(id, file.path, key, raw); return nil }
             do {
-                let new = format == .jsonc ? try JSONCEdit.set(text, key: key, rawValue: raw)
-                    : KeyLineEdit.set(text, key: key, rawValue: raw)
                 if !exists { try makeParents(of: real, id, &st) }
-                try atomicWrite(new, to: file)
-                if !exists { st.addCreated(id, real) }
+                try UserFiles.edit(file, kind: .key(key, format), create: create, backups: backupsDir(id)) { t in
+                    format == .jsonc ? try JSONCEdit.set(t, key: key, rawValue: raw) : KeyLineEdit.set(t, key: key, rawValue: raw)
+                }
+                st.setOurs(id, file.path, key, raw)
+                if !exists { st.addCreatedKeyFile(id, real) }
                 return nil
             } catch { return "could not set \(key) in \(paths.tildify(file)): \(error)" }
 
@@ -399,6 +408,7 @@ public final class Engine: @unchecked Sendable {
             else { argv = ["defaults", "write", domain, key] + value.args }
             let r = system.run(argv, timeout: 5)
             if case .delete = value, r.status == 1 { return nil } // already absent
+            if r.ok { st.setOurs(id, domain, key, value.readBack) }
             return r.ok ? nil : "defaults failed: \(r.stderr.trimmingCharacters(in: .whitespacesAndNewlines))"
 
         case .darkMode(let dark):
@@ -425,14 +435,20 @@ public final class Engine: @unchecked Sendable {
     func writeOwned(_ data: Data, to url: URL, _ id: String, _ st: inout State) -> String? {
         let fm = FileManager.default
         if fm.entryExists(url) {
-            if (try? Data(contentsOf: url)) == data { st.addCreated(id, url); return nil }
+            let existing = try? Data(contentsOf: url)
+            if existing == data { st.addCreated(id, url); st.fingerprints[url.path] = fingerprint(data); return nil }
             guard mayReplace(url, id, st) else { return "\(paths.tildify(url)) already exists; left alone" }
+            // Ours, but changed since we wrote it (or from a lost state file): keep a copy first.
+            if let existing, st.fingerprints[url.path] != fingerprint(existing) {
+                _ = try? UserFiles.backupFile(url, existing, into: backupsDir(id))
+            }
             if fm.isSymlink(url) { try? fm.removeItem(at: url) }
         }
         do {
             try makeParents(of: url, id, &st)
             try atomicWrite(data, to: url)
             st.addCreated(id, url)
+            st.fingerprints[url.path] = fingerprint(data)
             return nil
         } catch { return "could not write \(paths.tildify(url)): \(error)" }
     }
@@ -449,6 +465,18 @@ public final class Engine: @unchecked Sendable {
         guard let top = missing.last else { return }
         try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         st.addCreatedDir(id, top)
+    }
+
+    /// If a key no longer holds the value utheme set, the user changed it: that becomes
+    /// the value to restore on disable.
+    func refreshBaseline(_ st: inout State, _ id: String, file: String, key: String, current: String?) {
+        guard var list = st.baseline[id],
+              let i = list.firstIndex(where: { $0.kind == .key && $0.target == file && $0.key == key }),
+              let ours = list[i].ours, current != ours else { return }
+        list[i].existed = current != nil
+        list[i].value = current
+        list[i].ours = nil
+        st.baseline[id] = list
     }
 
     func recordBaseline(_ st: inout State, _ id: String, _ e: BaselineEntry) {
@@ -499,7 +527,7 @@ public final class Engine: @unchecked Sendable {
         for h in a.hooks(ctx) {
             let text = (try? String(contentsOf: h.file, encoding: .utf8)) ?? ""
             if let c = conflict(h, text, id) { conflicts.append(c); continue }
-            let new = MarkerBlock.install(text, id: id, body: h.body, comment: h.comment, position: h.position)
+            let new = MarkerBlock.install(text, id: id, body: h.body, comment: h.comment, commentEnd: h.commentEnd, position: h.position)
             if new != text { edits.append(FileEdit(file: paths.tildify(h.file), diff: TextDiff.lines(old: text, new: new))) }
         }
         var changes: [String] = []
@@ -537,19 +565,25 @@ public final class Engine: @unchecked Sendable {
             var st = State.load(paths)
             for h in a.hooks(ctx) {
                 let fm = FileManager.default
-                let existed = fm.fileExists(atPath: h.file.path)
-                let text = (try? String(contentsOf: h.file, encoding: .utf8)) ?? ""
+                let existed = fm.fileExists(atPath: resolvingSymlinks(h.file).path)
+                let text: String
+                do {
+                    text = existed ? try EditGuard.checkReadable(Data(contentsOf: resolvingSymlinks(h.file)), h.file) : ""
+                } catch { conflicts.append("\(paths.tildify(h.file)): \(error)"); continue }
                 if let c = conflict(h, text, id) { conflicts.append(c); continue }
-                let new = MarkerBlock.install(text, id: id, body: h.body, comment: h.comment, position: h.position)
-                if new != text {
-                    if existed { try backup(h.file, id) }
-                    else {
-                        try makeParents(of: h.file, id, &st)
+                if !existed { try makeParents(of: h.file, id, &st) }
+                do {
+                    let changed = try UserFiles.edit(h.file, kind: .hookInstall(id: id), create: h.create, backups: backupsDir(id)) { t in
+                        MarkerBlock.install(t, id: id, body: h.body, comment: h.comment, commentEnd: h.commentEnd, position: h.position)
+                    }
+                    if changed && !existed {
                         var made = st.createdHookFiles[id] ?? []
                         if !made.contains(h.file.path) { made.append(h.file.path) }
                         st.createdHookFiles[id] = made
                     }
-                    try atomicWrite(new, to: h.file)
+                } catch {
+                    conflicts.append("\(paths.tildify(h.file)): \(error)")
+                    continue
                 }
                 var list = st.hooks[id] ?? []
                 if !list.contains(h.file.path) { list.append(h.file.path) }
@@ -567,6 +601,8 @@ public final class Engine: @unchecked Sendable {
         return conflicts
     }
 
+    func backupsDir(_ id: String) -> URL { paths.stateDir.appendingPathComponent("backups/\(id)") }
+
     func backup(_ file: URL, _ id: String) throws {
         let dir = paths.stateDir.appendingPathComponent("backups/\(id)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -578,32 +614,46 @@ public final class Engine: @unchecked Sendable {
     }
 
     /// Removes the integration's hooks, files and key changes, restoring the originals.
-    public func disable(_ id: String) throws {
+    /// Returns notes about anything deliberately left in place (e.g. a setting you changed yourself).
+    @discardableResult
+    public func disable(_ id: String) throws -> [String] {
         let ctx = planContext
-        try withLock {
+        return try withLock {
             var st = State.load(paths)
-            try undoAdapter(id, &st, ctx)
+            let notes = try undoAdapter(id, &st, ctx)
             try st.save(paths)
             var c = (try? Config.load(paths)) ?? config
             c.adapters[id] = false
             try c.save(paths)
             config = c
+            return notes
         }
     }
 
-    func undoAdapter(_ id: String, _ st: inout State, _ ctx: PlanContext) throws {
+    @discardableResult
+    func undoAdapter(_ id: String, _ st: inout State, _ ctx: PlanContext) throws -> [String] {
         let fm = FileManager.default
+        var problems: [String] = []
         var hookFiles = Set(st.hooks[id] ?? [])
-        if let a = adapter(id) { for h in a.hooks(ctx) { hookFiles.insert(h.file.path) } }
+        var expected: [String: [String]] = [:]
+        if let a = adapter(id) {
+            for h in a.hooks(ctx) { hookFiles.insert(h.file.path); expected[h.file.path] = h.body }
+        }
         for path in hookFiles {
             let url = URL(fileURLWithPath: path)
             guard let text = try? String(contentsOf: url, encoding: .utf8), MarkerBlock.contains(text, id: id) else { continue }
-            let rest = MarkerBlock.remove(text, id: id)
+            let rest = MarkerBlock.remove(text, id: id, keeping: expected[path])
             if rest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                st.createdHookFiles[id]?.contains(path) == true {
-                try? fm.removeItem(at: url) // we made it and nothing else was added
+                // We made this file and nothing else was ever added: remove it (backed up first).
+                _ = try? UserFiles.backupFile(resolvingSymlinks(url), Data(text.utf8), into: backupsDir(id))
+                try? fm.removeItem(at: url)
             } else {
-                try atomicWrite(rest, to: url)
+                do {
+                    try UserFiles.edit(url, kind: .hookRemove(id: id), create: false, backups: backupsDir(id)) { t in
+                        MarkerBlock.remove(t, id: id, keeping: expected[path])
+                    }
+                } catch { problems.append("\(paths.tildify(url)): \(error)") }
             }
         }
         st.hooks[id] = nil
@@ -614,16 +664,31 @@ public final class Engine: @unchecked Sendable {
             case .key:
                 let url = URL(fileURLWithPath: e.target)
                 guard let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
-                let restored: String
-                if e.format == .jsonc {
-                    restored = e.existed ? (try? JSONCEdit.set(text, key: e.key, rawValue: e.value ?? "null")) ?? text
-                        : (try? JSONCEdit.remove(text, key: e.key)) ?? text
-                } else {
-                    restored = e.existed ? KeyLineEdit.set(text, key: e.key, rawValue: e.value ?? "\"\"")
-                        : KeyLineEdit.remove(text, key: e.key)
+                let format = e.format ?? .toml
+                let current = format == .jsonc ? JSONCEdit.get(text, key: e.key) : KeyLineEdit.get(text, key: e.key)
+                // Only put the original back if the value is still the one utheme set.
+                // If you changed it yourself since, your choice stays.
+                if let ours = e.ours, current != ours {
+                    problems.append("kept your own \(e.key) in \(paths.tildify(url))")
+                    continue
                 }
-                if restored != text { try? atomicWrite(restored, to: url) }
+                do {
+                    try UserFiles.edit(url, kind: e.existed ? .key(e.key, format) : .keyRemove(e.key, format),
+                                       create: false, backups: backupsDir(id)) { t in
+                        if format == .jsonc {
+                            return e.existed ? try JSONCEdit.set(t, key: e.key, rawValue: e.value ?? "null")
+                                : try JSONCEdit.remove(t, key: e.key)
+                        }
+                        return e.existed ? KeyLineEdit.set(t, key: e.key, rawValue: e.value ?? "\"\"")
+                            : KeyLineEdit.remove(t, key: e.key)
+                    }
+                } catch { problems.append("\(paths.tildify(url)): \(error)") }
             case .defaults:
+                if let ours = e.ours {
+                    let now = system.run(["defaults", "read", e.target, e.key], timeout: 3)
+                    let cur = now.ok ? now.stdout.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+                    if cur != ours { problems.append("kept your own \(e.key) setting"); continue }
+                }
                 if e.existed, let v = e.value {
                     let flag: String
                     switch e.type ?? "string" {
@@ -642,17 +707,42 @@ public final class Engine: @unchecked Sendable {
         }
         st.baseline[id] = nil
 
+        // Files and links utheme created: removed only while they're still exactly what
+        // utheme wrote. Anything you changed is kept.
         for path in st.created[id] ?? [] {
             let url = URL(fileURLWithPath: path)
-            if fm.entryExists(url) { try? fm.removeItem(at: url) }
+            guard fm.entryExists(url) else { continue }
+            if fm.isSymlink(url) {
+                let dest = (try? fm.destinationOfSymbolicLink(atPath: url.path)) ?? ""
+                if dest.hasPrefix(paths.dataDir.path) { try? fm.removeItem(at: url) }
+                else { problems.append("kept \(paths.tildify(url)) (it now points somewhere else)") }
+            } else if let fp = st.fingerprints[path], let data = try? Data(contentsOf: url), fingerprint(data) == fp {
+                try? fm.removeItem(at: url)
+            } else {
+                problems.append("kept \(paths.tildify(url)) (it was changed after utheme wrote it)")
+            }
         }
+        // Settings files utheme created just to hold its key: removed only if now empty.
+        for path in st.createdKeyFiles[id] ?? [] {
+            let url = URL(fileURLWithPath: path)
+            guard let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) else { continue }
+            let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if t.isEmpty || t == "{}" || ((try? JSONCEdit.scan(Array(text.utf8)))?.members.isEmpty == true && !text.contains("//") && !text.contains("/*")) {
+                _ = try? UserFiles.backupFile(url, data, into: backupsDir(id))
+                try? fm.removeItem(at: url)
+            }
+        }
+        for path in st.fingerprints.keys where (st.created[id] ?? []).contains(path) { st.fingerprints[path] = nil }
         st.created[id] = nil
+        st.createdKeyFiles[id] = nil
         for path in (st.createdDirs[id] ?? []).sorted(by: { $0.count > $1.count }) {
             removeIfEmpty(URL(fileURLWithPath: path))
         }
         st.createdDirs[id] = nil
         adapter(id)?.cleanup(ctx)
         st.results.removeAll { $0.id == id }
+        if !problems.isEmpty { log("disable \(id): " + problems.joined(separator: "; ")) }
+        return problems
     }
 
     /// Removes a directory tree only if it holds no files (empty subfolders are fine).

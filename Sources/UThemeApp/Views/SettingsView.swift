@@ -425,6 +425,14 @@ struct GeneralPane: View {
                         .textSelection(.enabled)
                 }
             }
+            Section("Safety") {
+                Text("Before changing any file of yours, utheme saves a copy. It only ever adds one marked block or changes one setting, checks the result, and puts the original back if anything looks wrong. Turning an integration off keeps anything you changed yourself.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Button("Open Backups Folder") {
+                    try? FileManager.default.createDirectory(at: model.backupsDir, withIntermediateDirectories: true)
+                    NSWorkspace.shared.open(model.backupsDir)
+                }
+            }
             Section("Remove") {
                 Button("Undo All Integrations and Remove utheme's Files…", role: .destructive) { confirmUninstall = true }
                 Text("Removes every hook, restores every setting utheme changed, and deletes generated files. Your own themes stay.")

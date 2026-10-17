@@ -143,6 +143,8 @@ USAGE
   utheme favorite <theme> [--remove]
 
   utheme uninstall [--all]                undo every integration and remove utheme's files
+                                          (every file utheme edits is backed up first:
+                                          ~/.local/state/utheme/backups)
   utheme version
 
 Integrations stay off until you enable them; nothing outside ~/.config/utheme and
@@ -265,8 +267,9 @@ func run() throws -> Int32 {
     case "disable":
         guard !a.positional.isEmpty else { throw CLIError("usage: utheme disable <id>...") }
         for id in a.positional {
-            try engine.disable(id)
+            let notes = try engine.disable(id)
             print("\(statusMark(.ok)) \(id) disabled; its edits were undone")
+            for n in notes { print(dim("    \(n)")) }
         }
 
     case "setup":

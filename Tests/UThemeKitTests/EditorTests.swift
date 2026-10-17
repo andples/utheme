@@ -112,6 +112,18 @@ final class MarkerBlockTests: XCTestCase {
         XCTAssertEqual(try TOML.parse(again).lookup("general.import")?.stringArray, ["/y.toml"])
     }
 
+    func testNoFinalNewlineAndWhitespaceLinesSurvive() {
+        for s in ["x", "  ", "a\n\n", "\n", "a\n  ", "[general]\nx = 1"] {
+            for pos in [HookPosition.end, .start, .tomlTable("general")] {
+                let out = MarkerBlock.install(s, id: "t", body: ["b"], comment: "#", position: pos)
+                XCTAssertEqual(MarkerBlock.remove(out, id: "t"), s, "\(s.debugDescription) \(pos)")
+                let again = MarkerBlock.install(out, id: "t", body: ["c"], comment: "#", position: pos)
+                XCTAssertEqual(MarkerBlock.remove(again, id: "t"), s, "reinstall \(s.debugDescription) \(pos)")
+            }
+            XCTAssertEqual(KeyLineEdit.remove(KeyLineEdit.set(s, key: "theme", rawValue: "\"u\""), key: "theme"), s, s.debugDescription)
+        }
+    }
+
     func testEmptyFile() {
         let out = MarkerBlock.install("", id: "z", body: ["a"], comment: "#", position: .end)
         XCTAssertEqual(MarkerBlock.body(out, id: "z"), ["a"])
@@ -176,7 +188,7 @@ final class KeyLineTests: XCTestCase {
         let out = KeyLineEdit.set(s, key: "theme", rawValue: "\"utheme\"")
         XCTAssertEqual(try TOML.parse(out)["theme"]?.string, "utheme")
         XCTAssertEqual(try TOML.parse(out).lookup("editor.line-number")?.string, "relative")
-        XCTAssertEqual(KeyLineEdit.remove(out, key: "theme"), "\n" + s)
+        XCTAssertEqual(KeyLineEdit.remove(out, key: "theme"), s)
     }
 
     func testDoesNotMatchPrefixKeys() {
