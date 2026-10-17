@@ -89,7 +89,7 @@ open.
 | macos-appearance | Light/dark flips. First time: an Automation prompt for System Events (allow it). | osascript System Events. Needs `NSAppleEventsUsageDescription` (in Info.plist) |
 | macos-accent | The accent colour (buttons, checkboxes) and text highlight change | **VERIFY**: do apps pick it up live after `AppleColorPreferencesChangedNotification`, or only after relaunch? |
 | macos-wallpaper | Wallpaper changes on every display. Themes without a background get a generated gradient. | **VERIFY**: other Spaces aren't changed (known limitation; note what happens) |
-| ghostty | Colours change in open windows | **VERIFY**: does SIGUSR2 reload Ghostty's config on macOS? If not, find the working reload and update `adapters/ghostty/adapter.toml`. Also check that the `config-file = "…"` absolute path works |
+| ghostty | Colours change in open windows | SIGUSR2 is documented to reload since Ghostty 1.2. **VERIFY** it does so on macOS (fallback: the `reload_config` action, ⌘⇧,). Also check that the `config-file = "…"` absolute path works |
 | kitty | Live recolour | SIGUSR1 |
 | alacritty | Live recolour (import + live_config_reload) | the `[general] import` hook lands correctly in your alacritty.toml |
 | iterm2 | A "utheme" profile appears in Settings → Profiles and updates live | Dynamic Profiles copy |
@@ -99,10 +99,10 @@ open.
 | neovim | Running `nvim` recolours within about a second of a switch. The native colorscheme is used if the plugin is installed. | fs_event watcher on `~/.local/share/utheme` |
 | vscode / cursor | Theme "utheme" (generated) or the official one is selected; live | **VERIFY**: VS Code accepts the local extension registered in `~/.vscode/extensions/extensions.json` |
 | zed | Theme switches live | `~/.config/zed/themes/utheme.json` + `"theme"` key |
-| helix | Running `hx` recolours | **VERIFY**: SIGUSR1 reloads config |
+| helix | Running `hx` recolours | SIGUSR1 (documented) |
 | xcode (experimental) | After restarting Xcode, the "utheme" theme is selected | `.xccolortheme` + defaults |
 | tmux | Status bar recolours in running sessions | `tmux source-file` |
-| btop | Running btop recolours | **VERIFY**: does btop reload on SIGUSR2? |
+| btop | Running btop recolours | SIGUSR2 (documented, 1.3.1+). Known upstream crash if signalled right after btop starts; note whether it happens |
 | claude-code | Claude Code retints | `~/.claude/themes/utheme.json` + `"theme": "custom:utheme"` |
 | ctui / ttyp | Theme "utheme" in their configs | **VERIFY**: on macOS their config dir is `~/Library/Application Support/<name>`. Check it picks the right one |
 | jankyborders / sketchybar | Colours update if installed | command reloads |

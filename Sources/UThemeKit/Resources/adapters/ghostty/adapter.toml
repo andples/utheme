@@ -24,7 +24,7 @@ comment = "#"
 position = "end"
 lines = ['config-file = "{{ paths.current }}/ghostty.conf"']
 
-# Ghostty reloads its config on SIGUSR2 (1.2+). VERIFY on macOS.
+# Ghostty 1.2+ reloads its config on SIGUSR2 (other signals crash it, so only USR2).
 [[reload]]
 kind = "signal"
 process = "ghostty"
