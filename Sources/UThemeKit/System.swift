@@ -150,7 +150,9 @@ public enum MacSystem {
     /// Sets the picture on every screen (the current Space of each; see DESIGN §11.3).
     public static func setWallpaper(_ url: URL, _ sys: SystemRunner) -> String? {
         #if canImport(AppKit)
-        var failure: String?
+        // NSWorkspace bypasses the runner, so only the real system may use it (tests never
+        // change the real desktop).
+        var failure: String? = sys is LiveSystem ? nil : "not the live system"
         let work = {
             for screen in NSScreen.screens {
                 do {
@@ -161,8 +163,10 @@ public enum MacSystem {
                 }
             }
         }
-        if Thread.isMainThread { work() } else { DispatchQueue.main.sync(execute: work) }
-        if failure == nil { return nil }
+        if failure == nil {
+            if Thread.isMainThread { work() } else { DispatchQueue.main.sync(execute: work) }
+            if failure == nil { return nil }
+        }
         #endif
         let escaped = url.path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         let r = sys.run(["osascript", "-e",

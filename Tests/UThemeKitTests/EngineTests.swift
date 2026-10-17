@@ -9,6 +9,7 @@ final class FakeSystem: SystemRunner, @unchecked Sendable {
     private let lock = NSLock()
     private(set) var commands: [[String]] = []
     var defaultsStore: [String: String] = [:]
+    var desktops = ["/Users/me/Pictures/mine.heic", "/Users/me/Pictures/other.jpg"]
 
     init(binaries: Set<String> = [], mac: Bool = false) {
         self.binaries = binaries
@@ -24,6 +25,21 @@ final class FakeSystem: SystemRunner, @unchecked Sendable {
     func run(_ argv: [String], input: String?, timeout: Double) -> CommandResult {
         lock.lock(); defer { lock.unlock() }
         commands.append(argv)
+        if argv.first == "osascript", argv.count >= 3 {
+            // A fake System Events with two desktops.
+            let script = argv[2]
+            if script.contains("repeat with d in desktops") {
+                return CommandResult(status: 0, stdout: desktops.joined(separator: "\n") + "\n", stderr: "", timedOut: false)
+            }
+            if let r = script.range(of: #"set picture of desktop (\d+) to POSIX file "(.*)""#, options: .regularExpression) {
+                let m = String(script[r])
+                let n = Int(m.split(separator: " ")[4])! - 1
+                desktops[n] = String(m.split(separator: "\"")[1])
+            } else if let r = script.range(of: #"tell every desktop to set picture to POSIX file "(.*)""#, options: .regularExpression) {
+                let path = String(script[r].split(separator: "\"")[1])
+                desktops = desktops.map { _ in path }
+            }
+        }
         if argv.first == "defaults", argv.count >= 4 {
             let key = argv[2] + "|" + argv[3]
             switch argv[1] {
@@ -279,6 +295,19 @@ final class EngineTests: XCTestCase {
         try e.disable("macos-accent")
         XCTAssertEqual(sys.defaultsStore["-g|AppleAccentColor"], "3")
         XCTAssertNil(sys.defaultsStore["-g|AppleHighlightColor"])
+    }
+
+    func testWallpaperIsPutBackOnDisable() throws {
+        let sys = FakeSystem(mac: true)
+        let e = makeEngine(sys)
+        try e.updateConfig { $0.adapters["macos-wallpaper"] = true }
+        try e.apply("nord")
+        try e.apply("gruvbox")
+        XCTAssertTrue(sys.desktops.allSatisfy { $0.hasPrefix(paths.dataDir.path) }, "\(sys.desktops)")
+        // The user picks their own picture on the second display: that one stays.
+        sys.desktops[1] = "/Users/me/Pictures/new.png"
+        try e.disable("macos-wallpaper")
+        XCTAssertEqual(sys.desktops, ["/Users/me/Pictures/mine.heic", "/Users/me/Pictures/new.png"])
     }
 
     func testAppearanceAndWallpaperArePlannedOnMac() throws {

@@ -93,13 +93,14 @@ struct WallpaperAdapter: Adapter {
     func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {
         var p = AdapterPlan()
         if let bg = theme.preferredBackground {
-            p.changes.append(.wallpaper(bg))
+            p.changes.append(.custom(name: "set wallpaper to \(bg.lastPathComponent)") { actx in
+                Self.set(bg, actx)
+            })
         } else if ctx.config.generatedWallpaper {
             let dir = ctx.paths.wallpapersDir
             p.changes.append(.custom(name: "set wallpaper to a generated gradient") { actx in
                 do {
-                    let url = try WallpaperGenerator.file(for: actx.theme, in: dir)
-                    return MacSystem.setWallpaper(url, actx.system)
+                    return Self.set(try WallpaperGenerator.file(for: actx.theme, in: dir), actx)
                 } catch {
                     return "could not write the wallpaper: \(error)"
                 }
@@ -109,6 +110,65 @@ struct WallpaperAdapter: Adapter {
         }
         return p
     }
+
+    /// The pictures before utheme's first change (one per desktop), and the one it last set.
+    struct Saved: Codable { var original: [String]; var ours: String }
+
+    static func savedURL(_ paths: Paths) -> URL { paths.stateDir.appendingPathComponent("wallpaper.json") }
+
+    /// The picture of every desktop (the current Space on each screen), in System Events' order.
+    static func desktops(_ sys: SystemRunner) -> [String]? {
+        let r = sys.run(["osascript", "-e", """
+            set out to ""
+            tell application "System Events" to repeat with d in desktops
+              set out to out & (picture of d) & linefeed
+            end repeat
+            return out
+            """], timeout: 5)
+        guard r.ok else { return nil }
+        return r.stdout.split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
+    }
+
+    static func setDesktop(_ index: Int, to path: String, _ sys: SystemRunner) {
+        let escaped = path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        _ = sys.run(["osascript", "-e", "tell application \"System Events\" to set picture of desktop \(index + 1) to POSIX file \"\(escaped)\""],
+                    timeout: 5)
+    }
+
+    /// Remembers the user's pictures before the first change, so disable can put them back.
+    static func set(_ url: URL, _ actx: ApplyContext) -> String? {
+        let file = savedURL(actx.paths)
+        var saved = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }
+        if saved == nil {
+            guard let original = desktops(actx.system) else {
+                return "left untouched for safety: couldn't read the current wallpaper to restore it later"
+            }
+            saved = Saved(original: original, ours: url.path)
+        }
+        if let err = MacSystem.setWallpaper(url, actx.system) { return err }
+        saved?.ours = url.path
+        if let data = try? JSONEncoder().encode(saved) {
+            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? atomicWrite(data, to: file)
+        }
+        return nil
+    }
+
+    /// Puts back the user's picture on every desktop still showing utheme's.
+    func cleanup(_ ctx: PlanContext) {
+        let file = Self.savedURL(ctx.paths)
+        guard let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
+        if let now = Self.desktops(ctx.system) {
+            for (i, current) in now.enumerated() where current == saved.ours {
+                if let original = saved.original[safe: i] ?? saved.original.first { Self.setDesktop(i, to: original, ctx.system) }
+            }
+        }
+        try? FileManager.default.removeItem(at: file)
+    }
+}
+
+extension Array {
+    subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
 }
 
 // MARK: - VS Code family
