@@ -533,7 +533,12 @@ public final class Engine: @unchecked Sendable {
                 let new = MarkerBlock.install(text, id: id, body: h.body, comment: h.comment, position: h.position)
                 if new != text {
                     if existed { try backup(h.file, id) }
-                    else { try makeParents(of: h.file, id, &st) }
+                    else {
+                        try makeParents(of: h.file, id, &st)
+                        var made = st.createdHookFiles[id] ?? []
+                        if !made.contains(h.file.path) { made.append(h.file.path) }
+                        st.createdHookFiles[id] = made
+                    }
                     try atomicWrite(new, to: h.file)
                 }
                 var list = st.hooks[id] ?? []
@@ -583,9 +588,16 @@ public final class Engine: @unchecked Sendable {
         for path in hookFiles {
             let url = URL(fileURLWithPath: path)
             guard let text = try? String(contentsOf: url, encoding: .utf8), MarkerBlock.contains(text, id: id) else { continue }
-            try atomicWrite(MarkerBlock.remove(text, id: id), to: url)
+            let rest = MarkerBlock.remove(text, id: id)
+            if rest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               st.createdHookFiles[id]?.contains(path) == true {
+                try? fm.removeItem(at: url) // we made it and nothing else was added
+            } else {
+                try atomicWrite(rest, to: url)
+            }
         }
         st.hooks[id] = nil
+        st.createdHookFiles[id] = nil
 
         for e in (st.baseline[id] ?? []).reversed() {
             switch e.kind {

@@ -267,6 +267,29 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(read(".local/share/utheme/current/ghostty.conf")!.contains("#2e3440")) // still nord
     }
 
+    func testHookFileUthemeCreatedIsRemovedOnDisable() throws {
+        let e = makeEngine(FakeSystem(binaries: ["zsh"]))
+        try e.apply("nord")
+        try e.enable("shell")
+        XCTAssertTrue(exists(".zshrc"))
+        try e.disable("shell")
+        XCTAssertFalse(exists(".zshrc"))
+        // But a file the user added to afterwards is kept.
+        try e.enable("shell")
+        try write(".zshrc", read(".zshrc")! + "alias g=git\n")
+        try e.disable("shell")
+        XCTAssertEqual(read(".zshrc"), "alias g=git\n")
+    }
+
+    func testCorruptStateFileIsSurvivable() throws {
+        try write(".local/state/utheme/state.json", "{ not json")
+        let e = makeEngine(FakeSystem())
+        try e.apply("nord")
+        XCTAssertEqual(e.state.current, "nord")
+        try write(".local/state/utheme/state.json", "{\"current\": \"nord\", \"future_field\": 1}")
+        XCTAssertEqual(e.state.current, "nord")
+    }
+
     func testGenerationsArePruned() throws {
         let e = makeEngine(FakeSystem())
         for i in 0..<25 { try e.apply(i % 2 == 0 ? "nord" : "gruvbox") }

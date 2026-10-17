@@ -18,8 +18,29 @@ public struct State: Codable, Sendable, Equatable {
     public var createdDirs: [String: [String]] = [:]
     /// Per adapter: files that carry a utheme hook block.
     public var hooks: [String: [String]] = [:]
+    /// Hook files that didn't exist before utheme; deleted on disable if nothing else was added.
+    public var createdHookFiles: [String: [String]] = [:]
 
     public init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case current, generation, appliedAt, history, results, baseline, created, createdDirs, hooks, createdHookFiles
+    }
+
+    // Every field is optional on disk, so older and newer state files both load.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        current = try c.decodeIfPresent(String.self, forKey: .current)
+        generation = try c.decodeIfPresent(String.self, forKey: .generation)
+        appliedAt = try c.decodeIfPresent(Date.self, forKey: .appliedAt)
+        history = try c.decodeIfPresent([String].self, forKey: .history) ?? []
+        results = try c.decodeIfPresent([AdapterResult].self, forKey: .results) ?? []
+        baseline = try c.decodeIfPresent([String: [BaselineEntry]].self, forKey: .baseline) ?? [:]
+        created = try c.decodeIfPresent([String: [String]].self, forKey: .created) ?? [:]
+        createdDirs = try c.decodeIfPresent([String: [String]].self, forKey: .createdDirs) ?? [:]
+        hooks = try c.decodeIfPresent([String: [String]].self, forKey: .hooks) ?? [:]
+        createdHookFiles = try c.decodeIfPresent([String: [String]].self, forKey: .createdHookFiles) ?? [:]
+    }
 
     static func load(_ paths: Paths) -> State {
         guard let data = try? Data(contentsOf: paths.stateFile) else { return State() }
@@ -84,6 +105,21 @@ public struct AdapterResult: Codable, Sendable, Equatable, Identifiable {
     public var message: String?
     public var notes: [String] = []
     public var milliseconds: Int = 0
+
+    public init(id: String, name: String, status: ResultStatus, message: String? = nil, notes: [String] = [], milliseconds: Int = 0) {
+        self.id = id; self.name = name; self.status = status; self.message = message
+        self.notes = notes; self.milliseconds = milliseconds
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? id
+        status = (try? c.decode(ResultStatus.self, forKey: .status)) ?? .warning
+        message = try c.decodeIfPresent(String.self, forKey: .message)
+        notes = try c.decodeIfPresent([String].self, forKey: .notes) ?? []
+        milliseconds = try c.decodeIfPresent(Int.self, forKey: .milliseconds) ?? 0
+    }
 }
 
 public struct ApplyReport: Sendable {

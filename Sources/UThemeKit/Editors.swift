@@ -344,8 +344,8 @@ public enum TextDiff {
         var i = 0, j = 0
         while i < n || j < m {
             if i < n, j < m, a[i] == b[j] { ops.append((" ", a[i])); i += 1; j += 1 }
-            else if j < m, i == n || t[i][j + 1] >= t[i + 1][j] { ops.append(("+", b[j])); j += 1 }
-            else { ops.append(("-", a[i])); i += 1 }
+            else if i < n, j == m || t[i + 1][j] >= t[i][j + 1] { ops.append(("-", a[i])); i += 1 }
+            else { ops.append(("+", b[j])); j += 1 }
         }
         var keep = Set<Int>()
         for (k, op) in ops.enumerated() where op.0 != " " {
