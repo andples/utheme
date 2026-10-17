@@ -327,7 +327,11 @@ final class SafetyTests: XCTestCase {
         // A throwaway domain, never the real com.apple.Terminal.
         let suite = "utheme-test-terminal-\(UUID().uuidString.prefix(8))"
         let prefs = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { prefs.removePersistentDomain(forName: suite) }
+        defer {
+            prefs.removePersistentDomain(forName: suite)
+            let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Preferences/\(suite).plist")
+            try? FileManager.default.removeItem(at: file)
+        }
         let backups = home.appendingPathComponent("backups")
         let mine: [String: Any] = ["Basic": ["name": "Basic", "Font": Data([1, 2, 3]), "columnCount": 120],
                                    "Pro": ["name": "Pro", "BackgroundBlur": 0.5]]
