@@ -89,9 +89,11 @@ public enum Importer {
         try? fm.removeItem(at: staging)
         try fm.createDirectory(at: staging, withIntermediateDirectories: true)
         var dropped: [String] = []
-        let e = fm.enumerator(at: src, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-        while let item = e?.nextObject() as? URL {
-            let rel = String(item.path.dropFirst(src.path.count + 1))
+        // The path enumerator yields paths relative to `src`. (The URL one returns resolved
+        // paths on macOS, /private/var/… for /var/…, so prefix-stripping breaks there.)
+        let e = fm.enumerator(atPath: src.path)
+        while let rel = e?.nextObject() as? String {
+            let item = src.appendingPathComponent(rel)
             if rel.hasPrefix(".git") { e?.skipDescendants(); continue }
             let values = try? item.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
             if values?.isSymbolicLink == true { dropped.append(rel); continue }
