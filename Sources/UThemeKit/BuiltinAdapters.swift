@@ -406,8 +406,9 @@ struct TerminalAppAdapter: Adapter {
     func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {
         var p = AdapterPlan()
         let palette = theme.palette
+        let backups = ctx.paths.stateDir.appendingPathComponent("backups/\(info.id)")
         p.changes.append(.custom(name: "write the “utheme” Terminal.app profile") { _ in
-            Self.writeProfile(palette)
+            Self.writeProfile(palette, prefs: UserDefaults(suiteName: Self.domain), backups: backups)
         })
         p.changes.append(.defaults(domain: "com.apple.Terminal", key: "Default Window Settings", value: .string("utheme")))
         p.changes.append(.defaults(domain: "com.apple.Terminal", key: "Startup Window Settings", value: .string("utheme")))
@@ -427,15 +428,26 @@ struct TerminalAppAdapter: Adapter {
         return p
     }
 
-    static func writeProfile(_ palette: Palette) -> String? {
+    static let domain = "com.apple.Terminal"
+    static let profilesKey = "Window Settings"
+
+    /// Terminal keeps every profile in one dictionary, so writing ours means writing
+    /// theirs too. Never on a guess: refuse if it isn't the shape we expect, back it up
+    /// first, and check afterwards that every other profile is exactly as it was.
+    static func writeProfile(_ palette: Palette, prefs: UserDefaults?, backups: URL) -> String? {
         #if canImport(AppKit)
         func archived(_ c: RGB) -> Data? {
             let (r, g, b) = c.unit
             let color = NSColor(srgbRed: r, green: g, blue: b, alpha: 1)
             return try? NSKeyedArchiver.archivedData(withRootObject: color, requiringSecureCoding: false)
         }
-        guard let prefs = UserDefaults(suiteName: "com.apple.Terminal") else { return "cannot open Terminal preferences" }
-        var all = prefs.dictionary(forKey: "Window Settings") ?? [:]
+        guard let prefs else { return "cannot open Terminal preferences" }
+        let raw = prefs.object(forKey: profilesKey)
+        if raw != nil, !(raw is [String: Any]) {
+            return "left untouched for safety: Terminal's profiles aren't in the expected format"
+        }
+        let before = (raw as? [String: Any]) ?? [:]
+        var all = before
         // Start from the user's current default so their font and sizes carry over.
         let base = (prefs.string(forKey: "Default Window Settings")).flatMap { $0 == "utheme" ? nil : all[$0] as? [String: Any] }
         var profile = base ?? (all["utheme"] as? [String: Any]) ?? [:]
@@ -454,11 +466,44 @@ struct TerminalAppAdapter: Adapter {
         profile["CursorColor"] = archived(palette.rgb("cursor"))
         profile["SelectionColor"] = archived(palette.rgb("selection_background"))
         all["utheme"] = profile
-        prefs.set(all, forKey: "Window Settings")
-        prefs.synchronize()
-        return nil
+        return replaceProfiles(prefs, before: before, after: all, backups: backups)
         #else
         return "Terminal.app is macOS-only"
         #endif
+    }
+
+    /// Removes the "utheme" profile, unless Terminal still uses it as the default.
+    static func removeProfile(prefs: UserDefaults?, backups: URL) {
+        guard let prefs, let before = prefs.object(forKey: profilesKey) as? [String: Any], before["utheme"] != nil,
+              prefs.string(forKey: "Default Window Settings") != "utheme",
+              prefs.string(forKey: "Startup Window Settings") != "utheme" else { return }
+        var after = before
+        after["utheme"] = nil
+        _ = replaceProfiles(prefs, before: before, after: after, backups: backups)
+    }
+
+    /// Writes the profiles dictionary only after backing it up, then reads it back: if any
+    /// profile other than utheme's isn't exactly as before, the original goes back.
+    static func replaceProfiles(_ prefs: UserDefaults, before: [String: Any], after: [String: Any], backups: URL) -> String? {
+        func others(_ d: [String: Any]) -> NSDictionary { NSDictionary(dictionary: d.filter { $0.key != "utheme" }) }
+        if !before.isEmpty {
+            guard let data = try? PropertyListSerialization.data(fromPropertyList: before, format: .binary, options: 0),
+                  (try? UserFiles.backupFile(URL(fileURLWithPath: "/\(domain)/\(profilesKey).plist"), data, into: backups)) != nil else {
+                return "left untouched for safety: could not back up Terminal's profiles"
+            }
+        }
+        prefs.set(after, forKey: profilesKey)
+        let readBack = prefs.dictionary(forKey: profilesKey) ?? [:]
+        if others(readBack) != others(before) {
+            prefs.set(before, forKey: profilesKey)
+            return "Terminal's other profiles didn't read back unchanged; put them back"
+        }
+        return nil
+    }
+
+    func cleanup(_ ctx: PlanContext) {
+        guard ctx.system.isMac else { return }
+        Self.removeProfile(prefs: UserDefaults(suiteName: Self.domain),
+                           backups: ctx.paths.stateDir.appendingPathComponent("backups/\(info.id)"))
     }
 }

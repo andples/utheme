@@ -322,6 +322,43 @@ final class SafetyTests: XCTestCase {
         XCTAssertEqual(read(".vscode/extensions/extensions.json"), "{ not: json")
     }
 
+    #if canImport(AppKit)
+    func testTerminalProfilesOtherThanOursAreNeverChanged() throws {
+        // A throwaway domain, never the real com.apple.Terminal.
+        let suite = "utheme-test-terminal-\(UUID().uuidString.prefix(8))"
+        let prefs = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { prefs.removePersistentDomain(forName: suite) }
+        let backups = home.appendingPathComponent("backups")
+        let mine: [String: Any] = ["Basic": ["name": "Basic", "Font": Data([1, 2, 3]), "columnCount": 120],
+                                   "Pro": ["name": "Pro", "BackgroundBlur": 0.5]]
+        prefs.set(mine, forKey: "Window Settings")
+        prefs.set("Pro", forKey: "Default Window Settings")
+        let lib = ThemeLibrary.load(paths: paths, config: Config())
+        let palette = try XCTUnwrap(lib.theme("nord")).palette
+
+        XCTAssertNil(TerminalAppAdapter.writeProfile(palette, prefs: prefs, backups: backups))
+        var now = try XCTUnwrap(prefs.dictionary(forKey: "Window Settings"))
+        XCTAssertNotNil(now["utheme"])
+        XCTAssertEqual((now["utheme"] as? [String: Any])?["BackgroundBlur"] as? Double, 0.5) // based on the default
+        XCTAssertEqual(NSDictionary(dictionary: now.filter { $0.key != "utheme" }), NSDictionary(dictionary: mine))
+        XCTAssertFalse(try FileManager.default.contentsOfDirectory(atPath: backups.path).isEmpty)
+
+        // Not removed while it's still the default; removed once it isn't.
+        prefs.set("utheme", forKey: "Default Window Settings")
+        TerminalAppAdapter.removeProfile(prefs: prefs, backups: backups)
+        XCTAssertNotNil(prefs.dictionary(forKey: "Window Settings")?["utheme"])
+        prefs.set("Pro", forKey: "Default Window Settings")
+        TerminalAppAdapter.removeProfile(prefs: prefs, backups: backups)
+        now = try XCTUnwrap(prefs.dictionary(forKey: "Window Settings"))
+        XCTAssertEqual(NSDictionary(dictionary: now), NSDictionary(dictionary: mine))
+
+        // Profiles in an unexpected shape are left alone.
+        prefs.set("not a dictionary", forKey: "Window Settings")
+        XCTAssertNotNil(TerminalAppAdapter.writeProfile(palette, prefs: prefs, backups: backups))
+        XCTAssertEqual(prefs.string(forKey: "Window Settings"), "not a dictionary")
+    }
+    #endif
+
     // MARK: property test: random configs always come back byte for byte
 
     func testRandomConfigsAlwaysRestoreExactly() throws {
