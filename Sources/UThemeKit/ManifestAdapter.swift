@@ -152,6 +152,14 @@ public struct ManifestAdapter: Adapter {
             p.files.append(GeneratedFile(path: output, text: r.render(try ctx.templates.load(tpl, adapter: info.id, adapterDir: dir))))
         }
 
+        // A hook that only edits an existing file (create = false) silently does nothing when
+        // that file is missing, so say so: otherwise the app looks themed but never loads it.
+        if let h = tables("hook").first, hooks(ctx).isEmpty,
+           let (file, _) = pick(candidates(h, "file", "files"), ctx) {
+            let broken = (try? FileManager.default.destinationOfSymbolicLink(atPath: file.path)) != nil
+            p.notes.append("\(ctx.paths.tildify(file)) \(broken ? "is a broken symlink" : "doesn't exist"), so nothing loads the theme yet; once it's there, `utheme doctor --fix` adds the hook")
+        }
+
         for l in tables("link") {
             guard let path = l["path"]?.string, let target = l["target"]?.string else { continue }
             p.changes.append(.link(at: ctx.paths.expand(r.render(path)), target: r.render(target)))

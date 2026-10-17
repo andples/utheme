@@ -96,6 +96,22 @@ final class EngineTests: XCTestCase {
 
     let all: [String] = ["shell", "ghostty", "kitty", "alacritty", "helix", "neovim", "tmux", "vscode", "claude-code", "btop"]
 
+    func testMissingHookFileIsReported() throws {
+        let sys = FakeSystem(binaries: ["nvim"])
+        let e = makeEngine(sys)
+        try e.enable("neovim", applyNow: false)
+        var r = try e.apply("nord")
+        XCTAssertTrue(r.results.first { $0.id == "neovim" }?.notes.contains { $0.contains("init.lua doesn't exist") } == true)
+
+        // A symlink loop (or dangling link) is reported as broken and left alone.
+        let initLua = home.appendingPathComponent(".config/nvim/init.lua")
+        try FileManager.default.createDirectory(at: initLua.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: initLua.path, withDestinationPath: initLua.path)
+        r = try e.apply("gruvbox")
+        XCTAssertTrue(r.results.first { $0.id == "neovim" }?.notes.contains { $0.contains("is a broken symlink") } == true)
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: initLua.path), initLua.path)
+    }
+
     func testFullLifecycleLeavesNoTrace() throws {
         try seedConfigs()
         snapshot()
