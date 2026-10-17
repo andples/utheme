@@ -626,7 +626,19 @@ public final class Engine: @unchecked Sendable {
             c.adapters[id] = false
             try c.save(paths)
             config = c
+            reloadRestored([id], ctx)
             return notes
+        }
+    }
+
+    /// After hooks come out, signal running apps so they re-read the restored config instead
+    /// of showing utheme's colours until restarted. Only signals: a command reload (e.g.
+    /// `tmux source-file` of utheme's file) would re-apply the theme it just removed.
+    func reloadRestored(_ ids: [String], _ ctx: PlanContext) {
+        guard let theme = currentTheme ?? library.themes.first else { return }
+        for id in ids {
+            guard let a = adapter(id), let p = try? a.plan(theme, ctx) else { continue }
+            for r in p.reloads { if case .signal = r { _ = reload(r, timeout: config.reloadTimeout) } }
         }
     }
 
@@ -764,6 +776,7 @@ public final class Engine: @unchecked Sendable {
             var st = State.load(paths)
             let ids = Set(config.adapters.keys).union(st.hooks.keys).union(st.created.keys).union(st.baseline.keys)
             for id in ids.sorted() { try undoAdapter(id, &st, ctx) }
+            reloadRestored(ids.sorted(), ctx)
         }
         let fm = FileManager.default
         try? fm.removeItem(at: paths.dataDir)

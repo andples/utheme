@@ -96,6 +96,24 @@ final class EngineTests: XCTestCase {
 
     let all: [String] = ["shell", "ghostty", "kitty", "alacritty", "helix", "neovim", "tmux", "vscode", "claude-code", "btop"]
 
+    func testDisableSignalsAppToReloadRestoredConfig() throws {
+        try write(".config/ghostty/config", "font-size = 14\n")
+        let sys = FakeSystem(binaries: ["ghostty", "tmux"])
+        sys.running = ["tmux"]
+        let e = makeEngine(sys)
+        try e.enable("ghostty", applyNow: false)
+        try e.enable("tmux", applyNow: false)
+        try e.apply("nord")
+        XCTAssertTrue(sys.commands.contains { $0.first == "tmux" }, "tmux reload should run while applying")
+        let before = sys.commands.count
+        try e.disable("ghostty")
+        try e.disable("tmux")
+        let after = sys.commands.dropFirst(before)
+        XCTAssertTrue(after.contains(["pkill", "-USR2", "-x", "ghostty"]))
+        // Command reloads would re-apply utheme's own file, so they're not run.
+        XCTAssertFalse(after.contains { $0.first == "tmux" })
+    }
+
     func testMissingHookFileIsReported() throws {
         let sys = FakeSystem(binaries: ["nvim"])
         let e = makeEngine(sys)
