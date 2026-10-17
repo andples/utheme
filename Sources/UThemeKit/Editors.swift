@@ -1,0 +1,363 @@
+import Foundation
+
+// Format-preserving edits of files utheme does not own. The rule (DESIGN §4.2):
+// never round-trip a user's config through a serializer. Either add one
+// marker-wrapped block, or change exactly one key's value and leave every
+// other byte alone.
+
+/// Where a hook block goes.
+public enum HookPosition: Equatable, Sendable {
+    case end
+    /// The top of the file, but after a `#!` line.
+    case start
+    /// Inside the TOML table `[name]`: right after its header if present,
+    /// else a new `[name]` table (inside the block) at the end.
+    case tomlTable(String)
+
+    public init(_ s: String?) {
+        guard let s else { self = .end; return }
+        if s == "start" { self = .start }
+        else if s.hasPrefix("toml-table:") { self = .tomlTable(String(s.dropFirst(11))) }
+        else { self = .end }
+    }
+}
+
+public enum MarkerBlock {
+    static func open(_ id: String, _ c: String) -> String { "\(c) >>> utheme:\(id) >>> managed by utheme; `utheme disable \(id)` removes it" }
+    static func close(_ id: String, _ c: String) -> String { "\(c) <<< utheme:\(id) <<<" }
+
+    static func lines(_ text: String) -> [String] {
+        var ls = text.components(separatedBy: "\n")
+        if ls.last == "" { ls.removeLast() }
+        return ls
+    }
+
+    /// The block's line range, if present.
+    static func range(in ls: [String], id: String) -> ClosedRange<Int>? {
+        guard let a = ls.firstIndex(where: { $0.contains(">>> utheme:\(id) >>>") }) else { return nil }
+        guard let b = ls[a...].firstIndex(where: { $0.contains("<<< utheme:\(id) <<<") }) else { return nil }
+        return a...b
+    }
+
+    public static func contains(_ text: String, id: String) -> Bool {
+        range(in: lines(text), id: id) != nil
+    }
+
+    /// The lines currently inside the block.
+    public static func body(_ text: String, id: String) -> [String]? {
+        let ls = lines(text)
+        guard let r = range(in: ls, id: id) else { return nil }
+        return Array(ls[(r.lowerBound + 1)..<r.upperBound])
+    }
+
+    /// Adds the block, or replaces its body if it is already there.
+    public static func install(_ text: String, id: String, body: [String], comment c: String, position: HookPosition) -> String {
+        var ls = lines(text)
+        let endsWithNewline = text.isEmpty || text.hasSuffix("\n")
+        var block = [open(id, c)] + body + [close(id, c)]
+
+        if let r = range(in: ls, id: id) {
+            // Keep a table header we created earlier inside the block.
+            if case .tomlTable(let name) = position,
+               ls[r].contains(where: { isHeader($0, name) }), !body.contains(where: { isHeader($0, name) }) {
+                block = [open(id, c), "[\(name)]"] + body + [close(id, c)]
+            }
+            ls.replaceSubrange(r, with: block)
+            return join(ls, trailingNewline: endsWithNewline || true)
+        }
+
+        switch position {
+        case .end:
+            if let last = ls.last, !last.trimmingCharacters(in: .whitespaces).isEmpty { ls.append("") }
+            ls += block
+        case .start:
+            let at = (ls.first?.hasPrefix("#!") ?? false) ? 1 : 0
+            ls.insert(contentsOf: block + (ls.count > at ? [""] : []), at: at)
+        case .tomlTable(let name):
+            if let h = ls.firstIndex(where: { isHeader($0, name) }) {
+                ls.insert(contentsOf: block, at: h + 1)
+            } else {
+                if let last = ls.last, !last.trimmingCharacters(in: .whitespaces).isEmpty { ls.append("") }
+                ls += [open(id, c), "[\(name)]"] + body + [close(id, c)]
+            }
+        }
+        return join(ls, trailingNewline: true)
+    }
+
+    public static func remove(_ text: String, id: String) -> String {
+        var ls = lines(text)
+        guard let r = range(in: ls, id: id) else { return text }
+        ls.removeSubrange(r)
+        // Drop the blank line we added before an end-of-file block.
+        if r.lowerBound == ls.count, let last = ls.last, last.trimmingCharacters(in: .whitespaces).isEmpty {
+            ls.removeLast()
+        } else if r.lowerBound < ls.count, r.lowerBound <= 1,
+                  ls[r.lowerBound].trimmingCharacters(in: .whitespaces).isEmpty {
+            ls.remove(at: r.lowerBound)
+        }
+        if ls.isEmpty { return "" }
+        return join(ls, trailingNewline: text.hasSuffix("\n"))
+    }
+
+    static func isHeader(_ line: String, _ name: String) -> Bool {
+        let t = line.trimmingCharacters(in: .whitespaces)
+        guard t.hasPrefix("[\(name)]") else { return false }
+        let rest = t.dropFirst(name.count + 2).trimmingCharacters(in: .whitespaces)
+        return rest.isEmpty || rest.hasPrefix("#")
+    }
+
+    static func join(_ ls: [String], trailingNewline: Bool) -> String {
+        ls.joined(separator: "\n") + (trailingNewline ? "\n" : "")
+    }
+
+    /// Lines of a TOML table `[name]` (outside any utheme block), for conflict checks.
+    static func tableLines(_ text: String, _ name: String, excluding id: String) -> [String] {
+        let ls = lines(text)
+        let block = range(in: ls, id: id)
+        var out: [String] = []
+        var inside = false
+        for (i, l) in ls.enumerated() {
+            if let b = block, b.contains(i) { continue }
+            let t = l.trimmingCharacters(in: .whitespaces)
+            if t.hasPrefix("[") { inside = isHeader(l, name); continue }
+            if inside { out.append(l) }
+        }
+        return out
+    }
+}
+
+/// One-key edits of JSON-with-comments files (VS Code, Zed, Claude Code settings).
+public enum JSONCEdit {
+    struct Member {
+        var key: String
+        var keyStart: Int
+        var valueRange: Range<Int>
+    }
+
+    /// Scans the top-level object. Returns members and the offsets of `{` and `}`.
+    static func scan(_ b: [UInt8]) throws -> (members: [Member], open: Int, close: Int) {
+        var i = 0
+        func skipWS() {
+            while i < b.count {
+                let c = b[i]
+                if c == 0x20 || c == 0x09 || c == 0x0a || c == 0x0d { i += 1; continue }
+                if c == 0x2f, i + 1 < b.count, b[i + 1] == 0x2f { // //
+                    while i < b.count, b[i] != 0x0a { i += 1 }
+                    continue
+                }
+                if c == 0x2f, i + 1 < b.count, b[i + 1] == 0x2a { // /* */
+                    i += 2
+                    while i + 1 < b.count, !(b[i] == 0x2a && b[i + 1] == 0x2f) { i += 1 }
+                    i += 2
+                    continue
+                }
+                break
+            }
+        }
+        func skipString() throws {
+            // at opening quote
+            i += 1
+            while i < b.count {
+                if b[i] == 0x5c { i += 2; continue }
+                if b[i] == 0x22 { i += 1; return }
+                i += 1
+            }
+            throw UThemeError.parse("unterminated string")
+        }
+        func skipValue() throws {
+            skipWS()
+            guard i < b.count else { throw UThemeError.parse("expected value") }
+            switch b[i] {
+            case 0x22: try skipString()
+            case 0x7b, 0x5b: // { [
+                var depth = 0
+                while i < b.count {
+                    let c = b[i]
+                    if c == 0x22 { try skipString(); continue }
+                    if c == 0x2f, i + 1 < b.count, b[i + 1] == 0x2f || b[i + 1] == 0x2a { skipWS(); continue }
+                    if c == 0x7b || c == 0x5b { depth += 1 }
+                    if c == 0x7d || c == 0x5d {
+                        depth -= 1
+                        if depth == 0 { i += 1; return }
+                    }
+                    i += 1
+                }
+                throw UThemeError.parse("unbalanced brackets")
+            default:
+                while i < b.count, ![0x2c, 0x7d, 0x5d, 0x0a, 0x0d, 0x20, 0x09, 0x2f].contains(b[i]) { i += 1 }
+            }
+        }
+
+        skipWS()
+        guard i < b.count, b[i] == 0x7b else { throw UThemeError.parse("settings file is not a JSON object") }
+        let open = i
+        i += 1
+        var members: [Member] = []
+        while true {
+            skipWS()
+            guard i < b.count else { throw UThemeError.parse("unterminated object") }
+            if b[i] == 0x7d { return (members, open, i) }
+            if b[i] == 0x2c { i += 1; continue }
+            guard b[i] == 0x22 else { throw UThemeError.parse("expected key") }
+            let keyStart = i
+            try skipString()
+            let keyData = Data(b[(keyStart + 1)..<(i - 1)])
+            let key = (try? JSONSerialization.jsonObject(with: Data("\"".utf8) + keyData + Data("\"".utf8),
+                                                         options: .fragmentsAllowed) as? String)
+                ?? String(decoding: keyData, as: UTF8.self)
+            skipWS()
+            guard i < b.count, b[i] == 0x3a else { throw UThemeError.parse("expected :") }
+            i += 1
+            skipWS()
+            let vStart = i
+            try skipValue()
+            members.append(Member(key: key, keyStart: keyStart, valueRange: vStart..<i))
+        }
+    }
+
+    /// The raw JSON text of a top-level key's value.
+    public static func get(_ text: String, key: String) -> String? {
+        let b = Array(text.utf8)
+        guard let s = try? scan(b), let m = s.members.last(where: { $0.key == key }) else { return nil }
+        return String(decoding: b[m.valueRange], as: UTF8.self)
+    }
+
+    /// Sets a top-level key to a raw JSON value, editing only that value
+    /// (or inserting one member). An empty/missing file becomes `{ key: value }`.
+    public static func set(_ text: String, key: String, rawValue: String) throws -> String {
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "{\n    \(jsonString(key)): \(rawValue)\n}\n"
+        }
+        var b = Array(text.utf8)
+        let s = try scan(b)
+        if let m = s.members.last(where: { $0.key == key }) {
+            b.replaceSubrange(m.valueRange, with: Array(rawValue.utf8))
+            return String(decoding: b, as: UTF8.self)
+        }
+        // Insert as the first member, matching the indentation of the existing first member.
+        let indent: String
+        if let first = s.members.first {
+            var j = first.keyStart
+            while j > 0, b[j - 1] == 0x20 || b[j - 1] == 0x09 { j -= 1 }
+            indent = String(decoding: b[j..<first.keyStart], as: UTF8.self)
+        } else {
+            indent = "    "
+        }
+        let entry = "\n\(indent.isEmpty ? "    " : indent)\(jsonString(key)): \(rawValue)" + (s.members.isEmpty ? "\n" : ",")
+        b.insert(contentsOf: Array(entry.utf8), at: s.open + 1)
+        return String(decoding: b, as: UTF8.self)
+    }
+
+    /// Removes a top-level key (used to restore "key was absent").
+    public static func remove(_ text: String, key: String) throws -> String {
+        var b = Array(text.utf8)
+        let s = try scan(b)
+        guard let idx = s.members.lastIndex(where: { $0.key == key }) else { return text }
+        let m = s.members[idx]
+        // Extend over the trailing comma (or the preceding one for the last member).
+        var start = m.keyStart
+        var end = m.valueRange.upperBound
+        var k = end
+        while k < b.count, [0x20, 0x09].contains(b[k]) { k += 1 }
+        if k < b.count, b[k] == 0x2c {
+            end = k + 1
+        } else if idx > 0 {
+            var p = start - 1
+            while p > s.open, [0x20, 0x09, 0x0a, 0x0d].contains(b[p]) { p -= 1 }
+            if b[p] == 0x2c { start = p }
+        }
+        // Take the line's leading whitespace with it.
+        while start > 0, [0x20, 0x09].contains(b[start - 1]) { start -= 1 }
+        if start > 0, b[start - 1] == 0x0a, b[start] != 0x2c { start -= 1 }
+        b.removeSubrange(start..<end)
+        return String(decoding: b, as: UTF8.self)
+    }
+}
+
+/// One-key edits of flat `key = value` files: TOML top-level keys (Helix,
+/// ctui, ttyp) and btop.conf.
+public enum KeyLineEdit {
+    static func keyLineIndex(_ ls: [String], key: String) -> Int? {
+        for (i, l) in ls.enumerated() {
+            let t = l.trimmingCharacters(in: .whitespaces)
+            if t.hasPrefix("[") { return nil } // first table: top level ends
+            guard t.hasPrefix(key) else { continue }
+            let rest = t.dropFirst(key.count).trimmingCharacters(in: .whitespaces)
+            if rest.hasPrefix("=") { return i }
+        }
+        return nil
+    }
+
+    public static func get(_ text: String, key: String) -> String? {
+        let ls = MarkerBlock.lines(text)
+        guard let i = keyLineIndex(ls, key: key) else { return nil }
+        let line = ls[i]
+        guard let eq = line.firstIndex(of: "=") else { return nil }
+        var v = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
+        // Strip a trailing comment after a quoted value.
+        if v.hasPrefix("\""), let close = v.dropFirst().firstIndex(of: "\"") {
+            v = String(v[...close])
+        } else if let hash = v.firstIndex(of: "#") {
+            v = v[..<hash].trimmingCharacters(in: .whitespaces)
+        }
+        return v
+    }
+
+    /// Sets `key = rawValue` at the top level (before any `[table]`).
+    public static func set(_ text: String, key: String, rawValue: String) -> String {
+        var ls = MarkerBlock.lines(text)
+        let line = "\(key) = \(rawValue)"
+        if let i = keyLineIndex(ls, key: key) {
+            ls[i] = line
+        } else if let firstTable = ls.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("[") }) {
+            var at = firstTable
+            while at > 0, ls[at - 1].trimmingCharacters(in: .whitespaces).hasPrefix("#") { at -= 1 }
+            ls.insert(contentsOf: [line, ""], at: at)
+        } else {
+            ls.append(line)
+        }
+        return MarkerBlock.join(ls, trailingNewline: true)
+    }
+
+    public static func remove(_ text: String, key: String) -> String {
+        var ls = MarkerBlock.lines(text)
+        guard let i = keyLineIndex(ls, key: key) else { return text }
+        ls.remove(at: i)
+        return MarkerBlock.join(ls, trailingNewline: text.hasSuffix("\n"))
+    }
+}
+
+/// A tiny unified-style diff for showing hook changes before consent.
+public enum TextDiff {
+    public static func lines(old: String, new: String, context: Int = 2) -> String {
+        let a = MarkerBlock.lines(old), b = MarkerBlock.lines(new)
+        // LCS table (configs are small).
+        let n = a.count, m = b.count
+        if n * m > 4_000_000 { return "(file too large to diff)" }
+        var t = Array(repeating: Array(repeating: 0, count: m + 1), count: n + 1)
+        for i in stride(from: n - 1, through: 0, by: -1) {
+            for j in stride(from: m - 1, through: 0, by: -1) {
+                t[i][j] = a[i] == b[j] ? t[i + 1][j + 1] + 1 : max(t[i + 1][j], t[i][j + 1])
+            }
+        }
+        var ops: [(Character, String)] = []
+        var i = 0, j = 0
+        while i < n || j < m {
+            if i < n, j < m, a[i] == b[j] { ops.append((" ", a[i])); i += 1; j += 1 }
+            else if j < m, i == n || t[i][j + 1] >= t[i + 1][j] { ops.append(("+", b[j])); j += 1 }
+            else { ops.append(("-", a[i])); i += 1 }
+        }
+        var keep = Set<Int>()
+        for (k, op) in ops.enumerated() where op.0 != " " {
+            for x in max(0, k - context)...min(ops.count - 1, k + context) { keep.insert(x) }
+        }
+        var out: [String] = []
+        var last = -1
+        for k in keep.sorted() {
+            if last >= 0, k != last + 1 { out.append("  …") }
+            out.append("\(ops[k].0) \(ops[k].1)")
+            last = k
+        }
+        return out.joined(separator: "\n")
+    }
+}

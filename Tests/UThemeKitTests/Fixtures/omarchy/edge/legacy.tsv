@@ -1,0 +1,53 @@
+accent	#abcdef
+background	#101010
+badkey	#123456
+bg	#101010
+blue	
+bright_blue	#333333
+bright_cyan	#333333
+bright_foreground	
+bright_green	#33ff33
+bright_magenta	#333333
+bright_purple	#333333
+bright_red	#ff3333
+bright_yellow	#333333
+brown	#000000
+color0	#101010
+color1	#ff0000
+color10	#33ff33
+color11	#333333
+color12	#333333
+color13	#333333
+color14	#333333
+color15	
+color2	#00ff00
+color3	
+color4	
+color5	
+color6	
+color7	
+color8	
+color9	#ff3333
+cursor	
+cyan	
+dark_background	#0c0c0c
+dark_bg	#0c0c0c
+dark_foreground	
+darker_background	#080808
+darker_bg	#080808
+foreground	
+green	#00ff00
+light_foreground	
+lighter_background	#101010
+lighter_bg	#101010
+magenta	
+mode	dark
+muted	
+orange	
+purple	
+red	#ff0000
+selection	#101010
+selection_background	#101010
+selection_foreground	
+theme_type	dark
+yellow	

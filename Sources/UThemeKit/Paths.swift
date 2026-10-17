@@ -1,0 +1,136 @@
+import Foundation
+
+/// Every location utheme reads or writes. Everything hangs off `home`, so a
+/// test (or a cautious first run) can point the whole tool at a scratch
+/// directory with `UTHEME_HOME=/tmp/x`.
+public struct Paths: Sendable {
+    public var home: URL
+
+    public init(home: URL? = nil) {
+        if let home {
+            self.home = home
+        } else if let env = ProcessInfo.processInfo.environment["UTHEME_HOME"], !env.isEmpty {
+            self.home = URL(fileURLWithPath: env, isDirectory: true)
+        } else {
+            self.home = FileManager.default.homeDirectoryForCurrentUser
+        }
+    }
+
+    /// `~/.config/utheme`: config.toml and user themes.
+    public var configDir: URL { home.appendingPathComponent(".config/utheme", isDirectory: true) }
+    public var configFile: URL { configDir.appendingPathComponent("config.toml") }
+    public var userThemesDir: URL { configDir.appendingPathComponent("themes", isDirectory: true) }
+    /// User templates beat built-in ones with the same file name (Omarchy's rule).
+    public var userTemplatesDir: URL { configDir.appendingPathComponent("templates", isDirectory: true) }
+    public var userAdaptersDir: URL { configDir.appendingPathComponent("adapters", isDirectory: true) }
+
+    /// `~/.local/share/utheme`: generated files. `current` is a symlink to one
+    /// generation directory, swapped atomically on every switch.
+    public var dataDir: URL { home.appendingPathComponent(".local/share/utheme", isDirectory: true) }
+    public var current: URL { dataDir.appendingPathComponent("current", isDirectory: true) }
+    public var generationsDir: URL { dataDir.appendingPathComponent("generations", isDirectory: true) }
+    public var wallpapersDir: URL { dataDir.appendingPathComponent("wallpapers", isDirectory: true) }
+
+    /// `~/.local/state/utheme`: journal, history, baseline, logs, lock.
+    public var stateDir: URL { home.appendingPathComponent(".local/state/utheme", isDirectory: true) }
+    public var stateFile: URL { stateDir.appendingPathComponent("state.json") }
+    public var lockFile: URL { stateDir.appendingPathComponent("lock") }
+    public var logFile: URL { stateDir.appendingPathComponent("utheme.log") }
+
+    /// Expands `~/` against `home` (not the real home, so tests stay contained).
+    public func expand(_ path: String) -> URL {
+        if path == "~" { return home }
+        if path.hasPrefix("~/") {
+            return home.appendingPathComponent(String(path.dropFirst(2)))
+        }
+        if path.hasPrefix("/") { return URL(fileURLWithPath: path) }
+        return home.appendingPathComponent(path)
+    }
+
+    /// The inverse of `expand`, for display and for hook lines that should
+    /// read naturally in a dotfile.
+    public func tildify(_ url: URL) -> String {
+        let p = url.path
+        let h = home.path
+        if p == h { return "~" }
+        if p.hasPrefix(h + "/") { return "~" + p.dropFirst(h.count) }
+        return p
+    }
+}
+
+extension FileManager {
+    func isDirectory(_ url: URL) -> Bool {
+        var dir: ObjCBool = false
+        return fileExists(atPath: url.path, isDirectory: &dir) && dir.boolValue
+    }
+
+    /// True for a symlink even if it dangles (`fileExists` follows links).
+    func isSymlink(_ url: URL) -> Bool {
+        (try? attributesOfItem(atPath: url.path)[.type] as? FileAttributeType) == .typeSymbolicLink
+    }
+
+    func entryExists(_ url: URL) -> Bool {
+        fileExists(atPath: url.path) || isSymlink(url)
+    }
+}
+
+/// Writes atomically: to a temp file beside the target, then rename. If the
+/// target is a symlink (dotfiles!), the write goes to the file it points at
+/// and the link survives.
+func atomicWrite(_ data: Data, to url: URL) throws {
+    let fm = FileManager.default
+    let target = resolvingSymlinks(url)
+    try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let tmp = target.deletingLastPathComponent()
+        .appendingPathComponent(".\(target.lastPathComponent).utheme-\(UUID().uuidString.prefix(8))")
+    try data.write(to: tmp)
+    if let attrs = try? fm.attributesOfItem(atPath: target.path), let perms = attrs[.posixPermissions] {
+        try? fm.setAttributes([.posixPermissions: perms], ofItemAtPath: tmp.path)
+    }
+    if rename(tmp.path, target.path) != 0 {
+        let err = String(cString: strerror(errno))
+        try? fm.removeItem(at: tmp)
+        throw UThemeError.io("could not write \(target.path): \(err)")
+    }
+}
+
+func atomicWrite(_ string: String, to url: URL) throws {
+    try atomicWrite(Data(string.utf8), to: url)
+}
+
+/// Follows a chain of symlinks (relative or absolute) to the final path,
+/// even when the final file doesn't exist yet.
+func resolvingSymlinks(_ url: URL) -> URL {
+    var current = url
+    for _ in 0..<32 {
+        guard let dest = try? FileManager.default.destinationOfSymbolicLink(atPath: current.path) else {
+            return current
+        }
+        if dest.hasPrefix("/") {
+            current = URL(fileURLWithPath: dest)
+        } else {
+            current = current.deletingLastPathComponent().appendingPathComponent(dest).standardizedFileURL
+        }
+    }
+    return current
+}
+
+public enum UThemeError: Error, CustomStringConvertible, Equatable {
+    case io(String)
+    case parse(String)
+    case notFound(String)
+    case invalid(String)
+    case locked
+    case cancelled
+
+    public var description: String {
+        switch self {
+        case .io(let s): return s
+        case .parse(let s): return "parse error: \(s)"
+        case .notFound(let s): return s
+        case .invalid(let s): return s
+        case .locked: return "another utheme switch is running"
+        case .cancelled: return "cancelled"
+        }
+    }
+}

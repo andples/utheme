@@ -1,0 +1,32 @@
+id = "neovim"
+name = "Neovim"
+category = "editor"
+tier = "native"
+summary = "Uses the theme's own colorscheme plugin when you have it, else paints a matching scheme. Running Neovims follow switches live."
+
+[detect]
+binaries = ["nvim"]
+paths = ["~/.config/nvim"]
+
+[[file]]
+template = "neovim.lua.tpl"
+output = "neovim.lua"
+
+[[file]]
+template = "neovim-init.lua.tpl"
+output = "neovim-init.lua"
+
+[[hook]]
+files = ["~/.config/nvim/init.lua"]
+create = false
+comment = "--"
+position = "end"
+lines = ['pcall(dofile, "{{ paths.current }}/neovim-init.lua")']
+
+[[hook]]
+files = ["~/.config/nvim/init.vim"]
+unless = ["~/.config/nvim/init.lua"]
+create = false
+comment = "\""
+position = "end"
+lines = ['lua pcall(dofile, "{{ paths.current }}/neovim-init.lua")']

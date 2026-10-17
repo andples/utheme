@@ -1,0 +1,24 @@
+id = "ttyp"
+name = "ttyp"
+category = "cli"
+tier = "generated"
+summary = "A “utheme” ttyp theme, selected in ttyp's config."
+base_dirs = ["~/Library/Application Support/ttyp", "~/.config/ttyp"]
+
+[detect]
+binaries = ["ttyp"]
+
+[[file]]
+template = "ttyp.toml.tpl"
+output = "ttyp.toml"
+
+[[copy]]
+source = "ttyp.toml"
+path = "{{ paths.base }}/themes/utheme.toml"
+
+[[key]]
+file = "{{ paths.base }}/config.toml"
+format = "toml"
+key = "theme"
+value = '"utheme"'
+create = true

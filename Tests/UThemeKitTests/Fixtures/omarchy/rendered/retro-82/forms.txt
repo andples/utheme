@@ -1,0 +1,5 @@
+plain #05182e #faa968 dark dark
+strip 05182e faa968
+rgb 5,24,46 248,85,37
+mix #f9bb80 29212d {{ mix_rgb blue white 20% }} #80614b
+unknown {{ nope }} {{nospace}} {{ mix nope accent 10% }}

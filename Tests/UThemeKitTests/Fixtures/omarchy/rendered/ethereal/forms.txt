@@ -1,0 +1,5 @@
+plain #060B1E #7d82d9 dark dark
+strip 060B1E 7d82d9
+rgb 6,11,30 237,91,90
+mix #ab9dca 291727 {{ mix_rgb blue white 20% }} #42477c
+unknown {{ nope }} {{nospace}} {{ mix nope accent 10% }}

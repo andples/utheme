@@ -1,0 +1,14 @@
+id = "jankyborders"
+name = "JankyBorders"
+category = "desktop"
+tier = "generated"
+platforms = ["macos"]
+summary = "Window border colours: accent for the active window, muted for the rest (live)."
+
+[detect]
+binaries = ["borders"]
+
+[[reload]]
+kind = "command"
+argv = ["borders", "active_color=0x{{ accent_argb }}", "inactive_color=0x{{ muted_argb }}"]
+if_running = "borders"

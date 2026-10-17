@@ -1,0 +1,8 @@
+name = "Hackerman"
+source = "https://github.com/basecamp/omarchy/tree/master/themes/hackerman"
+license = "MIT (Omarchy); palette from its upstream theme"
+tags = ["green"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+neovim = { colorscheme = "hackerman", plugin = "bjarneo/hackerman.nvim" }

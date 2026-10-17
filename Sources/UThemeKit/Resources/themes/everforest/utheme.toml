@@ -1,0 +1,10 @@
+name = "Everforest"
+family = "everforest"
+source = "https://github.com/basecamp/omarchy/tree/master/themes/everforest"
+license = "MIT (Omarchy); palette from its upstream theme"
+tags = ["green", "warm"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "everforest_dark"
+neovim = { colorscheme = "everforest", plugin = "neanias/everforest-nvim" }

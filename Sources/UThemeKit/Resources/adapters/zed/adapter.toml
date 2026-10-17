@@ -1,0 +1,25 @@
+id = "zed"
+name = "Zed"
+category = "editor"
+tier = "native"
+summary = "Selects the theme's built-in Zed theme if it has one, else a generated “utheme” theme. Zed reloads both live."
+
+[detect]
+apps = ["Zed.app"]
+binaries = ["zed"]
+paths = ["~/.config/zed"]
+
+[[file]]
+template = "zed.json.tpl"
+output = "zed.json"
+
+[[copy]]
+source = "zed.json"
+path = "~/.config/zed/themes/utheme.json"
+
+[[key]]
+file = "~/.config/zed/settings.json"
+format = "jsonc"
+key = "theme"
+value = '{{#if native.zed}}{{ native.zed_json }}{{else}}"utheme"{{/if}}'
+create = true

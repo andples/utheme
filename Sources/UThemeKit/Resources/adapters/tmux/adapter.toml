@@ -1,0 +1,24 @@
+id = "tmux"
+name = "tmux"
+category = "cli"
+tier = "generated"
+summary = "Status bar, borders and messages in theme colours; every running tmux server reloads."
+
+[detect]
+binaries = ["tmux"]
+
+[[file]]
+template = "tmux.conf.tpl"
+output = "tmux.conf"
+
+[[hook]]
+files = ["~/.tmux.conf", "~/.config/tmux/tmux.conf"]
+create = false
+comment = "#"
+position = "end"
+lines = ['source-file -q "{{ paths.current }}/tmux.conf"']
+
+[[reload]]
+kind = "command"
+argv = ["tmux", "source-file", "-q", "{{ paths.current }}/tmux.conf"]
+if_running = "tmux"

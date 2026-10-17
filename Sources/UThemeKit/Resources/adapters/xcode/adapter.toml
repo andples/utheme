@@ -1,0 +1,28 @@
+id = "xcode"
+name = "Xcode"
+category = "editor"
+tier = "hardcoded"
+platforms = ["macos"]
+experimental = true
+summary = "A generated “utheme” font & colour theme, selected for light and dark. Takes effect when Xcode restarts."
+
+[detect]
+apps = ["Xcode.app"]
+
+[[file]]
+template = "xcode.xccolortheme.tpl"
+output = "xcode.xccolortheme"
+
+[[copy]]
+source = "xcode.xccolortheme"
+path = "~/Library/Developer/Xcode/UserData/FontAndColorThemes/utheme.xccolortheme"
+
+[[defaults]]
+domain = "com.apple.dt.Xcode"
+key = "XCFontAndColorCurrentTheme"
+string = "utheme.xccolortheme"
+
+[[defaults]]
+domain = "com.apple.dt.Xcode"
+key = "XCFontAndColorCurrentDarkTheme"
+string = "utheme.xccolortheme"

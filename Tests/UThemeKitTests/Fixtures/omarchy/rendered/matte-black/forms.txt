@@ -1,0 +1,5 @@
+plain #121212 #e68e0d dark dark
+strip 121212 e68e0d
+rgb 18,18,18 211,95,95
+mix #d89f4b 2f1e1e {{ mix_rgb blue white 20% }} #7c5010
+unknown {{ nope }} {{nospace}} {{ mix nope accent 10% }}

@@ -1,0 +1,11 @@
+name = "Nord"
+family = "nord"
+source = "https://github.com/basecamp/omarchy/tree/master/themes/nord"
+license = "MIT (Omarchy); palette from its upstream theme"
+tags = ["cool", "blue"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "nord"
+bat = "Nord"
+neovim = { colorscheme = "nordfox", plugin = "EdenEast/nightfox.nvim" }

@@ -1,0 +1,5 @@
+plain #111c18 #509475 dark dark
+strip 111c18 509475
+rgb 17,28,24 255,83,69
+mix #78a581 35241f {{ mix_rgb blue white 20% }} #315847
+unknown {{ nope }} {{nospace}} {{ mix nope accent 10% }}

@@ -1,0 +1,5 @@
+plain #FFFCF0 #205EA6 light light
+strip FFFCF0 205EA6
+rgb 255,252,240 209,77,65
+mix #1a4271 f8e2d6 {{ mix_rgb blue white 20% }} #90adcb
+unknown {{ nope }} {{nospace}} {{ mix nope accent 10% }}

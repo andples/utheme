@@ -1,0 +1,29 @@
+id = "helix"
+name = "Helix"
+category = "editor"
+tier = "native"
+summary = "A generated “utheme” theme (or the theme's own Helix theme), reloaded live with SIGUSR1."
+
+[detect]
+binaries = ["hx", "helix"]
+paths = ["~/.config/helix"]
+
+[[file]]
+template = "helix.toml.tpl"
+output = "helix.toml"
+
+[[copy]]
+source = "helix.toml"
+path = "~/.config/helix/themes/utheme.toml"
+
+[[key]]
+file = "~/.config/helix/config.toml"
+format = "toml"
+key = "theme"
+value = '{{#if native.helix}}{{ native.helix_json }}{{else}}"utheme"{{/if}}'
+create = true
+
+[[reload]]
+kind = "signal"
+process = "hx"
+signal = "USR1"

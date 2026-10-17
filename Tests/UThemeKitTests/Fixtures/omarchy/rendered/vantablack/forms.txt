@@ -1,0 +1,5 @@
+plain #000000 #8d8d8d dark dark
+strip 000000 8d8d8d
+rgb 0,0,0 164,164,164
+mix #b5b5b5 191919 {{ mix_rgb blue white 20% }} #474747
+unknown {{ nope }} {{nospace}} {{ mix nope accent 10% }}

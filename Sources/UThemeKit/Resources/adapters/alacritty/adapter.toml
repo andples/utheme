@@ -1,0 +1,24 @@
+id = "alacritty"
+name = "Alacritty"
+category = "terminal"
+tier = "generated"
+summary = "The theme's palette as an import. Alacritty reloads it live. Colours set in your own alacritty.toml still win over imports."
+
+[detect]
+apps = ["Alacritty.app"]
+binaries = ["alacritty"]
+paths = ["~/.config/alacritty"]
+
+[[file]]
+template = "alacritty.toml.tpl"
+output = "alacritty.toml"
+override = "alacritty.toml"
+override_deny = ['^\s*(program|args|shell|working_directory|import)\b', '^\s*\[terminal\.shell\]']
+
+[[hook]]
+files = ["~/.config/alacritty/alacritty.toml"]
+create = true
+comment = "#"
+position = "toml-table:general"
+lines = ['import = ["{{ paths.current }}/alacritty.toml"]']
+conflict = '^\s*import\s*='

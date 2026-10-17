@@ -1,0 +1,9 @@
+background = "#101010"
+color1 = "#ff0000"
+color2="#00ff00"
+# comment
+bad key = "#123456"
+foo = "#12$456"
+accent = #abcdef
+[section]
+bg = "#202020"

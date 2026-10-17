@@ -1,0 +1,5 @@
+plain #fafafa #3264eb light light
+strip fafafa 3264eb
+rgb 250,250,250 201,0,196
+mix #2c4da4 f3d5f2 {{ mix_rgb blue white 20% }} #96aff3
+unknown {{ nope }} {{nospace}} {{ mix nope accent 10% }}

@@ -1,0 +1,19 @@
+id = "iterm2"
+name = "iTerm2"
+category = "terminal"
+tier = "generated"
+platforms = ["macos"]
+summary = "A “utheme” Dynamic Profile that inherits your Default profile's font and settings. iTerm2 updates it live."
+manual = "Once: iTerm2 → Settings → Profiles → select “utheme” → Other Actions → Set as Default. Open sessions: Session → Edit Session → pick “utheme”."
+
+[detect]
+apps = ["iTerm.app"]
+paths = ["~/Library/Application Support/iTerm2"]
+
+[[file]]
+template = "iterm2.json.tpl"
+output = "iterm2.json"
+
+[[copy]]
+source = "iterm2.json"
+path = "~/Library/Application Support/iTerm2/DynamicProfiles/utheme.json"

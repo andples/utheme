@@ -1,0 +1,7 @@
+utheme includes material from Omarchy (https://github.com/basecamp/omarchy),
+MIT License, Copyright (c) David Heinemeier Hansson and contributors:
+
+- Sources/UThemeKit/Resources/themes/*/colors.toml, vscode.json, btop.theme
+  (each palette also follows its upstream theme's licence)
+- Sources/UThemeKit/Resources/adapters/{ghostty,kitty,alacritty,helix,btop,vscode,obsidian,claude-code}/*.tpl
+- The palette resolution rules in Sources/UThemeKit/Palette.swift (a port of omarchy-theme-color)

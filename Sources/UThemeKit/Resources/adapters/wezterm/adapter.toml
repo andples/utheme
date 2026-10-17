@@ -1,0 +1,17 @@
+id = "wezterm"
+name = "WezTerm"
+category = "terminal"
+tier = "manual"
+summary = "A colours table for your wezterm.lua. WezTerm's config is code, so utheme won't edit it; add two lines once."
+manual = """In ~/.wezterm.lua (or ~/.config/wezterm/wezterm.lua), before `return config`, add:
+  config.colors = dofile("{{ paths.current }}/wezterm.lua")
+  wezterm.add_to_config_reload_watch_list("{{ paths.current }}/generation")"""
+
+[detect]
+apps = ["WezTerm.app"]
+binaries = ["wezterm"]
+paths = ["~/.config/wezterm", "~/.wezterm.lua"]
+
+[[file]]
+template = "wezterm.lua.tpl"
+output = "wezterm.lua"

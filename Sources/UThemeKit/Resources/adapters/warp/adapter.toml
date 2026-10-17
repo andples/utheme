@@ -1,0 +1,19 @@
+id = "warp"
+name = "Warp"
+category = "terminal"
+tier = "generated"
+platforms = ["macos", "linux"]
+summary = "A custom “utheme” theme in ~/.warp/themes."
+manual = "Once: Warp → Settings → Appearance → Themes → pick “utheme”."
+
+[detect]
+apps = ["Warp.app"]
+paths = ["~/.warp"]
+
+[[file]]
+template = "warp.yaml.tpl"
+output = "warp.yaml"
+
+[[copy]]
+source = "warp.yaml"
+path = "~/.warp/themes/utheme.yaml"

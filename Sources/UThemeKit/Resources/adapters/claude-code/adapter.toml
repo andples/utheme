@@ -1,0 +1,24 @@
+id = "claude-code"
+name = "Claude Code"
+category = "cli"
+tier = "generated"
+summary = "A custom theme in ~/.claude/themes. Running sessions retint automatically (Omarchy's approach)."
+
+[detect]
+binaries = ["claude"]
+paths = ["~/.claude"]
+
+[[file]]
+template = "claude.json.tpl"
+output = "claude.json"
+
+[[copy]]
+source = "claude.json"
+path = "~/.claude/themes/utheme.json"
+
+[[key]]
+file = "~/.claude/settings.json"
+format = "jsonc"
+key = "theme"
+value = '"custom:utheme"'
+create = true

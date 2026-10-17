@@ -1,0 +1,11 @@
+name = "Catppuccin Latte"
+family = "catppuccin"
+variant_of = "catppuccin"
+source = "https://github.com/basecamp/omarchy/tree/master/themes/catppuccin-latte"
+license = "MIT (Omarchy); palette from its upstream theme"
+tags = ["pastel"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "catppuccin_latte"
+neovim = { colorscheme = "catppuccin-latte", plugin = "catppuccin/nvim" }

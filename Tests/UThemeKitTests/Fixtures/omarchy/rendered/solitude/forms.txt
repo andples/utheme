@@ -1,0 +1,5 @@
+plain #101315 #798186 dark dark
+strip 101315 798186
+rgb 16,19,21 86,93,96
+mix #959b9f 1b1e20 {{ mix_rgb blue white 20% }} #454a4e
+unknown {{ nope }} {{nospace}} {{ mix nope accent 10% }}

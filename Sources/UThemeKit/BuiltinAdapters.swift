@@ -1,0 +1,377 @@
+import Foundation
+#if canImport(AppKit)
+import AppKit
+#endif
+
+/// Adapters that need code rather than a manifest (DESIGN tier 3).
+public enum BuiltinAdapters {
+    public static var all: [Adapter] {
+        [
+            AppearanceAdapter(),
+            AccentAdapter(),
+            WallpaperAdapter(),
+            VSCodeAdapter(id: "vscode", name: "VS Code", app: "Visual Studio Code.app", cli: "code",
+                          macSettings: "~/Library/Application Support/Code/User/settings.json",
+                          linuxSettings: "~/.config/Code/User/settings.json", extensions: "~/.vscode/extensions"),
+            VSCodeAdapter(id: "cursor", name: "Cursor", app: "Cursor.app", cli: "cursor",
+                          macSettings: "~/Library/Application Support/Cursor/User/settings.json",
+                          linuxSettings: "~/.config/Cursor/User/settings.json", extensions: "~/.cursor/extensions"),
+            VSCodeAdapter(id: "vscodium", name: "VSCodium", app: "VSCodium.app", cli: "codium",
+                          macSettings: "~/Library/Application Support/VSCodium/User/settings.json",
+                          linuxSettings: "~/.config/VSCodium/User/settings.json", extensions: "~/.vscode-oss/extensions"),
+            VSCodeAdapter(id: "windsurf", name: "Windsurf", app: "Windsurf.app", cli: "windsurf",
+                          macSettings: "~/Library/Application Support/Windsurf/User/settings.json",
+                          linuxSettings: "~/.config/Windsurf/User/settings.json", extensions: "~/.windsurf/extensions"),
+            ObsidianAdapter(),
+            TerminalAppAdapter(),
+        ]
+    }
+}
+
+// MARK: - macOS appearance
+
+struct AppearanceAdapter: Adapter {
+    let info = AdapterInfo(id: "macos-appearance", name: "Light / Dark appearance", category: .system, tier: .hardcoded,
+                           summary: "Switches macOS between light and dark to match the theme.",
+                           platforms: ["macos"], manualSteps: nil, experimental: false)
+
+    func detect(_ ctx: PlanContext) -> Detection { ctx.system.isMac ? .installed("macOS") : .absent }
+
+    func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {
+        var p = AdapterPlan()
+        // Auto mode follows macOS; it must not fight it.
+        if ctx.config.auto { p.notes.append("Auto mode: following macOS instead of setting it"); return p }
+        let mode = theme.meta.appearance ?? theme.palette.mode
+        p.changes.append(.darkMode(mode != "light"))
+        return p
+    }
+}
+
+// MARK: - accent + highlight
+
+struct AccentAdapter: Adapter {
+    let info = AdapterInfo(id: "macos-accent", name: "Accent & highlight colour", category: .system, tier: .hardcoded,
+                           summary: "Picks the closest of macOS's eight accent colours, and sets the text highlight to the theme's selection colour.",
+                           platforms: ["macos"], manualSteps: nil, experimental: false)
+
+    func detect(_ ctx: PlanContext) -> Detection { ctx.system.isMac ? .installed("macOS") : .absent }
+
+    func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {
+        var p = AdapterPlan()
+        let chosen: (name: String, value: Int?)
+        if let want = theme.meta.accent?.lowercased(), want != "auto",
+           let a = MacSystem.accents.first(where: { $0.name == want }) {
+            chosen = (a.name, a.value)
+        } else {
+            chosen = MacSystem.nearestAccent(to: theme.palette.accent)
+        }
+        if let v = chosen.value {
+            p.changes.append(.defaults(domain: "-g", key: "AppleAccentColor", value: .int(v)))
+        } else {
+            p.changes.append(.defaults(domain: "-g", key: "AppleAccentColor", value: .delete))
+        }
+        let sel = theme.palette.color("selection_background") ?? theme.palette.accent
+        let (r, g, b) = sel.unit
+        p.changes.append(.defaults(domain: "-g", key: "AppleHighlightColor",
+                                   value: .string(String(format: "%.6f %.6f %.6f Other", r, g, b))))
+        p.changes.append(.colorNotification)
+        p.notes.append("accent: \(chosen.name)")
+        return p
+    }
+}
+
+// MARK: - wallpaper
+
+struct WallpaperAdapter: Adapter {
+    let info = AdapterInfo(id: "macos-wallpaper", name: "Wallpaper", category: .system, tier: .hardcoded,
+                           summary: "Uses the theme's own background, or a gradient generated from its colours.",
+                           platforms: ["macos"], manualSteps: nil, experimental: false)
+
+    func detect(_ ctx: PlanContext) -> Detection { ctx.system.isMac ? .installed("macOS") : .absent }
+
+    func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {
+        var p = AdapterPlan()
+        if let bg = theme.preferredBackground {
+            p.changes.append(.wallpaper(bg))
+        } else if ctx.config.generatedWallpaper {
+            let dir = ctx.paths.wallpapersDir
+            p.changes.append(.custom(name: "set wallpaper to a generated gradient") { actx in
+                do {
+                    let url = try WallpaperGenerator.file(for: actx.theme, in: dir)
+                    return MacSystem.setWallpaper(url, actx.system)
+                } catch {
+                    return "could not write the wallpaper: \(error)"
+                }
+            })
+        } else {
+            p.notes.append("theme has no background; generated wallpapers are off")
+        }
+        return p
+    }
+}
+
+// MARK: - VS Code family
+
+/// Same approach as Omarchy's omarchy-theme-set-vscode: a local extension
+/// carrying the generated theme, registered in extensions.json, selected in
+/// settings.json. A theme's official extension is used instead when installed.
+struct VSCodeAdapter: Adapter {
+    let info: AdapterInfo
+    let app: String
+    let cli: String
+    let macSettings: String
+    let linuxSettings: String
+    let extensions: String
+
+    static let extID = "utheme.utheme-theme"
+    static let extVersion = "1.0.0"
+    static let label = "utheme"
+
+    init(id: String, name: String, app: String, cli: String, macSettings: String, linuxSettings: String, extensions: String) {
+        info = AdapterInfo(id: id, name: name, category: .editor, tier: .native,
+                           summary: "Selects the theme's official \(name) theme if installed, else a generated one (a local extension).",
+                           platforms: ["macos", "linux"], manualSteps: nil, experimental: false)
+        self.app = app; self.cli = cli
+        self.macSettings = macSettings; self.linuxSettings = linuxSettings; self.extensions = extensions
+    }
+
+    func settingsURL(_ ctx: PlanContext) -> URL { ctx.paths.expand(ctx.system.isMac ? macSettings : linuxSettings) }
+
+    func detect(_ ctx: PlanContext) -> Detection {
+        if let a = ctx.system.appInstalled(app) { return .installed(a.path) }
+        if let c = ctx.system.which(cli) { return .installed(c.path) }
+        let s = settingsURL(ctx)
+        return FileManager.default.fileExists(atPath: s.path) ? .installed(ctx.paths.tildify(s)) : .absent
+    }
+
+    /// Whether an extension (publisher.name) is installed in this editor.
+    func hasExtension(_ id: String, _ ctx: PlanContext) -> Bool {
+        let dir = ctx.paths.expand(extensions)
+        let prefix = id.lowercased() + "-"
+        let items = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return items.contains { $0.lowercased().hasPrefix(prefix) }
+    }
+
+    func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {
+        var p = AdapterPlan()
+        let r = renderer(for: theme, ctx)
+        p.files.append(GeneratedFile(path: "vscode-theme.json",
+                                     text: r.render(try ctx.templates.load("vscode-theme.json.tpl", adapter: "vscode"))))
+
+        let extDir = ctx.paths.expand(extensions).appendingPathComponent("\(Self.extID)-\(Self.extVersion)")
+        let uiTheme = theme.isLight ? "vs" : "vs-dark"
+        let manifest = """
+        {
+            "name": "utheme-theme",
+            "displayName": "utheme",
+            "description": "The current utheme theme (generated; managed by utheme)",
+            "publisher": "utheme",
+            "version": "\(Self.extVersion)",
+            "engines": { "vscode": "^1.70.0" },
+            "categories": ["Themes"],
+            "contributes": {
+                "themes": [{
+                    "label": "\(Self.label)",
+                    "uiTheme": "\(uiTheme)",
+                    "path": "./themes/utheme-color-theme.json"
+                }]
+            }
+        }
+
+        """
+        p.changes.append(.write(at: extDir.appendingPathComponent("package.json"), contents: manifest))
+        p.changes.append(.link(at: extDir.appendingPathComponent("themes/utheme-color-theme.json"), target: "vscode-theme.json"))
+        let extBase = ctx.paths.expand(extensions)
+        p.changes.append(.custom(name: "register the utheme extension in \(ctx.paths.tildify(extBase))/extensions.json") { _ in
+            Self.register(extDir: extDir, base: extBase)
+        })
+
+        var name = Self.label
+        if let native = theme.meta.native["vscode.theme"] {
+            if let ext = theme.meta.native["vscode.extension"], !hasExtension(ext, ctx) {
+                p.notes.append("install \(ext) for the official “\(native)” theme; using the generated one")
+            } else {
+                name = native
+            }
+        }
+        p.changes.append(.setKey(file: settingsURL(ctx), format: .jsonc, key: "workbench.colorTheme",
+                                 rawValue: jsonString(name), createFile: true))
+        return p
+    }
+
+    /// VS Code 1.7x+ only loads extensions listed in extensions.json. That file
+    /// is VS Code's own (strict JSON, no comments), so it's safe to round-trip.
+    static func register(extDir: URL, base: URL) -> String? {
+        let file = base.appendingPathComponent("extensions.json")
+        var list: [[String: Any]] = []
+        if let data = try? Data(contentsOf: file), !data.isEmpty {
+            guard let parsed = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+                return "\(file.path) is not a JSON array; left alone"
+            }
+            list = parsed
+        }
+        list.removeAll { (($0["identifier"] as? [String: Any])?["id"] as? String) == extID }
+        list.append([
+            "identifier": ["id": extID],
+            "version": extVersion,
+            "location": ["$mid": 1, "fsPath": extDir.path, "external": "file://" + extDir.path,
+                         "path": extDir.path, "scheme": "file"],
+            "relativeLocation": extDir.lastPathComponent,
+        ])
+        do {
+            let data = try JSONSerialization.data(withJSONObject: list, options: [.sortedKeys])
+            try atomicWrite(data, to: file)
+            // A previous uninstall in VS Code marks the id obsolete; clear that.
+            let obsolete = base.appendingPathComponent(".obsolete")
+            if let od = try? Data(contentsOf: obsolete), var o = try? JSONSerialization.jsonObject(with: od) as? [String: Any] {
+                o.removeValue(forKey: "\(extID)-\(extVersion)")
+                if o.isEmpty { try? FileManager.default.removeItem(at: obsolete) }
+                else if let nd = try? JSONSerialization.data(withJSONObject: o) { try? atomicWrite(nd, to: obsolete) }
+            }
+            return nil
+        } catch {
+            return "could not update extensions.json: \(error)"
+        }
+    }
+
+    func cleanup(_ ctx: PlanContext) {
+        Self.unregister(base: ctx.paths.expand(extensions))
+    }
+
+    static func unregister(base: URL) {
+        let file = base.appendingPathComponent("extensions.json")
+        guard let data = try? Data(contentsOf: file),
+              var list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return }
+        list.removeAll { (($0["identifier"] as? [String: Any])?["id"] as? String) == extID }
+        if let d = try? JSONSerialization.data(withJSONObject: list, options: [.sortedKeys]) { try? atomicWrite(d, to: file) }
+    }
+}
+
+// MARK: - Obsidian
+
+/// Like Omarchy's omarchy-theme-set-obsidian: a "utheme" theme in every known vault.
+struct ObsidianAdapter: Adapter {
+    let info = AdapterInfo(id: "obsidian", name: "Obsidian", category: .app, tier: .generated,
+                           summary: "Adds a “utheme” theme to every vault and selects it.",
+                           platforms: ["macos", "linux"], manualSteps: nil, experimental: false)
+
+    func registry(_ ctx: PlanContext) -> URL {
+        ctx.paths.expand(ctx.system.isMac ? "~/Library/Application Support/obsidian/obsidian.json" : "~/.config/obsidian/obsidian.json")
+    }
+
+    func vaults(_ ctx: PlanContext) -> [URL] {
+        guard let data = try? Data(contentsOf: registry(ctx)),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let vaults = obj["vaults"] as? [String: Any] else { return [] }
+        return vaults.values.compactMap { ($0 as? [String: Any])?["path"] as? String }
+            .map { URL(fileURLWithPath: $0) }
+            .filter { FileManager.default.isDirectory($0.appendingPathComponent(".obsidian")) }
+            .sorted { $0.path < $1.path }
+    }
+
+    func detect(_ ctx: PlanContext) -> Detection {
+        if let a = ctx.system.appInstalled("Obsidian.app") { return .installed(a.path) }
+        return FileManager.default.fileExists(atPath: registry(ctx).path) ? .installed("Obsidian") : .absent
+    }
+
+    func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {
+        var p = AdapterPlan()
+        let r = renderer(for: theme, ctx)
+        p.files.append(GeneratedFile(path: "obsidian.css", text: r.render(try ctx.templates.load("obsidian.css.tpl", adapter: "obsidian"))))
+        let manifest = """
+        {
+          "name": "utheme",
+          "version": "1.0.0",
+          "minAppVersion": "0.16.0",
+          "description": "Follows the current utheme theme (managed by utheme)",
+          "author": "utheme"
+        }
+
+        """
+        let vs = vaults(ctx)
+        if vs.isEmpty { p.notes.append("no vaults found in \(ctx.paths.tildify(registry(ctx)))") }
+        for v in vs {
+            let dir = v.appendingPathComponent(".obsidian/themes/utheme")
+            p.changes.append(.write(at: dir.appendingPathComponent("manifest.json"), contents: manifest))
+            p.changes.append(.copy(source: "obsidian.css", to: dir.appendingPathComponent("theme.css")))
+            p.changes.append(.setKey(file: v.appendingPathComponent(".obsidian/appearance.json"), format: .jsonc,
+                                     key: "cssTheme", rawValue: "\"utheme\"", createFile: true))
+        }
+        return p
+    }
+}
+
+// MARK: - Terminal.app
+
+/// Adds a "utheme" profile to Terminal.app and makes it the default. Open
+/// windows are recoloured by the shell integration's OSC sequences, since
+/// Terminal only loads profiles at launch.
+struct TerminalAppAdapter: Adapter {
+    let info = AdapterInfo(id: "terminal-app", name: "Terminal.app", category: .terminal, tier: .hardcoded,
+                           summary: "A “utheme” profile set as the default. Open windows recolour through the Shell integration.",
+                           platforms: ["macos"], manualSteps: nil, experimental: true)
+
+    func detect(_ ctx: PlanContext) -> Detection {
+        ctx.system.isMac ? (ctx.system.appInstalled("Utilities/Terminal.app") ?? ctx.system.appInstalled("Terminal.app"))
+            .map { .installed($0.path) } ?? .installed("Terminal.app") : .absent
+    }
+
+    func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {
+        var p = AdapterPlan()
+        let palette = theme.palette
+        p.changes.append(.custom(name: "write the “utheme” Terminal.app profile") { _ in
+            Self.writeProfile(palette)
+        })
+        p.changes.append(.defaults(domain: "com.apple.Terminal", key: "Default Window Settings", value: .string("utheme")))
+        p.changes.append(.defaults(domain: "com.apple.Terminal", key: "Startup Window Settings", value: .string("utheme")))
+        p.reloads.append(.appleScript(script: """
+            tell application "Terminal"
+              try
+                set s to settings set "utheme"
+                repeat with w in windows
+                  repeat with t in tabs of w
+                    set current settings of t to s
+                  end repeat
+                end repeat
+              end try
+            end tell
+            """, ifRunning: "Terminal"))
+        if !ctx.config.isEnabled("shell") { p.notes.append("enable the Shell integration to recolour open windows live") }
+        return p
+    }
+
+    static func writeProfile(_ palette: Palette) -> String? {
+        #if canImport(AppKit)
+        func archived(_ c: RGB) -> Data? {
+            let (r, g, b) = c.unit
+            let color = NSColor(srgbRed: r, green: g, blue: b, alpha: 1)
+            return try? NSKeyedArchiver.archivedData(withRootObject: color, requiringSecureCoding: false)
+        }
+        guard let prefs = UserDefaults(suiteName: "com.apple.Terminal") else { return "cannot open Terminal preferences" }
+        var all = prefs.dictionary(forKey: "Window Settings") ?? [:]
+        // Start from the user's current default so their font and sizes carry over.
+        let base = (prefs.string(forKey: "Default Window Settings")).flatMap { $0 == "utheme" ? nil : all[$0] as? [String: Any] }
+        var profile = base ?? (all["utheme"] as? [String: Any]) ?? [:]
+        profile["name"] = "utheme"
+        profile["type"] = "Window Settings"
+        profile["ProfileCurrentVersion"] = 2.07
+        let names = ["Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White"]
+        let ansi = palette.ansi
+        for (i, n) in names.enumerated() {
+            profile["ANSI\(n)Color"] = archived(ansi[i])
+            profile["ANSIBright\(n)Color"] = archived(ansi[i + 8])
+        }
+        profile["BackgroundColor"] = archived(palette.background)
+        profile["TextColor"] = archived(palette.foreground)
+        profile["TextBoldColor"] = archived(palette.rgb("bright_foreground"))
+        profile["CursorColor"] = archived(palette.rgb("cursor"))
+        profile["SelectionColor"] = archived(palette.rgb("selection_background"))
+        all["utheme"] = profile
+        prefs.set(all, forKey: "Window Settings")
+        prefs.synchronize()
+        return nil
+        #else
+        return "Terminal.app is macOS-only"
+        #endif
+    }
+}

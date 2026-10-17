@@ -1,0 +1,796 @@
+import Foundation
+#if canImport(Glibc)
+import Glibc
+#endif
+
+/// Status of one integration, for the Settings window and `utheme adapters`.
+public struct AdapterStatus: Sendable, Identifiable {
+    public var id: String { info.id }
+    public var info: AdapterInfo
+    public var enabled: Bool
+    public var detection: Detection
+    public var lastResult: AdapterResult?
+    /// Hook files and whether each still has its block.
+    public var hooks: [(file: String, present: Bool)]
+    public var installed: Bool { if case .installed = detection { return true }; return false }
+}
+
+/// What enabling an integration will change, shown before asking for consent.
+public struct EnablePreview: Sendable {
+    public var adapter: AdapterInfo
+    /// (file, diff) for each hook.
+    public var edits: [(file: String, diff: String)]
+    /// Hooks that can't be added safely, with the reason.
+    public var conflicts: [String]
+    /// Per-switch changes it will make (keys, defaults, links).
+    public var changes: [String]
+    public var manual: String?
+}
+
+public struct DoctorItem: Sendable {
+    public enum Severity: String, Sendable { case ok, warning, error }
+    public var adapter: String?
+    public var severity: Severity
+    public var message: String
+    public var fixable: Bool
+}
+
+/// The engine: everything the CLI and app do goes through here.
+public final class Engine: @unchecked Sendable {
+    public let paths: Paths
+    public let system: SystemRunner
+    public private(set) var config: Config
+    public private(set) var library: ThemeLibrary
+    public private(set) var adapters: [Adapter]
+    public private(set) var adapterProblems: [String] = []
+    private let queue = DispatchQueue(label: "utheme.engine")
+
+    public init(paths: Paths = Paths(), system: SystemRunner? = nil) {
+        self.paths = paths
+        self.system = system ?? LiveSystem(home: paths.home)
+        self.config = (try? Config.load(paths)) ?? Config()
+        self.library = ThemeLibrary(themes: [])
+        self.adapters = []
+        reload()
+    }
+
+    /// Re-reads config, themes and adapters from disk.
+    public func reload() {
+        config = (try? Config.load(paths)) ?? config
+        library = ThemeLibrary.load(paths: paths, config: config)
+        var list: [Adapter] = BuiltinAdapters.all
+        var problems: [String] = []
+        var ids = Set(list.map(\.info.id))
+        // User adapters override built-in manifests with the same id.
+        let user = ManifestAdapter.loadAll(from: paths.userAdaptersDir)
+        problems += user.problems
+        var manifests: [ManifestAdapter] = user.adapters
+        if let dir = Resources.adaptersDir {
+            let builtin = ManifestAdapter.loadAll(from: dir)
+            problems += builtin.problems
+            let userIDs = Set(user.adapters.map(\.info.id))
+            manifests += builtin.adapters.filter { !userIDs.contains($0.info.id) }
+        }
+        for m in manifests where !ids.contains(m.info.id) {
+            list.append(m)
+            ids.insert(m.info.id)
+        }
+        let platform = system.isMac ? "macos" : "linux"
+        adapters = list.filter { $0.info.platforms.contains(platform) }
+            .sorted { ($0.info.category.rawValue, $0.info.name.lowercased()) < ($1.info.category.rawValue, $1.info.name.lowercased()) }
+        adapterProblems = problems
+    }
+
+    public var planContext: PlanContext {
+        PlanContext(paths: paths, config: config, system: system,
+                    templates: TemplateStore(userDir: paths.userTemplatesDir, adaptersDir: Resources.adaptersDir))
+    }
+
+    public func adapter(_ id: String) -> Adapter? { adapters.first { $0.info.id == id } }
+
+    public var state: State { State.load(paths) }
+
+    public var currentTheme: Theme? { state.current.flatMap { library.theme($0) } }
+
+    public func updateConfig(_ change: (inout Config) -> Void) throws {
+        try withLock {
+            var c = (try? Config.load(paths)) ?? config
+            change(&c)
+            try c.save(paths)
+            config = c
+        }
+        library = ThemeLibrary.load(paths: paths, config: config)
+    }
+
+    public func statuses() -> [AdapterStatus] {
+        let ctx = planContext
+        let st = state
+        return adapters.map { a in
+            let hooks = a.hooks(ctx).map { h -> (String, Bool) in
+                let text = (try? String(contentsOf: h.file, encoding: .utf8)) ?? ""
+                return (paths.tildify(h.file), MarkerBlock.contains(text, id: a.info.id))
+            }
+            return AdapterStatus(info: a.info, enabled: config.isEnabled(a.info.id), detection: a.detect(ctx),
+                                 lastResult: st.results.first { $0.id == a.info.id }, hooks: hooks)
+        }
+    }
+
+    // MARK: - locking
+
+    /// One switch at a time across the app and CLI.
+    func withLock<T>(timeout: Double = 20, _ body: () throws -> T) throws -> T {
+        try FileManager.default.createDirectory(at: paths.stateDir, withIntermediateDirectories: true)
+        let fd = open(paths.lockFile.path, O_CREAT | O_RDWR, 0o644)
+        guard fd >= 0 else { throw UThemeError.io("cannot open lock file") }
+        defer { close(fd) }
+        let deadline = Date().addingTimeInterval(timeout)
+        while flock(fd, LOCK_EX | LOCK_NB) != 0 {
+            if Date() > deadline { throw UThemeError.locked }
+            usleep(50_000)
+        }
+        defer { flock(fd, LOCK_UN) }
+        return try queue.sync { try body() }
+    }
+
+    // MARK: - apply
+
+    /// Applies a theme to every enabled integration (or just `only`).
+    @discardableResult
+    public func apply(_ themeID: String, only: Set<String>? = nil, dryRun: Bool = false,
+                      recordHistory: Bool = true) throws -> ApplyReport {
+        guard let theme = library.theme(themeID) else { throw UThemeError.notFound("no theme named “\(themeID)”") }
+        if dryRun { return try plan(theme, only: only) }
+        return try withLock { try applyLocked(theme, only: only, recordHistory: recordHistory) }
+    }
+
+    func selectedAdapters(_ only: Set<String>?) -> [Adapter] {
+        adapters.filter { a in
+            if let only { return only.contains(a.info.id) && config.isEnabled(a.info.id) }
+            return config.isEnabled(a.info.id)
+        }
+    }
+
+    func commonFiles(_ theme: Theme, generation: String) -> [GeneratedFile] {
+        var files: [GeneratedFile] = []
+        if let colors = try? Data(contentsOf: theme.directory.appendingPathComponent("colors.toml")) {
+            files.append(GeneratedFile(path: "colors.toml", contents: colors))
+        }
+        let meta: [String: Any] = ["id": theme.id, "name": theme.name, "mode": theme.palette.mode,
+                                   "generation": generation, "directory": theme.directory.path]
+        if let d = try? JSONSerialization.data(withJSONObject: meta, options: [.prettyPrinted, .sortedKeys]) {
+            files.append(GeneratedFile(path: "theme.json", contents: d))
+        }
+        if let d = try? JSONSerialization.data(withJSONObject: theme.palette.values, options: [.prettyPrinted, .sortedKeys]) {
+            files.append(GeneratedFile(path: "palette.json", contents: d))
+        }
+        files.append(GeneratedFile(path: "osc", text: OSC.sequences(theme.palette)))
+        files.append(GeneratedFile(path: "generation", text: generation + "\n"))
+        return files
+    }
+
+    func plan(_ theme: Theme, only: Set<String>?) throws -> ApplyReport {
+        let ctx = planContext
+        var previews: [PlanPreview] = []
+        var results: [AdapterResult] = []
+        for a in selectedAdapters(only) {
+            guard case .installed = a.detect(ctx) else {
+                results.append(AdapterResult(id: a.info.id, name: a.info.name, status: .skipped, message: "not installed"))
+                continue
+            }
+            do {
+                let p = try a.plan(theme, ctx)
+                let files = p.files.map { f -> (String, String) in
+                    let old = (try? String(contentsOf: paths.current.appendingPathComponent(f.path), encoding: .utf8)) ?? ""
+                    let new = String(decoding: f.contents, as: UTF8.self)
+                    return (f.path, old == new ? "(unchanged)" : TextDiff.lines(old: old, new: new, context: 1))
+                }
+                previews.append(PlanPreview(adapter: a.info.id, files: files, changes: p.changes.map(\.summary),
+                                            reloads: p.reloads.map(\.summary), notes: p.notes))
+                results.append(AdapterResult(id: a.info.id, name: a.info.name, status: .ok, notes: p.notes))
+            } catch {
+                results.append(AdapterResult(id: a.info.id, name: a.info.name, status: .failed, message: "\(error)"))
+            }
+        }
+        return ApplyReport(theme: theme, generation: nil, dryRun: true, results: results, preview: previews)
+    }
+
+    private func applyLocked(_ theme: Theme, only: Set<String>?, recordHistory: Bool) throws -> ApplyReport {
+        let fm = FileManager.default
+        let ctx = planContext
+        var st = State.load(paths)
+
+        // 1. Plan everything first. Nothing has been touched yet.
+        var planned: [(Adapter, AdapterPlan)] = []
+        var results: [String: AdapterResult] = [:]
+        var order: [String] = []
+        for a in selectedAdapters(only) {
+            order.append(a.info.id)
+            guard case .installed = a.detect(ctx) else {
+                results[a.info.id] = AdapterResult(id: a.info.id, name: a.info.name, status: .skipped, message: "not installed")
+                continue
+            }
+            do {
+                planned.append((a, try a.plan(theme, ctx)))
+            } catch {
+                results[a.info.id] = AdapterResult(id: a.info.id, name: a.info.name, status: .failed, message: "planning failed: \(error)")
+            }
+        }
+
+        // 2. Stage a new generation directory.
+        let gen = Self.generationID(theme)
+        let genDir = paths.generationsDir.appendingPathComponent(gen)
+        try fm.createDirectory(at: genDir, withIntermediateDirectories: true)
+        do {
+            // A partial apply keeps the other integrations' files.
+            if only != nil, fm.isDirectory(paths.current) {
+                for item in (try? fm.contentsOfDirectory(atPath: paths.current.path)) ?? [] {
+                    try? fm.copyItem(at: paths.current.appendingPathComponent(item), to: genDir.appendingPathComponent(item))
+                }
+            }
+            for f in commonFiles(theme, generation: gen) + planned.flatMap({ $0.1.files }) {
+                let url = genDir.appendingPathComponent(f.path)
+                try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                if fm.entryExists(url) { try fm.removeItem(at: url) }
+                try f.contents.write(to: url)
+            }
+        } catch {
+            try? fm.removeItem(at: genDir)
+            throw UThemeError.io("could not stage theme files: \(error)")
+        }
+
+        // 3. Commit: atomically point `current` at the new generation.
+        try swapCurrent(to: genDir)
+
+        // 4. Side effects, adapter by adapter. One failure never stops the others.
+        let actx = ApplyContext(paths: paths, system: system, theme: theme)
+        var reloads: [(String, [Reload])] = []
+        for (a, p) in planned {
+            let start = Date()
+            var problems: [String] = []
+            for change in p.changes {
+                if let err = execute(change, adapter: a.info.id, state: &st, actx) { problems.append(err) }
+            }
+            reloads.append((a.info.id, p.reloads))
+            let status: ResultStatus = problems.isEmpty ? (a.info.tier == .manual ? .manual : .ok)
+                : (problems.count == p.changes.count && !p.changes.isEmpty ? .failed : .warning)
+            results[a.info.id] = AdapterResult(id: a.info.id, name: a.info.name, status: status,
+                                               message: problems.isEmpty ? nil : problems.joined(separator: "; "),
+                                               notes: p.notes, milliseconds: Int(Date().timeIntervalSince(start) * 1000))
+        }
+
+        // 5. Reloads in parallel, each with a timeout, so one hung app can't stall the switch.
+        let timeout = config.reloadTimeout
+        let reloadErrors = ConcurrentMap.run(reloads) { (id, rs) -> (String, [String]) in
+            (id, rs.compactMap { self.reload($0, timeout: timeout) })
+        }
+        for (id, errs) in reloadErrors where !errs.isEmpty {
+            guard var r = results[id] else { continue }
+            if r.status == .ok { r.status = .warning }
+            r.message = ([r.message].compactMap { $0 } + errs).joined(separator: "; ")
+            results[id] = r
+        }
+
+        // 6. Journal.
+        let finalResults = order.compactMap { results[$0] }
+        st.current = theme.id
+        st.generation = gen
+        st.appliedAt = Date()
+        if only == nil { st.results = finalResults } else {
+            st.results = st.results.filter { r in !finalResults.contains { $0.id == r.id } } + finalResults
+        }
+        if recordHistory, st.history.last != theme.id {
+            st.history.append(theme.id)
+            if st.history.count > 50 { st.history.removeFirst(st.history.count - 50) }
+        }
+        try st.save(paths)
+        pruneGenerations(keep: gen)
+        log("applied \(theme.id) [\(gen)]: " + finalResults.map { "\($0.id)=\($0.status.rawValue)" }.joined(separator: " "))
+        return ApplyReport(theme: theme, generation: gen, dryRun: false, results: finalResults, preview: [])
+    }
+
+    static func generationID(_ theme: Theme) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyyMMdd-HHmmss"
+        let safe = theme.id.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
+        return "\(f.string(from: Date()))-\(UUID().uuidString.prefix(4).lowercased())-\(safe)"
+    }
+
+    func swapCurrent(to genDir: URL) throws {
+        let fm = FileManager.default
+        let link = paths.current
+        // A real directory here (not ours to swap) is moved aside, never deleted.
+        if fm.isDirectory(link) && !fm.isSymlink(link) {
+            try fm.moveItem(at: link, to: link.deletingLastPathComponent().appendingPathComponent("current.old-\(Int(Date().timeIntervalSince1970))"))
+        }
+        let tmp = link.deletingLastPathComponent().appendingPathComponent(".current-\(UUID().uuidString.prefix(8))")
+        let relative = "generations/" + genDir.lastPathComponent
+        try fm.createSymbolicLink(atPath: tmp.path, withDestinationPath: relative)
+        if rename(tmp.path, link.path) != 0 {
+            let err = String(cString: strerror(errno))
+            try? fm.removeItem(at: tmp)
+            throw UThemeError.io("could not switch current: \(err)")
+        }
+    }
+
+    func pruneGenerations(keep: String, max: Int = 20) {
+        let fm = FileManager.default
+        let names = ((try? fm.contentsOfDirectory(atPath: paths.generationsDir.path)) ?? []).sorted()
+        guard names.count > max else { return }
+        for n in names.prefix(names.count - max) where n != keep {
+            try? fm.removeItem(at: paths.generationsDir.appendingPathComponent(n))
+        }
+    }
+
+    // MARK: - executing changes
+
+    /// Returns an error message, or nil on success.
+    func execute(_ change: Change, adapter id: String, state st: inout State, _ actx: ApplyContext) -> String? {
+        let fm = FileManager.default
+        switch change {
+        case .link(let at, let target):
+            let dest = paths.current.appendingPathComponent(target)
+            if fm.isSymlink(at) {
+                let existing = (try? fm.destinationOfSymbolicLink(atPath: at.path)) ?? ""
+                if existing == dest.path { st.addCreated(id, at); return nil }
+                guard st.owns(id, at) || existing.hasPrefix(paths.dataDir.path) else {
+                    return "\(paths.tildify(at)) is a link utheme didn't make; left alone"
+                }
+                try? fm.removeItem(at: at)
+            } else if fm.fileExists(atPath: at.path) {
+                guard mayReplace(at, id, st) else { return "\(paths.tildify(at)) already exists; left alone" }
+                try? fm.removeItem(at: at)
+            }
+            do {
+                try makeParents(of: at, id, &st)
+                try fm.createSymbolicLink(atPath: at.path, withDestinationPath: dest.path)
+                st.addCreated(id, at)
+                return nil
+            } catch { return "could not link \(paths.tildify(at)): \(error)" }
+
+        case .copy(let source, let to):
+            guard let data = try? Data(contentsOf: paths.current.appendingPathComponent(source)) else {
+                return "missing generated file \(source)"
+            }
+            return writeOwned(data, to: to, id, &st)
+
+        case .write(let at, let contents):
+            return writeOwned(Data(contents.utf8), to: at, id, &st)
+
+        case .setKey(let file, let format, let key, let raw, let create):
+            let real = resolvingSymlinks(file)
+            let exists = fm.fileExists(atPath: real.path)
+            if !exists && !create { return "\(paths.tildify(file)) not found" }
+            let text = (try? String(contentsOf: real, encoding: .utf8)) ?? ""
+            let old: String? = format == .jsonc ? JSONCEdit.get(text, key: key) : KeyLineEdit.get(text, key: key)
+            recordBaseline(&st, id, BaselineEntry(kind: .key, target: file.path, key: key, format: format,
+                                                  existed: old != nil, value: old, type: nil))
+            if old == raw { return nil }
+            do {
+                let new = format == .jsonc ? try JSONCEdit.set(text, key: key, rawValue: raw)
+                    : KeyLineEdit.set(text, key: key, rawValue: raw)
+                if !exists { try makeParents(of: real, id, &st) }
+                try atomicWrite(new, to: file)
+                if !exists { st.addCreated(id, real) }
+                return nil
+            } catch { return "could not set \(key) in \(paths.tildify(file)): \(error)" }
+
+        case .defaults(let domain, let key, let value):
+            if !st.baselineContains(id, .defaults, domain, key) {
+                let read = system.run(["defaults", "read", domain, key], timeout: 3)
+                let type = system.run(["defaults", "read-type", domain, key], timeout: 3)
+                let t = type.stdout.replacingOccurrences(of: "Type is ", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+                recordBaseline(&st, id, BaselineEntry(kind: .defaults, target: domain, key: key, format: nil,
+                                                      existed: read.ok, value: read.ok ? read.stdout.trimmingCharacters(in: .whitespacesAndNewlines) : nil,
+                                                      type: read.ok ? t : nil))
+            }
+            let argv: [String]
+            if case .delete = value { argv = ["defaults", "delete", domain, key] }
+            else { argv = ["defaults", "write", domain, key] + value.args }
+            let r = system.run(argv, timeout: 5)
+            if case .delete = value, r.status == 1 { return nil } // already absent
+            return r.ok ? nil : "defaults failed: \(r.stderr.trimmingCharacters(in: .whitespacesAndNewlines))"
+
+        case .darkMode(let dark):
+            return MacSystem.setDarkMode(dark, system)
+
+        case .wallpaper(let url):
+            return MacSystem.setWallpaper(url, system)
+
+        case .colorNotification:
+            MacSystem.postColorChange()
+            return nil
+
+        case .custom(_, let run):
+            return run(actx)
+        }
+    }
+
+    /// Files outside our folders may be replaced only if we made them, or if
+    /// the path is plainly utheme's (e.g. …/themes/utheme.toml).
+    func mayReplace(_ url: URL, _ id: String, _ st: State) -> Bool {
+        st.owns(id, url) || url.path.lowercased().contains("utheme")
+    }
+
+    func writeOwned(_ data: Data, to url: URL, _ id: String, _ st: inout State) -> String? {
+        let fm = FileManager.default
+        if fm.entryExists(url) {
+            if (try? Data(contentsOf: url)) == data { st.addCreated(id, url); return nil }
+            guard mayReplace(url, id, st) else { return "\(paths.tildify(url)) already exists; left alone" }
+            if fm.isSymlink(url) { try? fm.removeItem(at: url) }
+        }
+        do {
+            try makeParents(of: url, id, &st)
+            try atomicWrite(data, to: url)
+            st.addCreated(id, url)
+            return nil
+        } catch { return "could not write \(paths.tildify(url)): \(error)" }
+    }
+
+    /// Creates missing parent directories, remembering the top-most new one.
+    func makeParents(of url: URL, _ id: String, _ st: inout State) throws {
+        let fm = FileManager.default
+        var dir = url.deletingLastPathComponent()
+        var missing: [URL] = []
+        while !fm.fileExists(atPath: dir.path) && dir.path != "/" {
+            missing.append(dir)
+            dir = dir.deletingLastPathComponent()
+        }
+        guard let top = missing.last else { return }
+        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        st.addCreatedDir(id, top)
+    }
+
+    func recordBaseline(_ st: inout State, _ id: String, _ e: BaselineEntry) {
+        var list = st.baseline[id] ?? []
+        if list.contains(where: { $0.kind == e.kind && $0.target == e.target && $0.key == e.key }) { return }
+        list.append(e)
+        st.baseline[id] = list
+    }
+
+    func reload(_ r: Reload, timeout: Double) -> String? {
+        switch r {
+        case .signal(let process, let sig):
+            let res = system.run(["pkill", "-\(sig)", "-x", process], timeout: timeout)
+            return res.status <= 1 ? nil : "could not signal \(process)" // 1 = not running
+        case .command(let argv, let ifRunning):
+            if let p = ifRunning, !system.isRunning(p) { return nil }
+            let res = system.run(argv, timeout: timeout)
+            if res.timedOut { return "\(argv[0]) timed out" }
+            return res.ok ? nil : "\(argv[0]) failed: \(res.stderr.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))"
+        case .appleScript(let script, let ifRunning):
+            guard system.isMac else { return nil }
+            if let p = ifRunning, !system.isRunning(p) { return nil }
+            let res = system.run(["osascript", "-e", script], timeout: timeout)
+            return res.ok ? nil : "AppleScript failed: \(res.stderr.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))"
+        }
+    }
+
+    // MARK: - undo
+
+    /// Re-applies the previous theme in the history.
+    @discardableResult
+    public func undo() throws -> ApplyReport {
+        var st = state
+        guard st.history.count >= 2 else { throw UThemeError.invalid("nothing to undo") }
+        st.history.removeLast()
+        let prev = st.history.last!
+        try st.save(paths)
+        return try apply(prev, recordHistory: false)
+    }
+
+    // MARK: - enable / disable
+
+    public func previewEnable(_ id: String) throws -> EnablePreview {
+        guard let a = adapter(id) else { throw UThemeError.notFound("no integration “\(id)”") }
+        let ctx = planContext
+        var edits: [(String, String)] = []
+        var conflicts: [String] = []
+        for h in a.hooks(ctx) {
+            let text = (try? String(contentsOf: h.file, encoding: .utf8)) ?? ""
+            if let c = conflict(h, text, id) { conflicts.append(c); continue }
+            let new = MarkerBlock.install(text, id: id, body: h.body, comment: h.comment, position: h.position)
+            if new != text { edits.append((paths.tildify(h.file), TextDiff.lines(old: text, new: new))) }
+        }
+        var changes: [String] = []
+        if let theme = currentTheme ?? library.themes.first, let p = try? a.plan(theme, ctx) {
+            changes = p.changes.map(\.summary)
+        }
+        return EnablePreview(adapter: a.info, edits: edits, conflicts: conflicts, changes: changes, manual: a.info.manualSteps)
+    }
+
+    func conflict(_ h: Hook, _ text: String, _ id: String) -> String? {
+        guard let re = h.conflict else { return nil }
+        let lines: [String]
+        if case .tomlTable(let name) = h.position {
+            lines = MarkerBlock.tableLines(text, name, excluding: id)
+        } else {
+            let ls = MarkerBlock.lines(text)
+            let r = MarkerBlock.range(in: ls, id: id)
+            lines = ls.enumerated().filter { r?.contains($0.offset) != true }.map(\.element)
+        }
+        for l in lines where re.firstMatch(in: l, range: NSRange(l.startIndex..., in: l)) != nil {
+            return "\(paths.tildify(h.file)) already has “\(l.trimmingCharacters(in: .whitespaces))”; add this yourself instead:\n"
+                + h.body.joined(separator: "\n")
+        }
+        return nil
+    }
+
+    /// Adds the integration's hooks, turns it on, and applies the current theme to it.
+    /// Returns hook conflicts that need manual setup (the integration is still enabled).
+    @discardableResult
+    public func enable(_ id: String, applyNow: Bool = true) throws -> [String] {
+        guard let a = adapter(id) else { throw UThemeError.notFound("no integration “\(id)”") }
+        let ctx = planContext
+        var conflicts: [String] = []
+        try withLock {
+            var st = State.load(paths)
+            for h in a.hooks(ctx) {
+                let fm = FileManager.default
+                let existed = fm.fileExists(atPath: h.file.path)
+                let text = (try? String(contentsOf: h.file, encoding: .utf8)) ?? ""
+                if let c = conflict(h, text, id) { conflicts.append(c); continue }
+                let new = MarkerBlock.install(text, id: id, body: h.body, comment: h.comment, position: h.position)
+                if new != text {
+                    if existed { try backup(h.file, id) }
+                    else { try makeParents(of: h.file, id, &st) }
+                    try atomicWrite(new, to: h.file)
+                }
+                var list = st.hooks[id] ?? []
+                if !list.contains(h.file.path) { list.append(h.file.path) }
+                st.hooks[id] = list
+            }
+            try st.save(paths)
+            var c = (try? Config.load(paths)) ?? config
+            c.adapters[id] = true
+            try c.save(paths)
+            config = c
+        }
+        if applyNow, let cur = currentTheme {
+            try apply(cur.id, only: [id], recordHistory: false)
+        }
+        return conflicts
+    }
+
+    func backup(_ file: URL, _ id: String) throws {
+        let dir = paths.stateDir.appendingPathComponent("backups/\(id)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let stamp = Int(Date().timeIntervalSince1970)
+        let dest = dir.appendingPathComponent("\(stamp)-\(file.lastPathComponent)")
+        if !FileManager.default.fileExists(atPath: dest.path) {
+            try FileManager.default.copyItem(at: resolvingSymlinks(file), to: dest)
+        }
+    }
+
+    /// Removes the integration's hooks, files and key changes, restoring the originals.
+    public func disable(_ id: String) throws {
+        let ctx = planContext
+        try withLock {
+            var st = State.load(paths)
+            try undoAdapter(id, &st, ctx)
+            try st.save(paths)
+            var c = (try? Config.load(paths)) ?? config
+            c.adapters[id] = false
+            try c.save(paths)
+            config = c
+        }
+    }
+
+    func undoAdapter(_ id: String, _ st: inout State, _ ctx: PlanContext) throws {
+        let fm = FileManager.default
+        var hookFiles = Set(st.hooks[id] ?? [])
+        if let a = adapter(id) { for h in a.hooks(ctx) { hookFiles.insert(h.file.path) } }
+        for path in hookFiles {
+            let url = URL(fileURLWithPath: path)
+            guard let text = try? String(contentsOf: url, encoding: .utf8), MarkerBlock.contains(text, id: id) else { continue }
+            try atomicWrite(MarkerBlock.remove(text, id: id), to: url)
+        }
+        st.hooks[id] = nil
+
+        for e in (st.baseline[id] ?? []).reversed() {
+            switch e.kind {
+            case .key:
+                let url = URL(fileURLWithPath: e.target)
+                guard let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
+                let restored: String
+                if e.format == .jsonc {
+                    restored = e.existed ? (try? JSONCEdit.set(text, key: e.key, rawValue: e.value ?? "null")) ?? text
+                        : (try? JSONCEdit.remove(text, key: e.key)) ?? text
+                } else {
+                    restored = e.existed ? KeyLineEdit.set(text, key: e.key, rawValue: e.value ?? "\"\"")
+                        : KeyLineEdit.remove(text, key: e.key)
+                }
+                if restored != text { try? atomicWrite(restored, to: url) }
+            case .defaults:
+                if e.existed, let v = e.value {
+                    let flag: String
+                    switch e.type ?? "string" {
+                    case "integer": flag = "-int"
+                    case "float": flag = "-float"
+                    case "boolean": flag = "-bool"
+                    default: flag = "-string"
+                    }
+                    let val = flag == "-bool" ? (v == "1" ? "true" : "false") : v
+                    _ = system.run(["defaults", "write", e.target, e.key, flag, val], timeout: 5)
+                } else {
+                    _ = system.run(["defaults", "delete", e.target, e.key], timeout: 5)
+                }
+                if e.target == "-g" { MacSystem.postColorChange() }
+            }
+        }
+        st.baseline[id] = nil
+
+        for path in st.created[id] ?? [] {
+            let url = URL(fileURLWithPath: path)
+            if fm.entryExists(url) { try? fm.removeItem(at: url) }
+        }
+        st.created[id] = nil
+        for path in (st.createdDirs[id] ?? []).sorted(by: { $0.count > $1.count }) {
+            removeIfEmpty(URL(fileURLWithPath: path))
+        }
+        st.createdDirs[id] = nil
+        adapter(id)?.cleanup(ctx)
+        st.results.removeAll { $0.id == id }
+    }
+
+    /// Removes a directory tree only if it holds no files (empty subfolders are fine).
+    func removeIfEmpty(_ dir: URL) {
+        let fm = FileManager.default
+        guard fm.isDirectory(dir), !fm.isSymlink(dir) else { return }
+        for item in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] {
+            let sub = dir.appendingPathComponent(item)
+            if fm.isDirectory(sub) && !fm.isSymlink(sub) { removeIfEmpty(sub) } else { return }
+        }
+        if ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).isEmpty { try? fm.removeItem(at: dir) }
+    }
+
+    /// Disables every integration and deletes utheme's generated files and state.
+    /// The config and user themes in ~/.config/utheme stay unless `removeConfig`.
+    public func uninstall(removeConfig: Bool = false) throws {
+        let ctx = planContext
+        try withLock {
+            var st = State.load(paths)
+            let ids = Set(config.adapters.keys).union(st.hooks.keys).union(st.created.keys).union(st.baseline.keys)
+            for id in ids.sorted() { try undoAdapter(id, &st, ctx) }
+        }
+        let fm = FileManager.default
+        try? fm.removeItem(at: paths.dataDir)
+        // The state dir holds the lock; clear its contents.
+        for item in (try? fm.contentsOfDirectory(atPath: paths.stateDir.path)) ?? [] where item != "lock" && item != "backups" {
+            try? fm.removeItem(at: paths.stateDir.appendingPathComponent(item))
+        }
+        if removeConfig {
+            try? fm.removeItem(at: paths.configFile)
+        } else {
+            var c = (try? Config.load(paths)) ?? config
+            for k in c.adapters.keys { c.adapters[k] = false }
+            try? c.save(paths)
+            config = c
+        }
+    }
+
+    // MARK: - doctor
+
+    public func doctor() -> [DoctorItem] {
+        var items: [DoctorItem] = []
+        let fm = FileManager.default
+        let st = state
+        if Resources.root == nil {
+            items.append(DoctorItem(adapter: nil, severity: .error, message: "built-in themes and adapters not found (set UTHEME_RESOURCES)", fixable: false))
+        }
+        for p in library.problems + adapterProblems {
+            items.append(DoctorItem(adapter: nil, severity: .warning, message: p, fixable: false))
+        }
+        if let cur = st.current {
+            if library.theme(cur) == nil {
+                items.append(DoctorItem(adapter: nil, severity: .warning, message: "current theme “\(cur)” no longer exists", fixable: false))
+            }
+            if !fm.fileExists(atPath: paths.current.appendingPathComponent("generation").path) {
+                items.append(DoctorItem(adapter: nil, severity: .error, message: "\(paths.tildify(paths.current)) is missing or broken", fixable: true))
+            }
+        } else {
+            items.append(DoctorItem(adapter: nil, severity: .warning, message: "no theme applied yet", fixable: false))
+        }
+        for s in statuses() where s.enabled {
+            if !s.installed {
+                items.append(DoctorItem(adapter: s.id, severity: .warning, message: "\(s.info.name) is enabled but not installed", fixable: false))
+                continue
+            }
+            for h in s.hooks where !h.present {
+                items.append(DoctorItem(adapter: s.id, severity: .error, message: "hook missing from \(h.file)", fixable: true))
+            }
+            for path in st.created[s.id] ?? [] {
+                let url = URL(fileURLWithPath: path)
+                if fm.isSymlink(url) && !fm.fileExists(atPath: url.path) {
+                    items.append(DoctorItem(adapter: s.id, severity: .error, message: "broken link \(paths.tildify(url))", fixable: true))
+                } else if !fm.entryExists(url) {
+                    items.append(DoctorItem(adapter: s.id, severity: .warning, message: "\(paths.tildify(url)) was removed", fixable: true))
+                }
+            }
+            if let r = s.lastResult, r.status == .failed || r.status == .warning {
+                items.append(DoctorItem(adapter: s.id, severity: r.status == .failed ? .error : .warning,
+                                        message: "last switch: \(r.message ?? r.status.rawValue)", fixable: true))
+            }
+        }
+        if items.isEmpty { items.append(DoctorItem(adapter: nil, severity: .ok, message: "everything looks good", fixable: false)) }
+        return items
+    }
+
+    /// Re-adds missing hooks and re-applies the current theme.
+    public func fix() throws -> ApplyReport? {
+        for id in config.adapters.filter({ $0.value }).map(\.key).sorted() {
+            if let a = adapter(id), case .installed = a.detect(planContext) { _ = try? enable(id, applyNow: false) }
+        }
+        guard let cur = currentTheme else { return nil }
+        return try apply(cur.id, recordHistory: false)
+    }
+
+    // MARK: - auto mode
+
+    /// The theme Auto mode wants for an appearance.
+    public func autoTheme(dark: Bool) -> Theme? {
+        if let id = dark ? config.darkTheme : config.lightTheme, let t = library.theme(id) { return t }
+        guard let cur = currentTheme else { return nil }
+        if cur.isLight != dark { return cur }
+        return library.partner(of: cur)
+    }
+
+    // MARK: - log
+
+    func log(_ line: String) {
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let entry = "\(stamp) \(line)\n"
+        let url = paths.logFile
+        if let h = try? FileHandle(forWritingTo: url) {
+            h.seekToEndOfFile()
+            h.write(Data(entry.utf8))
+            try? h.close()
+            if let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int, size > 512_000,
+               let text = try? String(contentsOf: url, encoding: .utf8) {
+                try? atomicWrite(String(text.suffix(256_000)), to: url)
+            }
+        } else {
+            try? atomicWrite(entry, to: url)
+        }
+    }
+}
+
+extension State {
+    func baselineContains(_ id: String, _ kind: BaselineEntry.Kind, _ target: String, _ key: String) -> Bool {
+        baseline[id]?.contains { $0.kind == kind && $0.target == target && $0.key == key } ?? false
+    }
+}
+
+/// OSC 4/10/11/12/17/19 palette sequences (Omarchy's omarchy-theme-osc): any
+/// terminal that understands them recolours instantly.
+public enum OSC {
+    public static func sequences(_ p: Palette) -> String {
+        var s = ""
+        func emit(_ code: Int, _ key: String) {
+            guard let v = p[key], !v.isEmpty else { return }
+            s += "\u{1b}]\(code);\(v)\u{7}"
+        }
+        emit(10, "foreground")
+        emit(11, "background")
+        emit(12, "cursor")
+        emit(17, "selection_background")
+        emit(19, "selection_foreground")
+        for i in 0..<16 {
+            if let v = p["color\(i)"], !v.isEmpty { s += "\u{1b}]4;\(i);\(v)\u{7}" }
+        }
+        return s
+    }
+}
+
+enum ConcurrentMap {
+    static func run<T, R>(_ items: [T], _ f: @escaping (T) -> R) -> [R] {
+        guard !items.isEmpty else { return [] }
+        let lock = NSLock()
+        var out = [R?](repeating: nil, count: items.count)
+        DispatchQueue.concurrentPerform(iterations: items.count) { i in
+            let r = f(items[i])
+            lock.lock(); out[i] = r; lock.unlock()
+        }
+        return out.compactMap { $0 }
+    }
+}

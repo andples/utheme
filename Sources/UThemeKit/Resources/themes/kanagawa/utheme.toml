@@ -1,0 +1,10 @@
+name = "Kanagawa"
+family = "kanagawa"
+source = "https://github.com/basecamp/omarchy/tree/master/themes/kanagawa"
+license = "MIT (Omarchy); palette from its upstream theme"
+tags = ["japanese"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "kanagawa"
+neovim = { colorscheme = "kanagawa", plugin = "rebelot/kanagawa.nvim" }

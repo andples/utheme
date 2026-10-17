@@ -1,0 +1,5 @@
+plain #2d353b #7fbbb3 dark dark
+strip 2d353b 7fbbb3
+rgb 45,53,59 230,126,128
+mix #9cbfb0 494045 {{ mix_rgb blue white 20% }} #567877
+unknown {{ nope }} {{nospace}} {{ mix nope accent 10% }}

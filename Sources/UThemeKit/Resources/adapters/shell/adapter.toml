@@ -1,0 +1,26 @@
+id = "shell"
+name = "Shell (zsh / bash)"
+category = "shell"
+tier = "generated"
+summary = "Themes bat, delta, fzf and glow, and recolours open terminal windows of any terminal (OSC sequences) at the next prompt."
+
+[detect]
+binaries = ["zsh", "bash"]
+
+[[file]]
+template = "shell.sh.tpl"
+output = "shell.sh"
+
+[[hook]]
+files = ["~/.zshrc"]
+create = true
+comment = "#"
+position = "end"
+lines = ['[ -r "{{ paths.current }}/shell.sh" ] && . "{{ paths.current }}/shell.sh"']
+
+[[hook]]
+files = ["~/.bashrc"]
+create = false
+comment = "#"
+position = "end"
+lines = ['[ -r "{{ paths.current }}/shell.sh" ] && . "{{ paths.current }}/shell.sh"']

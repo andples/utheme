@@ -1,0 +1,446 @@
+import Foundation
+import UThemeKit
+#if canImport(ImageIO)
+import ImageIO
+import CoreGraphics
+#endif
+
+let version = "0.1.0"
+
+struct CLIError: Error, CustomStringConvertible {
+    let description: String
+    init(_ s: String) { description = s }
+}
+
+// MARK: - argument helpers
+
+struct Args {
+    var positional: [String] = []
+    var flags: [String: String] = [:]
+    var bools: Set<String> = []
+
+    init(_ raw: [String], valued: Set<String>) {
+        var i = 0
+        while i < raw.count {
+            let a = raw[i]
+            if a == "--" { positional += raw[(i + 1)...]; break }
+            if a.hasPrefix("--") {
+                let name = String(a.dropFirst(2))
+                if let eq = name.firstIndex(of: "=") {
+                    flags[String(name[..<eq])] = String(name[name.index(after: eq)...])
+                } else if valued.contains(name), i + 1 < raw.count {
+                    flags[name] = raw[i + 1]
+                    i += 1
+                } else {
+                    bools.insert(name)
+                }
+            } else if a.hasPrefix("-") && a.count == 2 {
+                let map = ["y": "yes", "n": "dry-run", "h": "help", "j": "json"]
+                bools.insert(map[String(a.dropFirst())] ?? String(a.dropFirst()))
+            } else {
+                positional.append(a)
+            }
+            i += 1
+        }
+    }
+
+    func flag(_ n: String) -> String? { flags[n] }
+    func has(_ n: String) -> Bool { bools.contains(n) }
+}
+
+let isTTY = isatty(STDOUT_FILENO) != 0
+let useColor = isTTY && ProcessInfo.processInfo.environment["NO_COLOR"] == nil
+
+func paint(_ s: String, _ code: String) -> String { useColor ? "\u{1b}[\(code)m\(s)\u{1b}[0m" : s }
+func bold(_ s: String) -> String { paint(s, "1") }
+func dim(_ s: String) -> String { paint(s, "2") }
+func swatch(_ c: RGB, width: Int = 2) -> String {
+    useColor ? "\u{1b}[48;2;\(c.r);\(c.g);\(c.b)m\(String(repeating: " ", count: width))\u{1b}[0m" : ""
+}
+
+func statusMark(_ s: ResultStatus) -> String {
+    switch s {
+    case .ok: return paint("✓", "32")
+    case .warning: return paint("!", "33")
+    case .failed: return paint("✗", "31")
+    case .skipped: return dim("–")
+    case .manual: return paint("✎", "36")
+    }
+}
+
+func confirm(_ question: String, assumeYes: Bool) -> Bool {
+    if assumeYes { return true }
+    guard isatty(STDIN_FILENO) != 0 else {
+        FileHandle.standardError.write(Data("\(question) (not a terminal; pass --yes)\n".utf8))
+        return false
+    }
+    print("\(question) [y/N] ", terminator: "")
+    let answer = readLine()?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+    return answer == "y" || answer == "yes"
+}
+
+func printJSON(_ obj: Any) {
+    if let d = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys]) {
+        print(String(decoding: d, as: UTF8.self))
+    }
+}
+
+func printReport(_ r: ApplyReport) {
+    if r.dryRun {
+        print(bold("Dry run: \(r.theme.name)") + dim("  (nothing was changed)"))
+        for p in r.preview {
+            print("\n" + bold(p.adapter))
+            for (path, diff) in p.files {
+                print("  file current/\(path)")
+                if diff != "(unchanged)" { print(diff.split(separator: "\n").map { "    " + $0 }.joined(separator: "\n")) }
+                else { print(dim("    (unchanged)")) }
+            }
+            for c in p.changes { print("  • \(c)") }
+            for rl in p.reloads { print("  ↻ \(rl)") }
+            for n in p.notes { print(dim("  note: \(n)")) }
+        }
+        for res in r.results where res.status != .ok { print("\(statusMark(res.status)) \(res.name): \(res.message ?? "")") }
+        return
+    }
+    let p = r.theme.palette
+    print("\(swatch(p.background))\(swatch(p.accent))\(swatch(p.foreground)) " + bold(r.theme.name))
+    if r.results.isEmpty {
+        print(dim("  no integrations enabled yet: run `utheme setup`"))
+    }
+    for res in r.results {
+        var line = "  \(statusMark(res.status)) \(res.name)"
+        if let m = res.message { line += dim(" — \(m)") }
+        print(line)
+        for n in res.notes { print(dim("      \(n)")) }
+    }
+}
+
+// MARK: - commands
+
+let usage = """
+utheme \(version): one theme, everywhere on your Mac.
+
+USAGE
+  utheme list [--dark|--light] [--json]   themes you can use
+  utheme set <theme> [--only a,b] [-n]    switch theme (-n: dry run, show the plan)
+  utheme current [--json]                 the current theme
+  utheme next | prev                      cycle themes (favourites first, if any)
+  utheme undo                             back to the previous theme
+  utheme auto                             pick the light or dark theme for the current appearance
+  utheme show <theme>                     palette and a preview
+
+  utheme setup                            choose integrations interactively
+  utheme adapters [--json]                integrations and their state
+  utheme enable <id>... [-y]              turn on (shows the exact edits first)
+  utheme disable <id>...                  turn off and put files back as they were
+  utheme doctor [--fix]                   check everything; --fix repairs it
+
+  utheme new --accent '#89b4fa' [--secondary C] [--tertiary C] [--mode dark|light]
+             [--intensity 0.35] [--name N] [--from-image PATH] [--apply]
+  utheme import <file|folder|git-url> [--id ID]
+  utheme export <theme> --format slack|ghostty|base16
+  utheme theme-dir add|remove <path>      extra folders of themes (e.g. ~/.config/omarchy/themes)
+  utheme favorite <theme> [--remove]
+
+  utheme uninstall [--all]                undo every integration and remove utheme's files
+  utheme version
+
+Integrations stay off until you enable them; nothing outside ~/.config/utheme and
+~/.local/share/utheme is touched before that. UTHEME_HOME=<dir> runs against a scratch home.
+"""
+
+func run() throws -> Int32 {
+    var argv = Array(CommandLine.arguments.dropFirst())
+    guard let cmd = argv.first else { print(usage); return 0 }
+    argv.removeFirst()
+    let a = Args(argv, valued: ["only", "accent", "secondary", "tertiary", "mode", "intensity", "name",
+                                "from-image", "id", "format"])
+    if a.has("help") { print(usage); return 0 }
+    let engine = Engine()
+
+    switch cmd {
+    case "help", "--help", "-h":
+        print(usage)
+
+    case "version", "--version":
+        print("utheme \(version)")
+
+    case "list", "ls":
+        var themes = engine.library.themes
+        if a.has("dark") { themes = themes.filter { !$0.isLight } }
+        if a.has("light") { themes = themes.filter { $0.isLight } }
+        if let q = a.positional.first { themes = engine.library.search(q).filter { themes.contains($0) } }
+        let cur = engine.state.current
+        if a.has("json") {
+            printJSON(themes.map { ["id": $0.id, "name": $0.name, "mode": $0.palette.mode, "origin": $0.origin.rawValue,
+                                    "accent": $0.palette.accent.hex, "background": $0.palette.background.hex,
+                                    "current": $0.id == cur] as [String: Any] })
+            return 0
+        }
+        let fav = Set(engine.config.favorites)
+        for t in themes {
+            let p = t.palette
+            let marker = t.id == cur ? paint("●", "32") : " "
+            let star = fav.contains(t.id) ? "★" : " "
+            let chips = p.swatches.map { swatch($0, width: 1) }.joined()
+            print("\(marker)\(star) \(swatch(p.background))\(chips) \(t.name.padding(toLength: 22, withPad: " ", startingAt: 0)) \(dim(t.id)) \(dim(p.mode))\(t.origin == .user ? dim(" · yours") : "")")
+        }
+        for p in engine.library.problems { print(paint("! ", "33") + p) }
+
+    case "current":
+        guard let t = engine.currentTheme else { print("no theme applied yet"); return 1 }
+        if a.has("json") {
+            let st = engine.state
+            printJSON(["id": t.id, "name": t.name, "mode": t.palette.mode, "generation": st.generation ?? "",
+                       "results": st.results.map { ["id": $0.id, "status": $0.status.rawValue, "message": $0.message ?? ""] }])
+        } else {
+            print(t.name)
+        }
+
+    case "set", "apply", "use":
+        guard let name = a.positional.first else { throw CLIError("usage: utheme set <theme>") }
+        let only = a.flag("only").map { Set($0.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }) }
+        let theme = try resolveTheme(engine, a.positional.joined(separator: " "))
+        let r = try engine.apply(theme.id, only: only, dryRun: a.has("dry-run"))
+        printReport(r)
+        _ = name
+        return r.failures.isEmpty ? 0 : 2
+
+    case "next", "prev":
+        let favs = engine.config.favorites.compactMap { engine.library.theme($0) }
+        let ring = favs.count >= 2 ? favs : engine.library.themes
+        guard !ring.isEmpty else { throw CLIError("no themes") }
+        let idx = ring.firstIndex { $0.id == engine.state.current } ?? -1
+        let step = cmd == "next" ? 1 : -1
+        let next = ring[((idx + step) % ring.count + ring.count) % ring.count]
+        printReport(try engine.apply(next.id))
+
+    case "undo":
+        printReport(try engine.undo())
+
+    case "auto":
+        let dark: Bool
+        if a.has("dark") { dark = true } else if a.has("light") { dark = false } else {
+            dark = MacSystem.isDarkMode(engine.system)
+        }
+        guard let t = engine.autoTheme(dark: dark) else {
+            throw CLIError("no \(dark ? "dark" : "light") theme to switch to; set one with `utheme set` first or add dark_theme/light_theme to config.toml")
+        }
+        if t.id == engine.state.current { print("already on \(t.name)"); return 0 }
+        printReport(try engine.apply(t.id))
+
+    case "show", "preview":
+        let t = try resolveTheme(engine, a.positional.joined(separator: " "))
+        showTheme(t)
+
+    case "adapters", "integrations":
+        let statuses = engine.statuses()
+        if a.has("json") {
+            printJSON(statuses.map { s -> [String: Any] in
+                ["id": s.id, "name": s.info.name, "category": s.info.category.rawValue, "tier": s.info.tier.rawValue,
+                 "enabled": s.enabled, "installed": s.installed, "experimental": s.info.experimental,
+                 "last": s.lastResult?.status.rawValue ?? "", "message": s.lastResult?.message ?? ""]
+            })
+            return 0
+        }
+        var lastCategory: AdapterCategory?
+        for s in statuses {
+            if s.info.category != lastCategory {
+                print("\n" + bold(s.info.category.title))
+                lastCategory = s.info.category
+            }
+            let state = s.enabled ? paint("on ", "32") : dim("off")
+            let inst = s.installed ? "" : dim(" (not installed)")
+            let exp = s.info.experimental ? paint(" experimental", "35") : ""
+            let last = s.lastResult.map { " " + statusMark($0.status) } ?? ""
+            print("  \(state) \(s.id.padding(toLength: 18, withPad: " ", startingAt: 0)) \(s.info.name)\(inst)\(exp)\(last)")
+            if let m = s.lastResult?.message, s.enabled { print(dim("        \(m)")) }
+        }
+        for p in engine.adapterProblems { print(paint("! ", "33") + p) }
+
+    case "enable":
+        guard !a.positional.isEmpty else { throw CLIError("usage: utheme enable <id>...") }
+        for id in a.positional { try enableOne(engine, id, yes: a.has("yes")) }
+
+    case "disable":
+        guard !a.positional.isEmpty else { throw CLIError("usage: utheme disable <id>...") }
+        for id in a.positional {
+            try engine.disable(id)
+            print("\(statusMark(.ok)) \(id) disabled; its edits were undone")
+        }
+
+    case "setup":
+        try setup(engine, yes: a.has("yes"))
+
+    case "doctor":
+        let items = engine.doctor()
+        for i in items {
+            let mark: String
+            switch i.severity {
+            case .ok: mark = statusMark(.ok)
+            case .warning: mark = statusMark(.warning)
+            case .error: mark = statusMark(.failed)
+            }
+            print("\(mark) \(i.adapter.map { "\($0): " } ?? "")\(i.message)")
+        }
+        if a.has("fix"), items.contains(where: { $0.fixable }) {
+            print(bold("\nFixing…"))
+            if let r = try engine.fix() { printReport(r) }
+        } else if items.contains(where: { $0.fixable }) {
+            print(dim("\nRun `utheme doctor --fix` to repair what can be repaired."))
+        }
+        return items.contains { $0.severity == .error } ? 1 : 0
+
+    case "new", "create":
+        let recipe = try makeRecipe(a)
+        let id = try ThemeGenerator.save(recipe, paths: engine.paths)
+        engine.reload()
+        print("\(statusMark(.ok)) created \(recipe.name) (\(id)) in \(engine.paths.tildify(engine.paths.userThemesDir.appendingPathComponent(id)))")
+        if let t = engine.library.theme(id) { showTheme(t) }
+        if a.has("apply") { printReport(try engine.apply(id)) }
+
+    case "import":
+        guard let src = a.positional.first else { throw CLIError("usage: utheme import <file|folder|git-url>") }
+        let r = try Importer.importTheme(src, paths: engine.paths, system: engine.system, id: a.flag("id"))
+        print("\(statusMark(.ok)) imported \(r.name) as \(r.id)")
+        if !r.dropped.isEmpty { print(dim("  left out for safety: \(r.dropped.joined(separator: ", "))")) }
+
+    case "export":
+        let t = try resolveTheme(engine, a.positional.joined(separator: " "))
+        print(Exporter.export(t, format: a.flag("format") ?? "slack"))
+
+    case "theme-dir":
+        guard a.positional.count == 2 else { throw CLIError("usage: utheme theme-dir add|remove <path>") }
+        let path = a.positional[1]
+        try engine.updateConfig { c in
+            if a.positional[0] == "add" { if !c.themeDirs.contains(path) { c.themeDirs.append(path) } }
+            else { c.themeDirs.removeAll { $0 == path } }
+        }
+        print("theme folders: \(engine.config.themeDirs.isEmpty ? "(none)" : engine.config.themeDirs.joined(separator: ", "))")
+
+    case "favorite", "fav":
+        let t = try resolveTheme(engine, a.positional.joined(separator: " "))
+        try engine.updateConfig { c in
+            if a.has("remove") { c.favorites.removeAll { $0 == t.id } }
+            else if !c.favorites.contains(t.id) { c.favorites.append(t.id) }
+        }
+        print("favourites: \(engine.config.favorites.joined(separator: ", "))")
+
+    case "uninstall":
+        guard confirm("Undo every integration and delete utheme's generated files?", assumeYes: a.has("yes")) else { return 1 }
+        try engine.uninstall(removeConfig: a.has("all"))
+        print("\(statusMark(.ok)) utheme removed its hooks, files and settings changes")
+
+    default:
+        throw CLIError("unknown command “\(cmd)”; see `utheme help`")
+    }
+    return 0
+}
+
+func resolveTheme(_ e: Engine, _ q: String) throws -> Theme {
+    guard !q.isEmpty else { throw CLIError("which theme? see `utheme list`") }
+    if let t = e.library.theme(q) { return t }
+    let hits = e.library.search(q)
+    if hits.count == 1 { return hits[0] }
+    if hits.isEmpty { throw CLIError("no theme matches “\(q)”; see `utheme list`") }
+    throw CLIError("“\(q)” matches several themes: " + hits.prefix(8).map(\.id).joined(separator: ", "))
+}
+
+func showTheme(_ t: Theme) {
+    let p = t.palette
+    print(bold(t.name) + dim("  \(t.id) · \(p.mode) · \(t.origin.rawValue)"))
+    let rows: [[String]] = [
+        ["background", "dark_background", "lighter_background", "selection", "muted"],
+        ["foreground", "light_foreground", "bright_foreground", "accent"],
+        ["red", "orange", "yellow", "green", "cyan", "blue", "magenta", "brown"],
+        ["bright_red", "bright_yellow", "bright_green", "bright_cyan", "bright_blue", "bright_magenta"],
+    ]
+    for row in rows {
+        print(row.map { "\(swatch(p.rgb($0), width: 3)) \(dim($0)) \(p[$0] ?? "")" }.joined(separator: "  "))
+    }
+    if useColor {
+        let bg = p.background, fg = p.foreground
+        func on(_ s: String, _ c: RGB) -> String { "\u{1b}[38;2;\(c.r);\(c.g);\(c.b)m\(s)" }
+        let line1 = on("  ~/project ", p.rgb("blue")) + on("main ", p.rgb("magenta")) + on("❯ ", p.rgb("green")) + on("make test", fg)
+        let line2 = on("  ✓ 42 passed  ", p.rgb("green")) + on("! 1 warning  ", p.rgb("yellow")) + on("✗ 0 failed", p.rgb("red"))
+        let line3 = on("  let ", p.rgb("magenta")) + on("theme", fg) + on(" = ", p.rgb("cyan")) + on("\"\(t.name)\"", p.rgb("green")) + on("  // accent", p.rgb("muted"))
+        for l in [line1, line2, line3] {
+            print("\u{1b}[48;2;\(bg.r);\(bg.g);\(bg.b)m\(l)\u{1b}[K\u{1b}[0m")
+        }
+    }
+    let warnings = ThemeCheck.warnings(t.palette)
+    for w in warnings { print(paint("! ", "33") + w) }
+}
+
+func enableOne(_ engine: Engine, _ id: String, yes: Bool) throws {
+    let preview = try engine.previewEnable(id)
+    print(bold("\(preview.adapter.name)") + dim(" (\(id), \(preview.adapter.tier.rawValue))"))
+    print(dim("  \(preview.adapter.summary)"))
+    for (file, diff) in preview.edits {
+        print("  edit \(file):")
+        print(diff.split(separator: "\n").map { "    " + $0 }.joined(separator: "\n"))
+    }
+    for c in preview.changes { print("  • on each switch: \(c)") }
+    for c in preview.conflicts { print(paint("  ! ", "33") + c.replacingOccurrences(of: "\n", with: "\n      ")) }
+    if let m = preview.manual { print(paint("  ✎ ", "36") + m) }
+    guard confirm("Enable \(preview.adapter.name)?", assumeYes: yes) else { print("  skipped"); return }
+    _ = try engine.enable(id)
+    print("  \(statusMark(.ok)) enabled")
+}
+
+func setup(_ engine: Engine, yes: Bool) throws {
+    let statuses = engine.statuses().filter { $0.installed }
+    print(bold("utheme can theme \(statuses.count) things on this machine.\n"))
+    for s in statuses {
+        if s.enabled { print("  \(statusMark(.ok)) \(s.info.name) (already on)"); continue }
+        if s.info.experimental && yes { continue }
+        try enableOne(engine, s.id, yes: yes)
+        print("")
+    }
+    if engine.state.current == nil {
+        let suggestion = engine.library.theme("tokyo-night") ?? engine.library.themes.first
+        if let t = suggestion, confirm("Apply \(t.name) now?", assumeYes: yes) { printReport(try engine.apply(t.id)) }
+    }
+}
+
+func makeRecipe(_ a: Args) throws -> ThemeRecipe {
+    let name = a.flag("name") ?? "My Theme"
+    if let img = a.flag("from-image") {
+        let pixels = try loadPixels(img)
+        var r = ThemeGenerator.recipe(fromDominant: ThemeGenerator.dominantColors(pixels: pixels), name: name)
+        if let m = a.flag("mode").flatMap(ThemeRecipe.Mode.init(rawValue:)) { r.mode = m }
+        if let i = a.flag("intensity").flatMap(Double.init) { r.intensity = i }
+        return r
+    }
+    guard let acc = a.flag("accent").flatMap(RGB.init(hex:)) else { throw CLIError("--accent '#rrggbb' is required (or --from-image)") }
+    return ThemeRecipe(accent: acc, secondary: a.flag("secondary").flatMap(RGB.init(hex:)),
+                       tertiary: a.flag("tertiary").flatMap(RGB.init(hex:)),
+                       mode: a.flag("mode").flatMap(ThemeRecipe.Mode.init(rawValue:)) ?? .dark,
+                       intensity: a.flag("intensity").flatMap(Double.init) ?? 0.35, name: name)
+}
+
+func loadPixels(_ path: String) throws -> [RGB] {
+    #if canImport(ImageIO)
+    let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+    guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+          let image = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                                                   kCGImageSourceThumbnailMaxPixelSize: 160] as CFDictionary)
+    else { throw CLIError("cannot read image \(path)") }
+    let w = image.width, h = image.height
+    var data = [UInt8](repeating: 0, count: w * h * 4)
+    guard let ctx = CGContext(data: &data, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw CLIError("cannot decode image") }
+    ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+    return stride(from: 0, to: data.count, by: 4).map { RGB(data[$0], data[$0 + 1], data[$0 + 2]) }
+    #else
+    throw CLIError("--from-image needs macOS")
+    #endif
+}
+
+do {
+    exit(try run())
+} catch {
+    FileHandle.standardError.write(Data("utheme: \(error)\n".utf8))
+    exit(1)
+}

@@ -1,0 +1,12 @@
+name = "Gruvbox"
+family = "gruvbox"
+source = "https://github.com/basecamp/omarchy/tree/master/themes/gruvbox"
+license = "MIT (Omarchy); palette from its upstream theme"
+tags = ["warm", "retro"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "gruvbox"
+bat = "gruvbox-dark"
+zed = "Gruvbox Dark"
+neovim = { colorscheme = "gruvbox", plugin = "ellisonleao/gruvbox.nvim" }

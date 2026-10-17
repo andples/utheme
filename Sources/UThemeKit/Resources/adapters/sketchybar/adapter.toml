@@ -1,0 +1,27 @@
+id = "sketchybar"
+name = "SketchyBar"
+category = "desktop"
+tier = "generated"
+platforms = ["macos"]
+summary = "Exports COLOR_* variables (0xAARRGGBB) your sketchybarrc can use, then reloads the bar."
+manual = "Use the variables in your sketchybarrc, e.g. `sketchybar --bar color=$COLOR_BACKGROUND`. The list is in {{ paths.current }}/sketchybar.sh."
+
+[detect]
+binaries = ["sketchybar"]
+paths = ["~/.config/sketchybar"]
+
+[[file]]
+template = "sketchybar.sh.tpl"
+output = "sketchybar.sh"
+
+[[hook]]
+files = ["~/.config/sketchybar/sketchybarrc"]
+create = false
+comment = "#"
+position = "start"
+lines = ['[ -r "{{ paths.current }}/sketchybar.sh" ] && . "{{ paths.current }}/sketchybar.sh"']
+
+[[reload]]
+kind = "command"
+argv = ["sketchybar", "--reload"]
+if_running = "sketchybar"

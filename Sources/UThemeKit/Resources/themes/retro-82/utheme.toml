@@ -1,0 +1,8 @@
+name = "Retro 82"
+source = "https://github.com/basecamp/omarchy/tree/master/themes/retro-82"
+license = "MIT (Omarchy); palette from its upstream theme"
+tags = ["retro"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+neovim = { colorscheme = "retro-82", plugin = "OldJobobo/retro-82.nvim" }

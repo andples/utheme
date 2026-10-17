@@ -1,0 +1,5 @@
+plain #eff1f5 #1e66f5 light light
+strip eff1f5 1e66f5
+rgb 239,241,245 210,15,57
+mix #2e5ec4 ebcfd9 {{ mix_rgb blue white 20% }} #87acf5
+unknown {{ nope }} {{nospace}} {{ mix nope accent 10% }}

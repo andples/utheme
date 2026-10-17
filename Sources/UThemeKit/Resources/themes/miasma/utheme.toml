@@ -1,0 +1,6 @@
+name = "Miasma"
+source = "https://github.com/basecamp/omarchy/tree/master/themes/miasma"
+license = "MIT (Omarchy); palette from its upstream theme"
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]

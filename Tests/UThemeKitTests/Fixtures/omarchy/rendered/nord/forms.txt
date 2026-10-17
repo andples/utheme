@@ -1,0 +1,5 @@
+plain #2e3440 #81a1c1 dark dark
+strip 2e3440 81a1c1
+rgb 46,52,64 191,97,106
+mix #9fb6cf 443b46 {{ mix_rgb blue white 20% }} #586b81
+unknown {{ nope }} {{nospace}} {{ mix nope accent 10% }}

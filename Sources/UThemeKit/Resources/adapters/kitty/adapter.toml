@@ -1,0 +1,28 @@
+id = "kitty"
+name = "kitty"
+category = "terminal"
+tier = "generated"
+summary = "The theme's palette in an included file, reloaded live with SIGUSR1."
+
+[detect]
+apps = ["kitty.app"]
+binaries = ["kitty"]
+paths = ["~/.config/kitty"]
+
+[[file]]
+template = "kitty.conf.tpl"
+output = "kitty.conf"
+override = "kitty.conf"
+override_deny = ['^\s*(shell|startup_session|include|globinclude|envinclude|listen_on|allow_remote_control|kitty_mod|map|launch|exe_search_path|env)\b']
+
+[[hook]]
+files = ["~/.config/kitty/kitty.conf"]
+create = true
+comment = "#"
+position = "end"
+lines = ['include {{ paths.current }}/kitty.conf']
+
+[[reload]]
+kind = "signal"
+process = "kitty"
+signal = "USR1"

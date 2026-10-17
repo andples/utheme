@@ -1,0 +1,24 @@
+id = "ctui"
+name = "ctui"
+category = "cli"
+tier = "generated"
+summary = "A “utheme” ctui theme (bg, fg, sub, main, error and list colours), selected in ctui's config."
+base_dirs = ["~/Library/Application Support/ctui", "~/.config/ctui"]
+
+[detect]
+binaries = ["ctui"]
+
+[[file]]
+template = "ctui.toml.tpl"
+output = "ctui.toml"
+
+[[copy]]
+source = "ctui.toml"
+path = "{{ paths.base }}/themes/utheme.toml"
+
+[[key]]
+file = "{{ paths.base }}/config.toml"
+format = "toml"
+key = "theme"
+value = '"utheme"'
+create = true

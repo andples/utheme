@@ -1,0 +1,31 @@
+id = "ghostty"
+name = "Ghostty"
+category = "terminal"
+tier = "generated"
+summary = "The theme's exact palette in an included file. Ghostty loads it after your config, so it wins."
+
+[detect]
+apps = ["Ghostty.app"]
+binaries = ["ghostty"]
+paths = ["~/.config/ghostty", "~/Library/Application Support/com.mitchellh.ghostty"]
+
+[[file]]
+template = "ghostty.conf.tpl"
+output = "ghostty.conf"
+override = "ghostty.conf"
+override_deny = ['^\s*(command|initial-command|shell-integration|custom-shader|config-file)\b']
+
+[[hook]]
+files = ["~/.config/ghostty/config", "~/.config/ghostty/config.ghostty",
+         "~/Library/Application Support/com.mitchellh.ghostty/config",
+         "~/Library/Application Support/com.mitchellh.ghostty/config.ghostty"]
+create = true
+comment = "#"
+position = "end"
+lines = ['config-file = "{{ paths.current }}/ghostty.conf"']
+
+# Ghostty reloads its config on SIGUSR2 (1.2+). VERIFY on macOS.
+[[reload]]
+kind = "signal"
+process = "ghostty"
+signal = "USR2"

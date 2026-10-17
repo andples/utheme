@@ -1,0 +1,31 @@
+id = "btop"
+name = "btop"
+category = "cli"
+tier = "generated"
+summary = "A “utheme” btop theme (or the theme's own btop.theme), selected in btop.conf."
+
+[detect]
+binaries = ["btop"]
+paths = ["~/.config/btop"]
+
+[[file]]
+template = "btop.theme.tpl"
+output = "btop.theme"
+override = "btop.theme"
+
+[[copy]]
+source = "btop.theme"
+path = "~/.config/btop/themes/utheme.theme"
+
+[[key]]
+file = "~/.config/btop/btop.conf"
+format = "toml"
+key = "color_theme"
+value = '"utheme"'
+create = false
+
+# VERIFY: btop re-reads its config on SIGUSR2.
+[[reload]]
+kind = "signal"
+process = "btop"
+signal = "USR2"
