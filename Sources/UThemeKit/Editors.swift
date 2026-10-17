@@ -295,6 +295,68 @@ public enum JSONCEdit {
     }
 }
 
+/// One-entry edits of a JSON array of objects keyed by `identifier.id` (VS Code's
+/// extensions.json). Only utheme's own entry is added or removed; every other entry,
+/// and all text around them, keeps its exact bytes. The file is never re-serialised.
+public enum JSONArrayEdit {
+    /// Scans the top-level array. Returns each element's byte range and the offsets of `[` and `]`.
+    static func scan(_ b: [UInt8]) throws -> (elements: [Range<Int>], open: Int, close: Int) {
+        var sc = JSONCEdit.Scanner(b: b)
+        sc.skipWS()
+        guard sc.i < b.count, b[sc.i] == 0x5b else { throw UThemeError.parse("not a JSON array") }
+        let open = sc.i
+        sc.i += 1
+        var elements: [Range<Int>] = []
+        while true {
+            sc.skipWS()
+            guard sc.i < b.count else { throw UThemeError.parse("unterminated array") }
+            if b[sc.i] == 0x5d { return (elements, open, sc.i) }
+            if b[sc.i] == 0x2c { sc.i += 1; continue }
+            let start = sc.i
+            try sc.skipValue()
+            elements.append(start..<sc.i)
+        }
+    }
+
+    /// `identifier.id` of one element, if it is an object that has one.
+    static func id(_ element: ArraySlice<UInt8>) -> String? {
+        guard let o = try? JSONSerialization.jsonObject(with: Data(element)) as? [String: Any] else { return nil }
+        return (o["identifier"] as? [String: Any])?["id"] as? String
+    }
+
+    /// Removes every element whose id is `id`, with its separating comma.
+    public static func remove(_ text: String, id: String) throws -> String {
+        var b = Array(text.utf8)
+        let s = try scan(b)
+        for (n, r) in s.elements.enumerated().reversed() where Self.id(b[r]) == id {
+            var start = r.lowerBound, end = r.upperBound
+            var k = end
+            while k < s.close, [0x20, 0x09, 0x0a, 0x0d].contains(b[k]) { k += 1 }
+            if k < s.close, b[k] == 0x2c {
+                end = k + 1 // "ours," — take the comma after
+            } else if n > 0 {
+                start = s.elements[n - 1].upperBound // ",ours" (last) — take from the previous element's end
+            }
+            b.removeSubrange(start..<end)
+        }
+        return String(decoding: b, as: UTF8.self)
+    }
+
+    /// Adds `element` (replacing any element with the same id) at the end of the array.
+    /// An empty or missing file becomes `[element]`.
+    public static func add(_ text: String, element: String, id: String) throws -> String {
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "[\(element)]" }
+        var b = Array(try remove(text, id: id).utf8)
+        let s = try scan(b)
+        if let last = s.elements.last {
+            b.insert(contentsOf: Array(",\(element)".utf8), at: last.upperBound)
+        } else {
+            b.insert(contentsOf: Array(element.utf8), at: s.open + 1)
+        }
+        return String(decoding: b, as: UTF8.self)
+    }
+}
+
 /// One-key edits of flat `key = value` files: TOML top-level keys (Helix,
 /// ctui, ttyp) and btop.conf.
 public enum KeyLineEdit {

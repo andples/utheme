@@ -280,6 +280,48 @@ final class SafetyTests: XCTestCase {
         XCTAssertEqual(read(".config/helix/config.toml"), helix)
     }
 
+    func testVSCodeExtensionRegistryKeepsEveryOtherEntryExactly() throws {
+        let id = "utheme.utheme-theme"
+        let ours = "{\"identifier\":{\"id\":\"\(id)\"},\"version\":\"1.0.0\"}"
+        let theirs = "{\"identifier\":{\"id\":\"ms-python.python\",\"uuid\":\"f1f59ae4\"},\"version\":\"2024.0.1\",\"metadata\":{\"installedTimestamp\":1700000000000.5}}"
+        // The guard: other entries must keep their exact text, and the result must be strict JSON.
+        XCTAssertNoThrow(try EditGuard.verify("[\(theirs)]", "[\(theirs),\(ours)]", .arrayEntry(id: id)))
+        XCTAssertNoThrow(try EditGuard.verify("[\(theirs),\(ours)]", "[\(theirs)]", .arrayEntry(id: id)))
+        XCTAssertThrowsError(try EditGuard.verify("[\(theirs)]", "[\(ours)]", .arrayEntry(id: id)))
+        let reserialised = theirs.replacingOccurrences(of: "1700000000000.5", with: "1700000000000")
+        XCTAssertThrowsError(try EditGuard.verify("[\(theirs)]", "[\(reserialised),\(ours)]", .arrayEntry(id: id)))
+        XCTAssertThrowsError(try EditGuard.verify("[\(theirs)]", "[\(theirs),\(ours),]", .arrayEntry(id: id)))
+        XCTAssertThrowsError(try EditGuard.verify("[\(theirs)]", "[\(theirs),\(ours)] // utheme", .arrayEntry(id: id)))
+        XCTAssertThrowsError(try EditGuard.verify("[\(theirs)]", "[\(theirs),\(ours),\(ours)]", .arrayEntry(id: id)))
+
+        // End to end: VS Code's own one-line file, and a pretty-printed one, come back byte for byte.
+        for original in ["[\(theirs)]", "[\n  \(theirs),\n  {\"identifier\":{\"id\":\"a.b\"}}\n]\n", "[]"] {
+            try? FileManager.default.removeItem(at: home)
+            try write(".vscode/extensions/extensions.json", original)
+            try write(".config/Code/User/settings.json", "{\n  \"a\": 1\n}\n")
+            let e = Engine(paths: paths, system: FakeSystem(binaries: ["code"]))
+            try e.enable("vscode", applyNow: false)
+            try e.apply("nord")
+            let registered = try XCTUnwrap(read(".vscode/extensions/extensions.json"))
+            XCTAssertTrue(registered.contains(id), original)
+            if original != "[]" { XCTAssertTrue(registered.contains(theirs), original) }
+            try e.apply("gruvbox")
+            try e.apply("rose-pine")
+            XCTAssertEqual(read(".vscode/extensions/extensions.json"), registered, "re-registering changes nothing")
+            try e.disable("vscode")
+            XCTAssertEqual(read(".vscode/extensions/extensions.json"), original)
+        }
+
+        // A file that isn't a JSON array is left alone.
+        try write(".vscode/extensions/extensions.json", "{ not: json")
+        let e = Engine(paths: paths, system: FakeSystem(binaries: ["code"]))
+        try e.enable("vscode", applyNow: false)
+        try e.apply("nord")
+        XCTAssertEqual(read(".vscode/extensions/extensions.json"), "{ not: json")
+        try e.disable("vscode")
+        XCTAssertEqual(read(".vscode/extensions/extensions.json"), "{ not: json")
+    }
+
     // MARK: property test: random configs always come back byte for byte
 
     func testRandomConfigsAlwaysRestoreExactly() throws {

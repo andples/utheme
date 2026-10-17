@@ -31,6 +31,9 @@ enum EditKind {
     case key(String, KeyFormat)
     /// Remove one key we added.
     case keyRemove(String, KeyFormat)
+    /// Add or remove utheme's own entry (by `identifier.id`) in a JSON array of
+    /// entries owned by another app (VS Code's extensions.json).
+    case arrayEntry(id: String)
 }
 
 enum EditGuard {
@@ -111,6 +114,9 @@ enum EditGuard {
                 throw SafetyError.refused("setting \(key) would have made the file invalid")
             }
 
+        case .arrayEntry(let id):
+            try verifyArrayEntry(old, new, id: id)
+
         case .key(let key, .jsonc), .keyRemove(let key, .jsonc):
             let a = Array(old.utf8), b = Array(new.utf8)
             if old.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -147,6 +153,62 @@ enum EditGuard {
                 throw SafetyError.refused("setting \(key) would have dropped a comment")
             }
         }
+    }
+
+    static func verifyArrayEntry(_ old: String, _ new: String, id: String) throws {
+        let a = Array(old.utf8), b = Array(new.utf8)
+        // Whatever we write must be strict JSON (the owning app parses it as such).
+        guard (try? JSONSerialization.jsonObject(with: Data(b))) is [Any] else {
+            throw SafetyError.refused("the \(id) entry edit would have made the file invalid")
+        }
+        // Foundation's parser also accepts trailing commas; the owning app may not.
+        if laxities(b) > laxities(a) {
+            throw SafetyError.refused("the \(id) entry edit would have made the file invalid")
+        }
+        let sb = try JSONArrayEdit.scan(b)
+        if sb.elements.filter({ JSONArrayEdit.id(b[$0]) == id }).count > 1 {
+            throw SafetyError.refused("the edit would have duplicated the \(id) entry")
+        }
+        if old.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            guard sb.elements.allSatisfy({ JSONArrayEdit.id(b[$0]) == id }) else {
+                throw SafetyError.refused("new file has unexpected content")
+            }
+            return
+        }
+        let sa: (elements: [Range<Int>], open: Int, close: Int)
+        do { sa = try JSONArrayEdit.scan(a) } catch { throw SafetyError.refused("the file isn't a JSON array") }
+        // Every other entry keeps its exact text and order.
+        let others: ((elements: [Range<Int>], open: Int, close: Int), [UInt8]) -> [[UInt8]] = { s, bytes in
+            s.elements.filter { JSONArrayEdit.id(bytes[$0]) != id }.map { Array(bytes[$0]) }
+        }
+        guard others(sa, a) == others(sb, b) else {
+            throw SafetyError.refused("the \(id) entry edit would have changed other entries")
+        }
+        guard Array(a[..<sa.open]) == Array(b[..<sb.open]), Array(a[(sa.close + 1)...]) == Array(b[(sb.close + 1)...]) else {
+            throw SafetyError.refused("the \(id) entry edit would have changed text outside the list")
+        }
+    }
+
+    /// Things strict JSON forbids but lenient parsers accept: trailing commas and comments.
+    static func laxities(_ b: [UInt8]) -> Int {
+        var n = 0, i = 0, lastSignificant: UInt8 = 0
+        while i < b.count {
+            let c = b[i]
+            if c == 0x22 { // skip the string
+                i += 1
+                while i < b.count, b[i] != 0x22 { i += b[i] == 0x5c ? 2 : 1 }
+                lastSignificant = 0x22
+            } else if c == 0x2f, i + 1 < b.count, b[i + 1] == 0x2f || b[i + 1] == 0x2a {
+                n += 1
+            } else if c == 0x5d || c == 0x7d {
+                if lastSignificant == 0x2c { n += 1 }
+                lastSignificant = c
+            } else if ![0x20, 0x09, 0x0a, 0x0d].contains(c) {
+                lastSignificant = c
+            }
+            i += 1
+        }
+        return n
     }
 
     static func markerLines(_ text: String, _ id: String) -> Set<String> {

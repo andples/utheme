@@ -21,8 +21,14 @@ never lose or damage anything of yours.** Here is how that's enforced in code
    The block is purely additive: no separator lines, and a missing final newline is
    remembered, so removing it gives back the original byte for byte.
 2. **One setting's value** (e.g. `workbench.colorTheme` in VS Code, `theme` in Helix
-   or Zed). Only that value's text changes. Comments, order, formatting and every other
-   setting stay exactly as they were. utheme never re-serialises your file.
+   or Zed). Only that value's text changes. Comments (including one at the end of that
+   same line), order, formatting and every other setting stay exactly as they were.
+   utheme never re-serialises your file.
+
+3. **One entry in VS Code's extension list** (`~/.vscode/extensions/extensions.json`,
+   and the VSCodium / Cursor equivalents), so the editor loads utheme's local theme
+   extension. Only that entry is added or removed. Every other extension's entry keeps
+   its exact text, and the list is never re-serialised.
 
 Everything else utheme writes is its own: files under `~/.local/share/utheme`, or
 files with `utheme` in their name (`themes/utheme.toml`, `utheme.css`, …).
@@ -39,6 +45,9 @@ Every change to a file utheme doesn't own goes through `UserFiles.edit`:
     parsed before must still parse.
   - Setting a JSON key: every other setting keeps its exact value text, all text
     outside the object is unchanged, and no comment is lost.
+  - Adding or removing utheme's extension-list entry: every other entry keeps its
+    exact text and order, nothing outside the list changes, and the result is still
+    strict JSON (no trailing commas or comments).
 - **It backs the file up**, every time (`~/.local/state/utheme/backups/`, the 20
   newest copies per file).
 - **It re-reads the file just before writing**, and backs off if you or the app

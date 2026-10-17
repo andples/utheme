@@ -183,8 +183,9 @@ struct VSCodeAdapter: Adapter {
         p.changes.append(.write(at: extDir.appendingPathComponent("package.json"), contents: manifest))
         p.changes.append(.link(at: extDir.appendingPathComponent("themes/utheme-color-theme.json"), target: "vscode-theme.json"))
         let extBase = ctx.paths.expand(extensions)
+        let backups = backupsDir(ctx)
         p.changes.append(.custom(name: "register the utheme extension in \(ctx.paths.tildify(extBase))/extensions.json") { _ in
-            Self.register(extDir: extDir, base: extBase)
+            Self.register(extDir: extDir, base: extBase, backups: backups)
         })
 
         var name = Self.label
@@ -200,51 +201,55 @@ struct VSCodeAdapter: Adapter {
         return p
     }
 
-    /// VS Code 1.7x+ only loads extensions listed in extensions.json. That file
-    /// is VS Code's own (strict JSON, no comments), so it's safe to round-trip.
-    static func register(extDir: URL, base: URL) -> String? {
+    func backupsDir(_ ctx: PlanContext) -> URL { ctx.paths.stateDir.appendingPathComponent("backups/\(info.id)") }
+
+    /// VS Code 1.7x+ only loads extensions listed in extensions.json. That file is
+    /// VS Code's own and lists every extension the user has, so it goes through the
+    /// guard like any user file: only utheme's one entry is added, nothing re-serialised.
+    static func register(extDir: URL, base: URL, backups: URL) -> String? {
         let file = base.appendingPathComponent("extensions.json")
-        var list: [[String: Any]] = []
-        if let data = try? Data(contentsOf: file), !data.isEmpty {
-            guard let parsed = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
-                return "\(file.path) is not a JSON array; left alone"
-            }
-            list = parsed
-        }
-        list.removeAll { (($0["identifier"] as? [String: Any])?["id"] as? String) == extID }
-        list.append([
+        let entry: [String: Any] = [
             "identifier": ["id": extID],
             "version": extVersion,
             "location": ["$mid": 1, "fsPath": extDir.path, "external": "file://" + extDir.path,
                          "path": extDir.path, "scheme": "file"],
             "relativeLocation": extDir.lastPathComponent,
-        ])
+        ]
         do {
-            let data = try JSONSerialization.data(withJSONObject: list, options: [.sortedKeys])
-            try atomicWrite(data, to: file)
-            // A previous uninstall in VS Code marks the id obsolete; clear that.
-            let obsolete = base.appendingPathComponent(".obsolete")
-            if let od = try? Data(contentsOf: obsolete), var o = try? JSONSerialization.jsonObject(with: od) as? [String: Any] {
-                o.removeValue(forKey: "\(extID)-\(extVersion)")
-                if o.isEmpty { try? FileManager.default.removeItem(at: obsolete) }
-                else if let nd = try? JSONSerialization.data(withJSONObject: o) { try? atomicWrite(nd, to: obsolete) }
+            let element = String(decoding: try JSONSerialization.data(withJSONObject: entry, options: [.sortedKeys]), as: UTF8.self)
+            try UserFiles.edit(file, kind: .arrayEntry(id: extID), create: true, backups: backups) { text in
+                // Already registered at this path: leave the file exactly as it is.
+                let b = Array(text.utf8)
+                if let s = try? JSONArrayEdit.scan(b),
+                   s.elements.contains(where: { JSONArrayEdit.id(b[$0]) == extID && Array(b[$0]) == Array(element.utf8) }) {
+                    return text
+                }
+                return try JSONArrayEdit.add(text, element: element, id: extID)
             }
-            return nil
         } catch {
             return "could not update extensions.json: \(error)"
         }
+        // A previous uninstall in VS Code marks the id obsolete; clear that one key.
+        let obsolete = base.appendingPathComponent(".obsolete")
+        let key = "\(extID)-\(extVersion)"
+        if let t = try? String(contentsOf: obsolete, encoding: .utf8), JSONCEdit.get(t, key: key) != nil {
+            _ = try? UserFiles.edit(obsolete, kind: .keyRemove(key, .jsonc), create: false, backups: backups) { t in
+                try JSONCEdit.remove(t, key: key)
+            }
+        }
+        return nil
     }
 
     func cleanup(_ ctx: PlanContext) {
-        Self.unregister(base: ctx.paths.expand(extensions))
+        Self.unregister(base: ctx.paths.expand(extensions), backups: backupsDir(ctx))
     }
 
-    static func unregister(base: URL) {
+    static func unregister(base: URL, backups: URL) {
         let file = base.appendingPathComponent("extensions.json")
-        guard let data = try? Data(contentsOf: file),
-              var list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return }
-        list.removeAll { (($0["identifier"] as? [String: Any])?["id"] as? String) == extID }
-        if let d = try? JSONSerialization.data(withJSONObject: list, options: [.sortedKeys]) { try? atomicWrite(d, to: file) }
+        guard FileManager.default.fileExists(atPath: file.path) else { return }
+        _ = try? UserFiles.edit(file, kind: .arrayEntry(id: extID), create: false, backups: backups) { t in
+            try JSONArrayEdit.remove(t, id: extID)
+        }
     }
 }
 
