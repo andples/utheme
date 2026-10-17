@@ -42,9 +42,31 @@ struct AppearanceAdapter: Adapter {
         var p = AdapterPlan()
         // Auto mode follows macOS; it must not fight it.
         if ctx.config.auto { p.notes.append("Auto mode: following macOS instead of setting it"); return p }
-        let mode = theme.meta.appearance ?? theme.palette.mode
-        p.changes.append(.darkMode(mode != "light"))
+        let dark = (theme.meta.appearance ?? theme.palette.mode) != "light"
+        p.changes.append(.custom(name: "set appearance to \(dark ? "dark" : "light")") { actx in
+            // Remember the user's mode before the first change, so disable can put it back.
+            let file = Self.savedURL(actx.paths)
+            if !FileManager.default.fileExists(atPath: file.path) {
+                try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? atomicWrite(MacSystem.isDarkMode(actx.system) ? "dark" : "light", to: file)
+            }
+            return MacSystem.setDarkMode(dark, actx.system)
+        })
         return p
+    }
+
+    static func savedURL(_ paths: Paths) -> URL { paths.stateDir.appendingPathComponent("appearance-original") }
+
+    /// Puts the user's light/dark back, unless they've switched it themselves since.
+    func cleanup(_ ctx: PlanContext) {
+        let file = Self.savedURL(ctx.paths)
+        guard let original = try? String(contentsOf: file, encoding: .utf8) else { return }
+        try? FileManager.default.removeItem(at: file)
+        let ours = State.load(ctx.paths).current.flatMap { ThemeLibrary.load(paths: ctx.paths, config: ctx.config).theme($0) }
+            .map { ($0.meta.appearance ?? $0.palette.mode) != "light" }
+        let now = MacSystem.isDarkMode(ctx.system)
+        if let ours, now != ours { return } // changed by the user since: keep it
+        if now != (original == "dark") { _ = MacSystem.setDarkMode(original == "dark", ctx.system) }
     }
 }
 

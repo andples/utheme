@@ -310,6 +310,18 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(sys.desktops, ["/Users/me/Pictures/mine.heic", "/Users/me/Pictures/new.png"])
     }
 
+    func testAppearanceIsPutBackOnDisable() throws {
+        let sys = FakeSystem(mac: true)
+        sys.defaultsStore["-g|AppleInterfaceStyle"] = "Dark"
+        let e = makeEngine(sys)
+        try e.updateConfig { $0.adapters["macos-appearance"] = true }
+        try e.apply("catppuccin-latte")
+        sys.defaultsStore["-g|AppleInterfaceStyle"] = nil // what System Events did
+        let before = sys.commands.count
+        try e.disable("macos-appearance")
+        XCTAssertTrue(sys.commands.dropFirst(before).contains { $0.last?.hasSuffix("set dark mode to true") == true })
+    }
+
     func testAppearanceAndWallpaperArePlannedOnMac() throws {
         let sys = FakeSystem(mac: true)
         let e = makeEngine(sys)
