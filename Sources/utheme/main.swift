@@ -387,8 +387,14 @@ func enableOne(_ engine: Engine, _ id: String, yes: Bool) throws {
     for c in preview.conflicts { print(paint("  ! ", "33") + c.replacingOccurrences(of: "\n", with: "\n      ")) }
     if let m = preview.manual { print(paint("  ✎ ", "36") + m) }
     guard confirm("Enable \(preview.adapter.name)?", assumeYes: yes) else { print("  skipped"); return }
-    _ = try engine.enable(id)
-    print("  \(statusMark(.ok)) enabled")
+    let conflicts = try engine.enable(id)
+    if conflicts.isEmpty {
+        print("  \(statusMark(.ok)) enabled")
+    } else {
+        // Something was refused (e.g. a read-only config); say so instead of a plain tick.
+        print("  \(statusMark(.warning)) enabled, but not everything could be hooked:")
+        for c in conflicts { print(paint("  ! ", "33") + c.replacingOccurrences(of: "\n", with: "\n      ")) }
+    }
 }
 
 func setup(_ engine: Engine, yes: Bool) throws {
