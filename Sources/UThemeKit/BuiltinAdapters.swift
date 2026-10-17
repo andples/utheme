@@ -412,18 +412,9 @@ struct TerminalAppAdapter: Adapter {
         })
         p.changes.append(.defaults(domain: "com.apple.Terminal", key: "Default Window Settings", value: .string("utheme")))
         p.changes.append(.defaults(domain: "com.apple.Terminal", key: "Startup Window Settings", value: .string("utheme")))
-        p.reloads.append(.appleScript(script: """
-            tell application "Terminal"
-              try
-                set s to settings set "utheme"
-                repeat with w in windows
-                  repeat with t in tabs of w
-                    set current settings of t to s
-                  end repeat
-                end repeat
-              end try
-            end tell
-            """, ifRunning: "Terminal"))
+        // No reload: a running Terminal doesn't see profile changes made from outside (checked
+        // on macOS 27, re-selecting the profile by AppleScript leaves open windows as they
+        // were). New windows use it; open ones recolour through the Shell integration.
         if !ctx.config.isEnabled("shell") { p.notes.append("enable the Shell integration to recolour open windows live") }
         return p
     }
