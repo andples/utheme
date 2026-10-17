@@ -130,6 +130,28 @@ final class EngineTests: XCTestCase {
         XCTAssertFalse(after.contains { $0.first == "tmux" })
     }
 
+    func testClientHeartbeats() throws {
+        let e = makeEngine(FakeSystem(mac: true))
+        let r = try e.apply("nord")
+        let meta = try JSONSerialization.jsonObject(with: Data(contentsOf: paths.current.appendingPathComponent("theme.json"))) as? [String: Any]
+        XCTAssertEqual(meta?["protocol"] as? Int, ClientProtocol.version)
+        XCTAssertEqual(meta?["generation"] as? String, r.generation)
+
+        try write(".local/state/utheme/clients/ttyp-100.json", #"{"protocol":1,"app":"ttyp","version":"0.3.0","pid":100,"generation":"\#(r.generation!)"}"#)
+        try write(".local/state/utheme/clients/ctui-200.json", #"{"protocol":1,"app":"ctui","pid":200,"generation":null,"error":"palette.json unreadable"}"#)
+        try write(".local/state/utheme/clients/ctui-300.json", #"{"protocol":1,"app":"ctui","pid":300,"generation":"old"}"#)
+        try write(".local/state/utheme/clients/junk-1.json", "not json")
+        let list = Clients.list(paths, system: FakeSystem(mac: true), isAlive: { $0 != 300 })
+        XCTAssertEqual(list.map(\.app), ["ctui", "ttyp"])
+        XCTAssertTrue(list[1].isCurrent(r.generation))
+        XCTAssertEqual(list[0].error, "palette.json unreadable")
+        XCTAssertFalse(exists(".local/state/utheme/clients/ctui-300.json"), "an exited client's heartbeat is cleared")
+        XCTAssertTrue(exists(".local/state/utheme/clients/junk-1.json"), "unreadable files are never deleted")
+        // Off macOS the protocol isn't active: nothing is reported or touched.
+        XCTAssertEqual(Clients.list(paths, system: FakeSystem(mac: false), isAlive: { _ in false }), [])
+        XCTAssertTrue(exists(".local/state/utheme/clients/ttyp-100.json"))
+    }
+
     func testMissingHookFileIsReported() throws {
         let sys = FakeSystem(binaries: ["nvim"])
         let e = makeEngine(sys)

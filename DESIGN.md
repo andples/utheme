@@ -304,7 +304,7 @@ changes. That's cheap: one `stat` per prompt.
 | tmux | `source-file` of generated conf + `tmux source-file` on every server socket |
 | btop, lazygit, yazi, k9s, zellij, gitui | generated theme file in each app's theme dir + config key (data-only adapters) |
 | Claude Code | port Omarchy's `claude.json.tpl` (VERIFY the mechanism on Mac) |
-| ctui, ttyp | **native support added to both projects**: if `~/.local/share/utheme/current/colors.toml` exists and theme = "utheme", read it. This is the model integration to point other developers at. |
+| ctui, ttyp | Today: a generated `themes/utheme.toml` + `theme = "utheme"`. Next: live, via the client protocol (docs/CLIENT-PROTOCOL.md, macOS first), the model integration to point other developers at. |
 
 ### Mac desktop and window chrome
 

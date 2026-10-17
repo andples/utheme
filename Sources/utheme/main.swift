@@ -134,6 +134,7 @@ USAGE
   utheme enable <id>... [-y]              turn on (shows the exact edits first)
   utheme disable <id>...                  turn off and put files back as they were
   utheme doctor [--fix]                   check everything; --fix repairs it
+  utheme clients [--json]                 running apps that follow utheme live (macOS)
 
   utheme new --accent '#89b4fa' [--secondary C] [--tertiary C] [--mode dark|light]
              [--intensity 0.35] [--name N] [--from-image PATH] [--apply]
@@ -274,6 +275,23 @@ func run() throws -> Int32 {
 
     case "setup":
         try setup(engine, yes: a.has("yes"))
+
+    case "clients":
+        let gen = engine.state.generation
+        let list = Clients.list(engine.paths, system: engine.system)
+        if a.has("json") {
+            let d = try JSONEncoder().encode(list)
+            print(String(decoding: d, as: UTF8.self))
+        } else if list.isEmpty {
+            print(dim("No running apps are following utheme. Apps opt in with the client protocol (docs/CLIENT-PROTOCOL.md)."))
+        } else {
+            for c in list {
+                let name = "\(c.app)\(c.version.map { " " + $0 } ?? "") (pid \(c.pid))"
+                if c.isCurrent(gen) { print("\(statusMark(.ok)) \(name): showing \(engine.currentTheme?.name ?? "the current theme")") }
+                else if let e = c.error { print("\(statusMark(.failed)) \(name): \(e)") }
+                else { print("\(statusMark(.warning)) \(name): still on \(c.generation ?? "its own theme")") }
+            }
+        }
 
     case "doctor":
         let items = engine.doctor()

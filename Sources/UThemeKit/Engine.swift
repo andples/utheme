@@ -166,7 +166,8 @@ public final class Engine: @unchecked Sendable {
             files.append(GeneratedFile(path: "colors.toml", contents: colors))
         }
         let meta: [String: Any] = ["id": theme.id, "name": theme.name, "mode": theme.palette.mode,
-                                   "generation": generation, "directory": theme.directory.path]
+                                   "generation": generation, "directory": theme.directory.path,
+                                   "protocol": ClientProtocol.version]
         if let d = try? JSONSerialization.data(withJSONObject: meta, options: [.prettyPrinted, .sortedKeys]) {
             files.append(GeneratedFile(path: "theme.json", contents: d))
         }
