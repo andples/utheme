@@ -4,8 +4,8 @@ macOS theme switcher on Omarchy's theme format. The plan is in DESIGN.md, the us
 README.md, and the Mac verification checklist in TESTING.md.
 
 ## State (2026-10-18, after the first Mac pass)
-- Engine, CLI, 20+ adapters and 72 tests pass on macOS 27 / Swift 6.4 (`swift test`) and on
-  Linux via `./scripts/linux-test.sh`.
+- Engine, CLI, 20+ adapters and 72 tests pass on macOS 27 / Swift 6.4 (`swift test`). The
+  Mac-pass changes haven't been re-run on Linux yet (`./scripts/linux-test.sh`, needs Docker).
 - Menu bar app compiles and launches; its UI (picker, settings, maker) hasn't been checked by
   a person yet. See the results table in TESTING.md for what's verified and what's open.
 
