@@ -4,7 +4,9 @@ One theme, applied everywhere on the Mac: terminal, editor, shell tools, wallpap
 system appearance, and as many apps as can be reached. It's Omarchy's theme
 switching brought to macOS, plus a menu bar app with an Arc-style picker.
 
-Status: plan only. Development happens on the Mac.
+Status (2026-10-18): M0–M4 implemented. The engine and CLI are tested on Linux, and the
+menu bar app is written; macOS verification is pending (TESTING.md). Decisions made
+while building are in §12.
 
 ---
 
@@ -504,3 +506,28 @@ publishing need an explicit go-ahead.
 6. Should the Omarchy box get the same **CLI** (Linux build of UThemeKit
    delegating to `omarchy-theme-set`), so `utheme set` works the same on both
    machines? Probably later, a thin wrapper.
+
+---
+
+## 12. Decisions made while building
+
+- **Zero dependencies.** It ships its own small TOML reader, JSONC editor, PNG writer and
+  argument parser, so the CLI and app build anywhere `swift build` works, with nothing to fetch.
+- **Terminals always get the generated palette, not a native theme name.** For a terminal
+  the 16 colours *are* the theme, so the generated file is exact, and a wrong native
+  name (names drift between app versions) would silently fall back to defaults. Tier 1
+  (native names) is used where it adds something the palette can't: editors (Neovim,
+  VS Code, Helix, Zed) and bat.
+- **Shell integration recolours open terminal windows with OSC sequences** (Omarchy's
+  `omarchy-theme-osc`) at the next prompt. This covers terminals utheme can't configure.
+- **Neovim needs no plugin.** The hook `dofile`s a generated loader that watches
+  `~/.local/share/utheme` for the `current` swap.
+- **Undo re-applies the previous theme** instead of replaying file snapshots. Generated
+  files are a pure function of the theme, and the original values of user settings live
+  in the baseline (used by `disable`/`uninstall`).
+- **Imported themes are filtered at import time**, using Omarchy's rule made stricter.
+  Theme-shipped per-app overrides are also sanitised again when used (`override_deny`).
+- **The app is AppKit-hosted** (NSStatusItem + NSPopover + SwiftUI views), not
+  `MenuBarExtra`, so the global hotkey can toggle it and right-click can show a menu.
+- **In Auto mode, picking a theme sets the preference for its mode**, and it only
+  applies right away if it matches the current appearance.

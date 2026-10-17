@@ -1,0 +1,151 @@
+# Testing utheme on macOS
+
+This is the checklist for the Mac verification pass. Everything was written and
+unit-tested on Linux: the engine and CLI are built and tested there in the official
+Swift 6.1 image, with 48 tests passing. **The menu bar app (`Sources/UThemeApp`) has
+never been compiled**, because SwiftUI and AppKit don't exist on Linux. Expect a few
+compile errors there; fix them in place.
+
+Work top to bottom. Record results in the table at the end (✅ / ❌ + notes), and
+commit fixes as you go (small commits, plain messages).
+
+## 0. Ground rules
+
+- Use a scratch home for anything destructive: `export UTHEME_HOME=/tmp/uth`
+  makes every path (configs, state, generated files) live under that folder.
+  The real-machine sections (4–6) touch real dotfiles. utheme backs up every
+  file it hooks to `~/.local/state/utheme/backups/`, and `utheme uninstall`
+  restores everything. Still, `cp -R ~/.config ~/config-backup` first.
+- Don't push to anything public, publish, or release.
+- If a mechanism marked **VERIFY** doesn't work, find the one that does, fix
+  the adapter (usually just `Sources/UThemeKit/Resources/adapters/<id>/adapter.toml`),
+  and note it in the results table.
+
+## 1. Build and unit tests
+
+```sh
+swift --version            # 5.9+ (Xcode 15+); macOS 14+
+swift build 2>&1 | tee /tmp/build.log
+swift test                 # expect: Executed 48 tests, with 0 failures
+```
+
+- [ ] `swift build` succeeds. App compile errors: fix them, keep behaviour the same.
+- [ ] `swift test` passes on macOS. The tests run with a fake system, so they
+      never touch the machine.
+
+## 2. CLI in a scratch home
+
+```sh
+export UTHEME_HOME=/tmp/uth; rm -rf $UTHEME_HOME; mkdir -p $UTHEME_HOME
+U="swift run -c release utheme"
+$U list                          # 22 themes with colour swatches
+$U show catppuccin               # palette rows + a coloured preview
+$U adapters                      # macOS rows present; apps detected via /Applications
+$U set tokyo-night               # "no integrations enabled yet"
+$U enable shell -y && $U set nord && tail -5 $UTHEME_HOME/.zshrc
+$U set gruvbox -n                # dry run shows a diff and changes nothing
+$U undo; $U current              # back to nord
+$U new --from-image /System/Library/Desktop\ Pictures/*.heic --name Test 2>/dev/null || \
+  $U new --accent '#ff6b9d' --name Test
+$U doctor
+$U uninstall -y && ls -la $UTHEME_HOME   # hooks gone; .zshrc removed (utheme created it)
+unset UTHEME_HOME
+```
+
+- [ ] All of the above behave as described.
+
+## 3. Build the app
+
+```sh
+./scripts/build-app.sh
+open build/utheme.app
+```
+
+- [ ] `build/utheme.app` builds and is ad-hoc signed (`codesign -dv build/utheme.app`).
+- [ ] An icon of three dots appears in the menu bar. No Dock icon.
+- [ ] The welcome window opens on first launch: detected integrations, a review of the
+      exact edits, a theme grid, and "Turn On & Apply".
+- [ ] `build/utheme.app/Contents/MacOS/utheme list` works (the bundled CLI finds its resources).
+
+## 4. The picker (popover)
+
+- [ ] Click the menu bar icon to open the popover. Right-click it for the menu (Undo / Next / Settings / Quit).
+- [ ] **⌃⌥⌘T** toggles the popover from any app; **⌃⌥⌘]** / **⌃⌥⌘[** cycle themes.
+- [ ] Hovering a card updates the preview pane instantly and changes nothing on the system.
+- [ ] Typing filters the grid. ↑↓←→ move the selection ring, Return applies, Esc closes.
+- [ ] Clicking applies. The card shows a spinner, then a checkmark. The menu bar dots take the new colours.
+- [ ] ⌥-click shows the "Keep / Revert in 10s" banner, and it reverts on its own.
+- [ ] ⌘Z undoes. Right-click a card → Favourites / Copy Slack Theme / Show in Finder.
+- [ ] Switching quickly through many themes ends on the last one picked, with no errors.
+
+## 5. Integrations (real machine). VERIFY items
+
+Enable each in Settings → Integrations (the toggle shows a consent sheet with the
+exact edit). Then switch between a dark and a light theme a few times, with the app
+open.
+
+| id | What to check | Mechanism to verify |
+|---|---|---|
+| macos-appearance | Light/dark flips. First time: an Automation prompt for System Events (allow it). | osascript System Events. Needs `NSAppleEventsUsageDescription` (in Info.plist) |
+| macos-accent | The accent colour (buttons, checkboxes) and text highlight change | **VERIFY**: do apps pick it up live after `AppleColorPreferencesChangedNotification`, or only after relaunch? |
+| macos-wallpaper | Wallpaper changes on every display. Themes without a background get a generated gradient. | **VERIFY**: other Spaces aren't changed (known limitation; note what happens) |
+| ghostty | Colours change in open windows | **VERIFY**: does SIGUSR2 reload Ghostty's config on macOS? If not, find the working reload and update `adapters/ghostty/adapter.toml`. Also check that the `config-file = "…"` absolute path works |
+| kitty | Live recolour | SIGUSR1 |
+| alacritty | Live recolour (import + live_config_reload) | the `[general] import` hook lands correctly in your alacritty.toml |
+| iterm2 | A "utheme" profile appears in Settings → Profiles and updates live | Dynamic Profiles copy |
+| warp | A "utheme" theme appears in Appearance → Themes | `~/.warp/themes/utheme.yaml`; **VERIFY** that Warp reloads it |
+| terminal-app (experimental) | A "utheme" profile is created and set as default; new windows use it | writes Terminal prefs via `UserDefaults(suiteName:)`. **VERIFY** it doesn't break other profiles |
+| shell | In an open zsh in *any* terminal: switch, press Enter, and the colours change (OSC) | precmd hook + OSC 4/10/11. `echo $BAT_THEME $UTHEME_THEME` |
+| neovim | Running `nvim` recolours within about a second of a switch. The native colorscheme is used if the plugin is installed. | fs_event watcher on `~/.local/share/utheme` |
+| vscode / cursor | Theme "utheme" (generated) or the official one is selected; live | **VERIFY**: VS Code accepts the local extension registered in `~/.vscode/extensions/extensions.json` |
+| zed | Theme switches live | `~/.config/zed/themes/utheme.json` + `"theme"` key |
+| helix | Running `hx` recolours | **VERIFY**: SIGUSR1 reloads config |
+| xcode (experimental) | After restarting Xcode, the "utheme" theme is selected | `.xccolortheme` + defaults |
+| tmux | Status bar recolours in running sessions | `tmux source-file` |
+| btop | Running btop recolours | **VERIFY**: does btop reload on SIGUSR2? |
+| claude-code | Claude Code retints | `~/.claude/themes/utheme.json` + `"theme": "custom:utheme"` |
+| ctui / ttyp | Theme "utheme" in their configs | **VERIFY**: on macOS their config dir is `~/Library/Application Support/<name>`. Check it picks the right one |
+| jankyborders / sketchybar | Colours update if installed | command reloads |
+| obsidian | Each vault gets a "utheme" theme, selected | `obsidian.json` vault discovery on macOS |
+
+Then:
+- [ ] Settings → Integrations shows a green dot per working integration. Failures show their message.
+- [ ] Turning each one **off** restores its file byte for byte (`git diff --no-index ~/config-backup/... ~/.config/...`).
+- [ ] Settings → General → Run Checks reports "everything looks good". Delete a hook line by hand, Run Checks → Fix Problems, and it's restored.
+
+## 6. Settings, auto mode, maker
+
+- [ ] Auto mode: turn it on, pick dark and light themes, then toggle macOS appearance in
+      System Settings. utheme follows within about a second. Picking a light theme while
+      dark saves it as the light choice (banner) without applying it.
+- [ ] Hotkey field: change it to `ctrl+opt+cmd+y` and confirm it works. An invalid value shows an error.
+- [ ] Launch at login toggles (check System Settings → General → Login Items).
+- [ ] Install `utheme` Command creates the symlink, and `utheme list` works in a new shell.
+- [ ] Themes tab: add `~/.config/omarchy/themes` (or any folder) and its themes appear. Import a
+      git URL of an Omarchy theme (e.g. `https://github.com/bjarneo/omarchy-aura-theme`, if it
+      exists) and check that "left out for safety" lists any .lua files.
+- [ ] Make Your Own: dragging dots updates the preview live, Light/Dark and intensity work,
+      dropping an image or "Use My Wallpaper" builds a matching theme, and Save & Apply applies it
+      and adds it to the picker. No contrast warnings in normal use.
+- [ ] Undo All Integrations… restores everything (compare with the backup).
+
+## 7. Robustness spot checks
+
+- [ ] Quit the app mid-switch (Cmd-Q right after clicking): the next launch works and
+      `utheme doctor` is clean (the `current` link is never half-written).
+- [ ] Make `~/.config/ghostty/config` a symlink into a dotfiles folder: enabling Ghostty
+      edits the target and leaves the symlink in place.
+- [ ] Run `utheme set nord` in a terminal while the app is open: the app shows Nord the next
+      time the popover opens (shared lock + state).
+
+## Results
+
+| Section | Result | Notes / fixes made |
+|---|---|---|
+| 1 build + tests | | |
+| 2 CLI | | |
+| 3 app bundle | | |
+| 4 picker | | |
+| 5 integrations | | (one line per VERIFY item) |
+| 6 settings / auto / maker | | |
+| 7 robustness | | |

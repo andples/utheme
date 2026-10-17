@@ -3,6 +3,16 @@ import Foundation
 import Glibc
 #endif
 
+public struct HookState: Sendable, Hashable {
+    public var file: String
+    public var present: Bool
+}
+
+public struct FileEdit: Sendable, Hashable {
+    public var file: String
+    public var diff: String
+}
+
 /// Status of one integration, for the Settings window and `utheme adapters`.
 public struct AdapterStatus: Sendable, Identifiable {
     public var id: String { info.id }
@@ -11,15 +21,15 @@ public struct AdapterStatus: Sendable, Identifiable {
     public var detection: Detection
     public var lastResult: AdapterResult?
     /// Hook files and whether each still has its block.
-    public var hooks: [(file: String, present: Bool)]
+    public var hooks: [HookState]
     public var installed: Bool { if case .installed = detection { return true }; return false }
 }
 
 /// What enabling an integration will change, shown before asking for consent.
 public struct EnablePreview: Sendable {
     public var adapter: AdapterInfo
-    /// (file, diff) for each hook.
-    public var edits: [(file: String, diff: String)]
+    /// The diff for each hook file.
+    public var edits: [FileEdit]
     /// Hooks that can't be added safely, with the reason.
     public var conflicts: [String]
     /// Per-switch changes it will make (keys, defaults, links).
@@ -106,9 +116,9 @@ public final class Engine: @unchecked Sendable {
         let ctx = planContext
         let st = state
         return adapters.map { a in
-            let hooks = a.hooks(ctx).map { h -> (String, Bool) in
+            let hooks = a.hooks(ctx).map { h -> HookState in
                 let text = (try? String(contentsOf: h.file, encoding: .utf8)) ?? ""
-                return (paths.tildify(h.file), MarkerBlock.contains(text, id: a.info.id))
+                return HookState(file: paths.tildify(h.file), present: MarkerBlock.contains(text, id: a.info.id))
             }
             return AdapterStatus(info: a.info, enabled: config.isEnabled(a.info.id), detection: a.detect(ctx),
                                  lastResult: st.results.first { $0.id == a.info.id }, hooks: hooks)
@@ -484,13 +494,13 @@ public final class Engine: @unchecked Sendable {
     public func previewEnable(_ id: String) throws -> EnablePreview {
         guard let a = adapter(id) else { throw UThemeError.notFound("no integration “\(id)”") }
         let ctx = planContext
-        var edits: [(String, String)] = []
+        var edits: [FileEdit] = []
         var conflicts: [String] = []
         for h in a.hooks(ctx) {
             let text = (try? String(contentsOf: h.file, encoding: .utf8)) ?? ""
             if let c = conflict(h, text, id) { conflicts.append(c); continue }
             let new = MarkerBlock.install(text, id: id, body: h.body, comment: h.comment, position: h.position)
-            if new != text { edits.append((paths.tildify(h.file), TextDiff.lines(old: text, new: new))) }
+            if new != text { edits.append(FileEdit(file: paths.tildify(h.file), diff: TextDiff.lines(old: text, new: new))) }
         }
         var changes: [String] = []
         if let theme = currentTheme ?? library.themes.first, let p = try? a.plan(theme, ctx) {

@@ -1,10 +1,22 @@
 # utheme: handoff
 
-- The plan is in DESIGN.md. Follow its milestones (M0 first: engine + CLI).
-- Swift Package, macOS 14+, developed on the Mac. The Omarchy box only has the
-  reference implementation (`/usr/share/omarchy/bin/omarchy-theme-set*`,
-  `/usr/share/omarchy/default/themed/*.tpl`). Use it to generate parity fixtures.
-- Never rewrite a user's config file. Only add marker-wrapped include lines,
-  with consent (DESIGN.md §4.2).
+macOS theme switcher on Omarchy's theme format. The plan is in DESIGN.md, the user docs in
+README.md, and the Mac verification checklist in TESTING.md.
+
+## State (2026-10-18)
+- Engine (`Sources/UThemeKit`), CLI (`Sources/utheme`), 20+ adapters and 48 tests: built and
+  tested on Linux via `./scripts/linux-test.sh` (Docker `swift:6.1`).
+- Menu bar app (`Sources/UThemeApp`): written but **never compiled**. The first Mac pass
+  must build it and fix compile errors (TESTING.md §1).
+- Every "VERIFY" item (reload signals, accent liveness, VS Code local extension, …) is
+  unconfirmed until tested on a Mac.
+
+## Rules
+- Never rewrite a user's config file. Only marker blocks (`MarkerBlock`) or one-key edits
+  (`JSONCEdit`, `KeyLineEdit`), recorded in state so `disable` restores them exactly.
+- Palette resolution and `.tpl` rendering must stay byte-identical to Omarchy. The
+  ParityTests fixtures come from `scripts/make-parity-fixtures.sh` (run on Omarchy).
+- Most integrations are data: `Sources/UThemeKit/Resources/adapters/<id>/adapter.toml` +
+  templates. Write Swift (`BuiltinAdapters.swift`) only when a manifest can't express it.
 - Repo is private. Going public or releasing needs explicit approval.
 - Commit after each working step.

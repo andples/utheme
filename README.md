@@ -1,7 +1,83 @@
 # utheme
 
-One theme, applied everywhere on the Mac: terminal, editor, shell tools,
-wallpaper and system appearance. Picked from a menu bar app. Uses Omarchy's
-theme format, so the same themes work on both.
+One theme, applied everywhere on your Mac: terminals, editors, shell tools,
+wallpaper, light/dark and the accent colour. You pick it from a menu bar app,
+or from the `utheme` command. utheme uses Omarchy's theme format, so the same
+themes work on both systems.
 
-Planning stage. See [DESIGN.md](DESIGN.md).
+- **22 built-in themes**, plus any Omarchy theme folder or git repo, base16/base24,
+  iTerm2 and Ghostty theme files.
+- **Make your own** with an Arc-style colour pad. The full palette is derived
+  and checked for readability.
+- **Safe by design.** Nothing outside utheme's own folders is touched until you
+  turn an integration on, and you see the exact edit first. Each edit is one marked
+  block or one setting, and turning an integration off restores the original.
+  `utheme uninstall` undoes everything.
+
+Free. Optional donations; nothing is forced on you.
+
+## Integrations
+
+| | |
+|---|---|
+| macOS | light/dark, accent + highlight colour, wallpaper (the theme's own or a generated gradient) |
+| Terminals | Ghostty, kitty, Alacritty, iTerm2, Warp, WezTerm (one manual step), Terminal.app (experimental) |
+| Editors | Neovim (live), VS Code, Cursor, VSCodium, Windsurf, Zed, Helix, Xcode (experimental) |
+| Shell & CLI | zsh/bash (bat, delta, fzf, glow, plus live recolouring of open terminal windows), tmux, btop, Claude Code, ctui, ttyp |
+| Desktop & apps | JankyBorders, SketchyBar, Obsidian |
+| Paste-in | Slack and others: right-click a theme → Copy Slack Theme |
+
+Tools that use the terminal's 16 colours (lazygit, eza, ls, starship's
+defaults, git) follow the terminal automatically.
+
+## Install
+
+```sh
+./scripts/build-app.sh --install   # builds utheme.app into /Applications
+```
+
+Open utheme from Applications. The welcome screen walks you through choosing
+integrations. To get the command in your shell, use Settings → General →
+Install `utheme` Command.
+
+## Use
+
+- Click the dots in the menu bar, or press **⌃⌥⌘T** anywhere. Use the arrow keys
+  and Return, or type to search.
+- **⌥-click** a theme to try it for ten seconds.
+- **⌃⌥⌘]** / **⌃⌥⌘[** switch to the next or previous theme (favourites first).
+- **Auto mode** (Settings → General) follows macOS light/dark.
+
+```sh
+utheme list                    # themes
+utheme set tokyo-night         # switch (-n shows the plan without doing it)
+utheme undo
+utheme setup                   # choose integrations
+utheme enable ghostty neovim   # shows the exact edit, then asks
+utheme doctor --fix
+utheme new --accent '#ff6b9d' --name "Hot Pink" --apply
+utheme import https://github.com/someone/omarchy-sunset-theme
+utheme theme-dir add ~/.config/omarchy/themes
+```
+
+## Files
+
+| | |
+|---|---|
+| `~/.config/utheme/config.toml` | settings and which integrations are on |
+| `~/.config/utheme/themes/` | your themes (Omarchy format) |
+| `~/.config/utheme/templates/` | override any template by file name |
+| `~/.config/utheme/adapters/` | add your own integration (an `adapter.toml` + templates) |
+| `~/.local/share/utheme/current/` | the generated files apps include (a symlink, swapped atomically) |
+| `~/.local/state/utheme/` | history, the originals of everything utheme changed, backups, log |
+
+## Development
+
+```sh
+swift build && swift test       # macOS
+./scripts/linux-test.sh         # engine + CLI on Linux, in Docker
+```
+
+See [DESIGN.md](DESIGN.md) for how it works, and [TESTING.md](TESTING.md) for the
+macOS verification checklist. Includes material from
+[Omarchy](https://github.com/basecamp/omarchy) (MIT); see [NOTICE](NOTICE).

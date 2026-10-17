@@ -1,0 +1,237 @@
+#if os(macOS)
+import AppKit
+import Combine
+import ServiceManagement
+import SwiftUI
+import UThemeKit
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
+    static weak var shared: AppDelegate?
+
+    private var statusItem: NSStatusItem!
+    private let popover = NSPopover()
+    private var model: AppModel!
+    private var cancellables = Set<AnyCancellable>()
+    private var hotKey: HotKey?
+    private var nextKey: HotKey?
+    private var prevKey: HotKey?
+    private var hotKeySpec = ""
+    private var windows: [String: NSWindow] = [:]
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        AppDelegate.shared = self
+        NSApp.setActivationPolicy(.accessory)
+        model = AppModel.shared
+
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = statusItem.button {
+            button.image = StatusIcon.image(for: nil)
+            button.action = #selector(statusClicked(_:))
+            button.target = self
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.toolTip = "utheme"
+        }
+
+        popover.behavior = .transient
+        popover.animates = true
+        popover.delegate = self
+        popover.contentViewController = NSHostingController(rootView: PickerView(model: model))
+
+        model.$currentID.combineLatest(model.$themes)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _, _ in self?.updateIcon() }
+            .store(in: &cancellables)
+        model.$config
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.configChanged() }
+            .store(in: &cancellables)
+
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(appearanceChanged),
+            name: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil)
+
+        // Give the first reload a moment, then decide whether to onboard.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self else { return }
+            if self.model.needsOnboarding { self.showOnboarding() }
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showPopover()
+        return false
+    }
+
+    // MARK: - status item
+
+    func updateIcon() {
+        statusItem?.button?.image = StatusIcon.image(for: model.currentTheme)
+        statusItem?.button?.toolTip = model.currentTheme.map { "utheme: \($0.name)" } ?? "utheme"
+    }
+
+    @objc private func statusClicked(_ sender: Any?) {
+        if NSApp.currentEvent?.type == .rightMouseUp {
+            showMenu()
+        } else {
+            togglePopover()
+        }
+    }
+
+    func togglePopover() {
+        if popover.isShown { popover.performClose(nil) } else { showPopover() }
+    }
+
+    func showPopover() {
+        guard let button = statusItem.button else { return }
+        model.reload()
+        NSApp.activate(ignoringOtherApps: true)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    func closePopover() { popover.performClose(nil) }
+
+    func popoverDidClose(_ notification: Notification) {
+        model.hovered = nil
+    }
+
+    private func showMenu() {
+        let menu = NSMenu()
+        if let t = model.currentTheme {
+            let item = NSMenuItem(title: t.name, action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            menu.addItem(item)
+            menu.addItem(.separator())
+        }
+        menu.addItem(withTitle: "Choose Theme…", action: #selector(menuShowPicker), keyEquivalent: "").target = self
+        let undo = menu.addItem(withTitle: "Undo Theme Change", action: #selector(menuUndo), keyEquivalent: "")
+        undo.target = self
+        undo.isEnabled = model.canUndo
+        menu.addItem(withTitle: "Next Theme", action: #selector(menuNext), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Make Your Own…", action: #selector(menuMaker), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Settings…", action: #selector(menuSettings), keyEquivalent: ",").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit utheme", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        statusItem.menu = menu
+        statusItem.button?.performClick(nil)
+        statusItem.menu = nil
+    }
+
+    @objc private func menuShowPicker() { showPopover() }
+    @objc private func menuUndo() { model.undo() }
+    @objc private func menuNext() { model.next(1) }
+    @objc private func menuMaker() { showMaker() }
+    @objc private func menuSettings() { showSettings() }
+
+    // MARK: - hotkeys and appearance
+
+    func configChanged() {
+        let spec = model.config.hotkey
+        guard spec != hotKeySpec else { return }
+        hotKeySpec = spec
+        hotKey = nil
+        nextKey = nil
+        prevKey = nil
+        guard !spec.isEmpty else { return }
+        hotKey = HotKey(spec) { [weak self] in self?.togglePopover() }
+        if hotKey == nil { model.flash("Couldn't register the hotkey \(spec); it may be taken by another app.") }
+        // Next/previous: the same chord with ] and [.
+        let base = spec.split(separator: "+").dropLast().joined(separator: "+")
+        if !base.isEmpty {
+            nextKey = HotKey(base + "+]") { [weak self] in self?.model.next(1) }
+            prevKey = HotKey(base + "+[") { [weak self] in self?.model.next(-1) }
+        }
+    }
+
+    @objc private func appearanceChanged() {
+        // The notification arrives before NSApp.effectiveAppearance updates.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            self?.model.appearanceChanged()
+        }
+    }
+
+    // MARK: - windows
+
+    private func show<V: View>(_ id: String, title: String, size: NSSize, resizable: Bool = false, _ view: () -> V) {
+        closePopover()
+        if let w = windows[id] {
+            NSApp.activate(ignoringOtherApps: true)
+            w.makeKeyAndOrderFront(nil)
+            return
+        }
+        var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+        if resizable { style.insert(.resizable) }
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: style, backing: .buffered, defer: false)
+        w.title = title
+        w.titlebarAppearsTransparent = true
+        w.isReleasedWhenClosed = false
+        w.contentViewController = NSHostingController(rootView: view())
+        w.setContentSize(size)
+        w.center()
+        w.delegate = self
+        w.identifier = NSUserInterfaceItemIdentifier(id)
+        windows[id] = w
+        NSApp.activate(ignoringOtherApps: true)
+        w.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let w = notification.object as? NSWindow, let id = w.identifier?.rawValue else { return }
+        // Drop the window so its SwiftUI state starts fresh next time.
+        DispatchQueue.main.async { [weak self] in self?.windows[id] = nil }
+    }
+
+    func showSettings(tab: SettingsView.Tab = .integrations) {
+        show("settings", title: "utheme Settings", size: NSSize(width: 720, height: 560), resizable: true) {
+            SettingsView(model: model, initialTab: tab)
+        }
+    }
+
+    func showMaker() {
+        show("maker", title: "Make Your Own Theme", size: NSSize(width: 820, height: 600)) {
+            MakerView(model: model)
+        }
+    }
+
+    func showOnboarding() {
+        show("welcome", title: "Welcome to utheme", size: NSSize(width: 640, height: 600)) {
+            OnboardingView(model: model) { [weak self] in self?.windows["welcome"]?.close() }
+        }
+    }
+
+    // MARK: - launch at login
+
+    var launchesAtLogin: Bool {
+        SMAppService.mainApp.status == .enabled
+    }
+
+    func setLaunchAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            model.flash("Couldn't change launch at login: \(error.localizedDescription)")
+        }
+    }
+
+    /// Links the bundled CLI into ~/.local/bin (or /opt/homebrew/bin when writable).
+    func installCLI() -> String {
+        guard let cli = Bundle.main.url(forAuxiliaryExecutable: "utheme") else { return "The command-line tool isn't in this app bundle." }
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser
+        let candidates = [URL(fileURLWithPath: "/opt/homebrew/bin"), home.appendingPathComponent(".local/bin")]
+        for dir in candidates {
+            if dir.path.hasPrefix("/opt") && !fm.isWritableFile(atPath: dir.path) { continue }
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let link = dir.appendingPathComponent("utheme")
+            try? fm.removeItem(at: link)
+            do {
+                try fm.createSymbolicLink(at: link, withDestinationURL: cli)
+                return "Installed: \(link.path)" + (dir.path.hasSuffix(".local/bin") ? " (make sure ~/.local/bin is on your PATH)" : "")
+            } catch { continue }
+        }
+        return "Couldn't install the command; link \(cli.path) somewhere on your PATH."
+    }
+}
+#endif

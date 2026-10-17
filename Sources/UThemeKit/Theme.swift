@@ -248,6 +248,8 @@ public enum Resources {
         let exe = URL(fileURLWithPath: CommandLine.arguments.first ?? "").resolvingSymlinksInPath().deletingLastPathComponent()
         candidates.append(exe.appendingPathComponent(bundleName))
         candidates.append(exe.appendingPathComponent(bundleName).appendingPathComponent("Contents/Resources"))
+        candidates.append(exe.appendingPathComponent("../Resources/\(bundleName)").standardizedFileURL)
+        candidates.append(exe.appendingPathComponent("../Resources/\(bundleName)/Contents/Resources").standardizedFileURL)
         candidates.append(exe.appendingPathComponent("../share/utheme").standardizedFileURL)
         for c in candidates where valid(c) { return c }
         // SwiftPM's accessor; on the Mac it also knows the build directory.

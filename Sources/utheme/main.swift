@@ -376,9 +376,9 @@ func enableOne(_ engine: Engine, _ id: String, yes: Bool) throws {
     let preview = try engine.previewEnable(id)
     print(bold("\(preview.adapter.name)") + dim(" (\(id), \(preview.adapter.tier.rawValue))"))
     print(dim("  \(preview.adapter.summary)"))
-    for (file, diff) in preview.edits {
-        print("  edit \(file):")
-        print(diff.split(separator: "\n").map { "    " + $0 }.joined(separator: "\n"))
+    for e in preview.edits {
+        print("  edit \(e.file):")
+        print(e.diff.split(separator: "\n").map { "    " + $0 }.joined(separator: "\n"))
     }
     for c in preview.changes { print("  • on each switch: \(c)") }
     for c in preview.conflicts { print(paint("  ! ", "33") + c.replacingOccurrences(of: "\n", with: "\n      ")) }
