@@ -35,6 +35,9 @@ public enum MarkerBlock {
         "\(c) <<< utheme:\(id) <<<" + (end.isEmpty ? "" : " \(end)")
     }
 
+    /// Byte-level check: "\r\n" is a single Character, so `hasSuffix("\n")` misses CRLF files.
+    static func endsWithNewline(_ text: String) -> Bool { text.utf8.last == UInt8(ascii: "\n") }
+
     static func lines(_ text: String) -> [String] {
         var ls = text.components(separatedBy: "\n")
         if ls.last == "" { ls.removeLast() }
@@ -75,7 +78,7 @@ public enum MarkerBlock {
             ls.replaceSubrange(r, with: block)
             return join(ls, trailingNewline: true)
         }
-        let flag = !text.isEmpty && !text.hasSuffix("\n")
+        let flag = !text.isEmpty && !endsWithNewline(text)
         let block = [open(id, c, e, noEOL: flag)] + body + [close(id, c, e)]
         switch position {
         case .end:
@@ -106,7 +109,7 @@ public enum MarkerBlock {
         }
         ls.replaceSubrange(r, with: replacement)
         if ls.isEmpty { return "" }
-        return join(ls, trailingNewline: !hadNoEOL && (text.hasSuffix("\n") || text.isEmpty))
+        return join(ls, trailingNewline: !hadNoEOL && (endsWithNewline(text) || text.isEmpty))
     }
 
     static func isHeader(_ line: String, _ name: String) -> Bool {
@@ -144,10 +147,12 @@ public enum JSONCEdit {
         var valueRange: Range<Int>
     }
 
-    /// Scans the top-level object. Returns members and the offsets of `{` and `}`.
-    static func scan(_ b: [UInt8]) throws -> (members: [Member], open: Int, close: Int) {
+    /// Byte scanner shared by the object and array editors. Comments are skipped like whitespace.
+    struct Scanner {
+        let b: [UInt8]
         var i = 0
-        func skipWS() {
+
+        mutating func skipWS() {
             while i < b.count {
                 let c = b[i]
                 if c == 0x20 || c == 0x09 || c == 0x0a || c == 0x0d { i += 1; continue }
@@ -164,7 +169,8 @@ public enum JSONCEdit {
                 break
             }
         }
-        func skipString() throws {
+
+        mutating func skipString() throws {
             // at opening quote
             i += 1
             while i < b.count {
@@ -174,7 +180,8 @@ public enum JSONCEdit {
             }
             throw UThemeError.parse("unterminated string")
         }
-        func skipValue() throws {
+
+        mutating func skipValue() throws {
             skipWS()
             guard i < b.count else { throw UThemeError.parse("expected value") }
             switch b[i] {
@@ -197,31 +204,35 @@ public enum JSONCEdit {
                 while i < b.count, ![0x2c, 0x7d, 0x5d, 0x0a, 0x0d, 0x20, 0x09, 0x2f].contains(b[i]) { i += 1 }
             }
         }
+    }
 
-        skipWS()
-        guard i < b.count, b[i] == 0x7b else { throw UThemeError.parse("settings file is not a JSON object") }
-        let open = i
-        i += 1
+    /// Scans the top-level object. Returns members and the offsets of `{` and `}`.
+    static func scan(_ b: [UInt8]) throws -> (members: [Member], open: Int, close: Int) {
+        var sc = Scanner(b: b)
+        sc.skipWS()
+        guard sc.i < b.count, b[sc.i] == 0x7b else { throw UThemeError.parse("settings file is not a JSON object") }
+        let open = sc.i
+        sc.i += 1
         var members: [Member] = []
         while true {
-            skipWS()
-            guard i < b.count else { throw UThemeError.parse("unterminated object") }
-            if b[i] == 0x7d { return (members, open, i) }
-            if b[i] == 0x2c { i += 1; continue }
-            guard b[i] == 0x22 else { throw UThemeError.parse("expected key") }
-            let keyStart = i
-            try skipString()
-            let keyData = Data(b[(keyStart + 1)..<(i - 1)])
+            sc.skipWS()
+            guard sc.i < b.count else { throw UThemeError.parse("unterminated object") }
+            if b[sc.i] == 0x7d { return (members, open, sc.i) }
+            if b[sc.i] == 0x2c { sc.i += 1; continue }
+            guard b[sc.i] == 0x22 else { throw UThemeError.parse("expected key") }
+            let keyStart = sc.i
+            try sc.skipString()
+            let keyData = Data(b[(keyStart + 1)..<(sc.i - 1)])
             let key = (try? JSONSerialization.jsonObject(with: Data("\"".utf8) + keyData + Data("\"".utf8),
                                                          options: .fragmentsAllowed) as? String)
                 ?? String(decoding: keyData, as: UTF8.self)
-            skipWS()
-            guard i < b.count, b[i] == 0x3a else { throw UThemeError.parse("expected :") }
-            i += 1
-            skipWS()
-            let vStart = i
-            try skipValue()
-            members.append(Member(key: key, keyStart: keyStart, valueRange: vStart..<i))
+            sc.skipWS()
+            guard sc.i < b.count, b[sc.i] == 0x3a else { throw UThemeError.parse("expected :") }
+            sc.i += 1
+            sc.skipWS()
+            let vStart = sc.i
+            try sc.skipValue()
+            members.append(Member(key: key, keyStart: keyStart, valueRange: vStart..<sc.i))
         }
     }
 
@@ -298,19 +309,38 @@ public enum KeyLineEdit {
         return nil
     }
 
+    /// Where the value's text sits on a `key = value` line: a quoted string ("…" with
+    /// escapes, or '…'), else everything up to a `#` comment. The rest of the line
+    /// (indent, spacing, comment) is the user's and is never touched.
+    static func valueRange(_ line: String) -> Range<String.Index>? {
+        guard let eq = line.firstIndex(of: "=") else { return nil }
+        let blank: (Character) -> Bool = { $0 == " " || $0 == "\t" || $0 == "\r" }
+        var start = line.index(after: eq)
+        while start < line.endIndex, line[start] == " " || line[start] == "\t" { start = line.index(after: start) }
+        guard start < line.endIndex else { return start..<start }
+        let quote = line[start]
+        if quote == "\"" || quote == "'" {
+            var i = line.index(after: start)
+            while i < line.endIndex {
+                if quote == "\"", line[i] == "\\" {
+                    i = line.index(after: i)
+                    if i < line.endIndex { i = line.index(after: i) }
+                    continue
+                }
+                if line[i] == quote { return start..<line.index(after: i) }
+                i = line.index(after: i)
+            }
+            return start..<line.endIndex
+        }
+        var end = line[start...].firstIndex(of: "#") ?? line.endIndex
+        while end > start, blank(line[line.index(before: end)]) { end = line.index(before: end) }
+        return start..<end
+    }
+
     public static func get(_ text: String, key: String) -> String? {
         let ls = MarkerBlock.lines(text)
-        guard let i = keyLineIndex(ls, key: key) else { return nil }
-        let line = ls[i]
-        guard let eq = line.firstIndex(of: "=") else { return nil }
-        var v = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
-        // Strip a trailing comment after a quoted value.
-        if v.hasPrefix("\""), let close = v.dropFirst().firstIndex(of: "\"") {
-            v = String(v[...close])
-        } else if let hash = v.firstIndex(of: "#") {
-            v = v[..<hash].trimmingCharacters(in: .whitespaces)
-        }
-        return v
+        guard let i = keyLineIndex(ls, key: key), let r = valueRange(ls[i]) else { return nil }
+        return String(ls[i][r])
     }
 
     /// Sets `key = rawValue` at the top level (before any `[table]`). Inserts exactly
@@ -319,7 +349,7 @@ public enum KeyLineEdit {
         var ls = MarkerBlock.lines(text)
         let line = "\(key) = \(rawValue)"
         if let i = keyLineIndex(ls, key: key) {
-            ls[i] = line
+            if let r = valueRange(ls[i]) { ls[i].replaceSubrange(r, with: rawValue) } else { ls[i] = line }
         } else if let firstTable = ls.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("[") }) {
             var at = firstTable
             while at > 0, ls[at - 1].trimmingCharacters(in: .whitespaces).hasPrefix("#") { at -= 1 }
@@ -327,7 +357,7 @@ public enum KeyLineEdit {
         } else {
             ls.append(line)
         }
-        return MarkerBlock.join(ls, trailingNewline: text.isEmpty || text.hasSuffix("\n"))
+        return MarkerBlock.join(ls, trailingNewline: text.isEmpty || MarkerBlock.endsWithNewline(text))
     }
 
     public static func remove(_ text: String, key: String) -> String {
@@ -335,7 +365,7 @@ public enum KeyLineEdit {
         guard let i = keyLineIndex(ls, key: key) else { return text }
         ls.remove(at: i)
         if ls.isEmpty { return "" }
-        return MarkerBlock.join(ls, trailingNewline: text.hasSuffix("\n"))
+        return MarkerBlock.join(ls, trailingNewline: MarkerBlock.endsWithNewline(text))
     }
 }
 

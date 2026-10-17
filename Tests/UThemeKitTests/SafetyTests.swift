@@ -239,11 +239,53 @@ final class SafetyTests: XCTestCase {
         XCTAssertTrue(exists(".zen/def.Work"))
     }
 
+    func testKeyEditKeepsTheRestOfTheLine() throws {
+        // Only the value's text changes: indent, spacing and a trailing comment are the user's.
+        for original in ["theme = \"onedark\"  # mine\n[editor]\n", "  theme=\"onedark\"\n", "theme = 'onedark' # x",
+                         "theme = \"a \\\" # b\" # c\n", "theme = onedark # bare\r\n"] {
+            let set = KeyLineEdit.set(original, key: "theme", rawValue: "\"utheme\"")
+            XCTAssertNoThrow(try EditGuard.verify(original, set, .key("theme", .toml)), original)
+            let value = try XCTUnwrap(KeyLineEdit.get(original, key: "theme"))
+            XCTAssertEqual(KeyLineEdit.set(set, key: "theme", rawValue: value), original)
+        }
+        XCTAssertEqual(KeyLineEdit.get("theme = \"a \\\" # b\" # c\n", key: "theme"), "\"a \\\" # b\"")
+        // A key edit that drops the comment (or reformats the line) is refused.
+        XCTAssertThrowsError(try EditGuard.verify("theme = \"a\" # mine\n", "theme = \"b\"\n", .key("theme", .toml)))
+        XCTAssertThrowsError(try EditGuard.verify("  theme=\"a\"\n", "theme = \"b\"\n", .key("theme", .toml)))
+
+        // End to end through enable → switch → disable.
+        let original = "# helix\ntheme = \"onedark\"  # mine\n\n[editor]\nline-number = \"relative\"\n"
+        try write(".config/helix/config.toml", original)
+        let e = Engine(paths: paths, system: FakeSystem(binaries: ["hx"]))
+        try e.enable("helix", applyNow: false)
+        try e.apply("nord")
+        XCTAssertTrue(read(".config/helix/config.toml")?.contains("  # mine\n") == true)
+        try e.apply("gruvbox")
+        try e.disable("helix")
+        XCTAssertEqual(read(".config/helix/config.toml"), original)
+    }
+
+    func testCRLFConfigsRestoreExactly() throws {
+        // "\r\n" is one Character in Swift, so a String-level hasSuffix("\n") misses it.
+        let ghostty = "font-size = 14\r\ntheme = Dracula\r\n"
+        let helix = "theme = \"onedark\" # mine\r\n[editor]\r\nline-number = \"relative\"\r\n"
+        try write(".config/ghostty/config", ghostty)
+        try write(".config/helix/config.toml", helix)
+        let e = Engine(paths: paths, system: FakeSystem(binaries: ["ghostty", "hx"]))
+        for id in ["ghostty", "helix"] { try e.enable(id, applyNow: false) }
+        try e.apply("nord")
+        try e.apply("gruvbox")
+        try e.uninstall()
+        XCTAssertEqual(read(".config/ghostty/config"), ghostty)
+        XCTAssertEqual(read(".config/helix/config.toml"), helix)
+    }
+
     // MARK: property test: random configs always come back byte for byte
 
     func testRandomConfigsAlwaysRestoreExactly() throws {
         var rng = SplitMix(seed: 42)
         let tomlLines = ["# comment", "", "scrolloff = 5", "theme = \"onedark\"", "  indented = true", "[editor]",
+                         "theme = \"onedark\"  # mine", "theme='onedark'", "  theme\t=  \"a \\\" # b\" # c",
                          "line-number = \"relative\"", "[keys.normal]", "C-s = \":w\"", "theme_dir = \"x\"", "\t# tab"]
         let confLines = ["font-size = 14", "# >>> not ours", "theme = Dracula", "", "keybind = cmd+t=new_tab", "  ", "x"]
         for round in 0..<40 {

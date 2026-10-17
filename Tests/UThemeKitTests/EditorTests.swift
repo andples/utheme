@@ -180,7 +180,7 @@ final class KeyLineTests: XCTestCase {
         let s = "# helix\ntheme = \"onedark\" # mine\n\n[editor]\ntheme = \"no\"\n"
         XCTAssertEqual(KeyLineEdit.get(s, key: "theme"), "\"onedark\"")
         let out = KeyLineEdit.set(s, key: "theme", rawValue: "\"utheme\"")
-        XCTAssertEqual(out, "# helix\ntheme = \"utheme\"\n\n[editor]\ntheme = \"no\"\n")
+        XCTAssertEqual(out, "# helix\ntheme = \"utheme\" # mine\n\n[editor]\ntheme = \"no\"\n")
     }
 
     func testInsertsBeforeFirstTable() throws {

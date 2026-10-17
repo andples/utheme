@@ -99,6 +99,13 @@ enum EditGuard {
             if added.count > 1 || added.contains(where: { !keyLine($0) }) {
                 throw SafetyError.refused("setting \(key) would have added other lines")
             }
+            // Changing the value in place: the rest of that line (indent, spacing, a
+            // trailing comment) must stay exactly as it was.
+            if let r = removed.first(where: keyLine), let a = added.first,
+               let rv = KeyLineEdit.valueRange(r), let av = KeyLineEdit.valueRange(a),
+               r[..<rv.lowerBound] != a[..<av.lowerBound] || r[rv.upperBound...] != a[av.upperBound...] {
+                throw SafetyError.refused("setting \(key) would have changed the rest of its line")
+            }
             // If we could read the file before, it must still be readable after.
             if (try? TOML.parse(old)) != nil, (try? TOML.parse(new)) == nil {
                 throw SafetyError.refused("setting \(key) would have made the file invalid")
