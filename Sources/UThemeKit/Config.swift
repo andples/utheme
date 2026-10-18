@@ -23,6 +23,11 @@ public struct Config: Sendable, Equatable {
     /// Adapter id → colour style, for integrations that offer more than one
     /// (`AdapterInfo.styles`). Missing or unknown means the adapter's default.
     public var styles: [String: String] = [:]
+    /// Theme ids installed from the store: the ones the picker shows, besides the user's
+    /// own themes (docs/STORE.md). `nil` means the key is missing (a fresh install, or a
+    /// config from before the store); `Engine.installedIDs` then derives the set, and the
+    /// Engine writes it out the first time it saves the config.
+    public var installed: [String]?
 
     public init() {}
 
@@ -44,6 +49,7 @@ public struct Config: Sendable, Equatable {
         c.darkTheme = t["dark_theme"]?.string
         c.lightTheme = t["light_theme"]?.string
         c.favorites = t["favorites"]?.stringArray ?? []
+        c.installed = t["installed"]?.stringArray
         c.hotkey = t["hotkey"]?.string ?? "ctrl+opt+cmd+t"
         c.reloadTimeout = t["reload_timeout"]?.double ?? 3.0
         if let st = t["styles"]?.table {
@@ -71,6 +77,10 @@ public struct Config: Sendable, Equatable {
         if let d = darkTheme { s += "dark_theme = \(TOML.quote(d))\n" }
         if let l = lightTheme { s += "light_theme = \(TOML.quote(l))\n" }
         s += "favorites = \(arr(favorites))\n"
+        if let i = installed {
+            s += "# Themes shown in the picker (besides your own). `utheme add` / `utheme remove` change it.\n"
+            s += "installed = \(arr(i))\n"
+        }
         s += "hotkey = \(TOML.quote(hotkey))\n"
         s += "reload_timeout = \(reloadTimeout)\n"
         s += "\n# Integrations. Turn on with `utheme enable <id>` or in the app.\n[adapters]\n"

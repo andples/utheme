@@ -163,7 +163,12 @@ public struct Theme: Sendable, Identifiable, Equatable {
 
 /// All themes visible to utheme, merged from several folders. Earlier
 /// folders win on id clashes: user themes, then extra theme_dirs, then built-ins.
-public struct ThemeLibrary: Sendable {
+public struct ThemeLibrary: Sendable, Catalog {
+    /// The themes a new install starts with in the picker (docs/STORE.md): two light,
+    /// six dark. Everything else is in the Store until installed.
+    public static let starterThemes = ["tokyo-night", "catppuccin", "catppuccin-latte", "gruvbox",
+                                       "nord", "everforest", "kanagawa", "rose-pine"]
+
     public private(set) var themes: [Theme] = []
     /// Folders that failed to load and why, for the UI and `doctor`.
     public private(set) var problems: [String] = []
@@ -226,6 +231,14 @@ public struct ThemeLibrary: Sendable {
         }
         return nil
     }
+}
+
+/// Where the Store's themes come from. Today that's the library (built-ins plus the user's
+/// folders); a remote community index can conform later without changing the store's
+/// rules or UI (docs/STORE.md).
+public protocol Catalog: Sendable {
+    /// Every theme the catalog offers, in display order.
+    var themes: [Theme] { get }
 }
 
 /// Locates bundled resources. Checked in order: `UTHEME_RESOURCES`, an .app's

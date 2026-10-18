@@ -106,7 +106,7 @@ public final class Engine: @unchecked Sendable {
         try withLock {
             var c = (try? Config.load(paths)) ?? config
             change(&c)
-            try c.save(paths)
+            try saveConfig(&c)
             config = c
         }
         library = ThemeLibrary.load(paths: paths, config: config)
@@ -145,12 +145,19 @@ public final class Engine: @unchecked Sendable {
     // MARK: - apply
 
     /// Applies a theme to every enabled integration (or just `only`).
+    ///
+    /// Using a theme installs it (docs/STORE.md): `install` defaults to `recordHistory`, so
+    /// a deliberate switch (`set`, a picker click, Auto mode) adds it to the picker, while a
+    /// ten-second trial or an undo (`recordHistory: false`) doesn't. Pass it explicitly to
+    /// override. A dry run never installs.
     @discardableResult
     public func apply(_ themeID: String, only: Set<String>? = nil, dryRun: Bool = false,
-                      recordHistory: Bool = true) throws -> ApplyReport {
+                      recordHistory: Bool = true, install: Bool? = nil) throws -> ApplyReport {
         guard let theme = library.theme(themeID) else { throw UThemeError.notFound("no theme named “\(themeID)”") }
         if dryRun { return try plan(theme, only: only) }
-        return try withLock { try applyLocked(theme, only: only, recordHistory: recordHistory) }
+        return try withLock {
+            try applyLocked(theme, only: only, recordHistory: recordHistory, install: install ?? recordHistory)
+        }
     }
 
     func selectedAdapters(_ only: Set<String>?) -> [Adapter] {
@@ -205,10 +212,11 @@ public final class Engine: @unchecked Sendable {
         return ApplyReport(theme: theme, generation: nil, dryRun: true, results: results, preview: previews)
     }
 
-    private func applyLocked(_ theme: Theme, only: Set<String>?, recordHistory: Bool) throws -> ApplyReport {
+    private func applyLocked(_ theme: Theme, only: Set<String>?, recordHistory: Bool, install: Bool) throws -> ApplyReport {
         let fm = FileManager.default
         let ctx = planContext
         var st = State.load(paths)
+        let previous = st.current
 
         // 1. Plan everything first. Nothing has been touched yet.
         var planned: [(Adapter, AdapterPlan)] = []
@@ -294,6 +302,7 @@ public final class Engine: @unchecked Sendable {
             if st.history.count > 50 { st.history.removeFirst(st.history.count - 50) }
         }
         try st.save(paths)
+        recordInstall(theme, install: install, previous: previous)
         pruneGenerations(keep: gen)
         log("applied \(theme.id) [\(gen)]: " + finalResults.map { "\($0.id)=\($0.status.rawValue)" }.joined(separator: " "))
         return ApplyReport(theme: theme, generation: gen, dryRun: false, results: finalResults, preview: [])
@@ -505,6 +514,151 @@ public final class Engine: @unchecked Sendable {
         }
     }
 
+    // MARK: - store (docs/STORE.md)
+
+    /// Every theme utheme knows, installed or not, sorted like the library. The Store shows these.
+    public var catalog: [Theme] { library.themes }
+
+    /// The installed set as theme ids: config's `installed`, or while that key is missing,
+    /// `defaultInstalled`. May name themes that no longer exist. User themes are installed
+    /// whether or not they're listed.
+    public var installedIDs: [String] { config.installed ?? Self.defaultInstalled(config, current: state.current) }
+
+    /// The installed set for a config without an `installed` key: the starter themes, plus
+    /// the current theme, favourites, `dark_theme` and `light_theme`, so an upgrade loses no
+    /// theme anyone uses.
+    public static func defaultInstalled(_ c: Config, current: String?) -> [String] {
+        var out: [String] = []
+        for id in ThemeLibrary.starterThemes + [current, c.darkTheme, c.lightTheme].compactMap({ $0 }) + c.favorites
+        where !out.contains(id) { out.append(id) }
+        return out
+    }
+
+    /// Whether the picker shows `theme`: user themes always, built-ins once installed.
+    public func isInstalled(_ theme: Theme) -> Bool {
+        theme.origin == .user || installedIDs.contains(theme.id)
+    }
+
+    /// The themes the picker shows, sorted like the library.
+    public var installedThemes: [Theme] {
+        let ids = Set(installedIDs)
+        return library.themes.filter { $0.origin == .user || ids.contains($0.id) }
+    }
+
+    /// Installs themes (ids or names, as `library.theme` resolves them) so the picker shows
+    /// them. Unknown names fail before anything is written; already-installed and user
+    /// themes are left as they are. Only config.toml is written. Returns the themes.
+    @discardableResult
+    public func addThemes(_ ids: [String]) throws -> [Theme] {
+        let themes = try ids.map { id -> Theme in
+            guard let t = library.theme(id) else { throw UThemeError.notFound("no theme named “\(id)”") }
+            return t
+        }
+        try withLock {
+            var c = (try? Config.load(paths)) ?? config
+            var list = c.installed ?? Self.defaultInstalled(c, current: State.load(paths).current)
+            for t in themes where t.origin != .user && !list.contains(t.id) { list.append(t.id) }
+            c.installed = list
+            try saveConfig(&c)
+            config = c
+        }
+        return themes
+    }
+
+    /// Hides built-in themes from the picker again (nothing is deleted) and unfavourites
+    /// them. Refuses, before writing anything, the current theme (switch first), the user's
+    /// own themes (always installed; delete the folder instead) and unknown names. Only
+    /// config.toml is written. Returns the themes.
+    @discardableResult
+    public func removeThemes(_ ids: [String]) throws -> [Theme] {
+        let current = state.current
+        let themes = try ids.map { id -> Theme in
+            guard let t = library.theme(id) else { throw UThemeError.notFound("no theme named “\(id)”") }
+            if t.origin == .user {
+                throw UThemeError.invalid("\(t.name) is one of your own themes, so it's always installed; to remove it, delete \(paths.tildify(t.directory))")
+            }
+            if t.id == current { throw UThemeError.invalid("\(t.name) is the current theme; switch to another one first") }
+            return t
+        }
+        let gone = Set(themes.map(\.id))
+        try withLock {
+            var c = (try? Config.load(paths)) ?? config
+            let list = c.installed ?? Self.defaultInstalled(c, current: State.load(paths).current)
+            c.installed = list.filter { !gone.contains($0) }
+            c.favorites.removeAll { gone.contains($0) }
+            try saveConfig(&c)
+            config = c
+        }
+        return themes
+    }
+
+    /// The theme `next` (`step` 1) or `prev` (-1) switches to: around the favourites if two
+    /// or more are installed, else around every installed theme. Nil if there's none.
+    public func cycleTarget(_ step: Int) -> Theme? {
+        let installed = installedThemes
+        let ids = Set(installed.map(\.id))
+        let favs = config.favorites.compactMap { library.theme($0) }.filter { ids.contains($0.id) }
+        let ring = favs.count >= 2 ? favs : installed
+        guard !ring.isEmpty else { return nil }
+        let idx = ring.firstIndex { $0.id == state.current } ?? (step > 0 ? -1 : 0)
+        return ring[((idx + step) % ring.count + ring.count) % ring.count]
+    }
+
+    /// The result of `importTheme`.
+    public struct ImportedTheme: Sendable {
+        /// The theme, as the library now has it (installed).
+        public var theme: Theme
+        /// A share code for a theme utheme already had: nothing new was written.
+        public var existed: Bool
+        /// Files left out of an imported folder for safety.
+        public var dropped: [String]
+    }
+
+    /// Imports a share code (`ut1-…`), file, folder or git URL like `utheme import`, reloads
+    /// the library and returns the theme. A code for a theme utheme already has (one of
+    /// yours, or a built-in such as Nord's own code) finds it instead of making a copy, and
+    /// installs it if it's a built-in.
+    @discardableResult
+    public func importTheme(_ source: String, id: String? = nil) throws -> ImportedTheme {
+        let r: Importer.Result
+        if ShareCode.looksLikeCode(source), !FileManager.default.fileExists(atPath: paths.expand(source).path) {
+            r = try Importer.importCode(source, paths: paths, existing: library.themes, id: id)
+        } else {
+            r = try Importer.importTheme(source, paths: paths, system: system, id: id)
+        }
+        library = ThemeLibrary.load(paths: paths, config: config)
+        guard let t = library.themes.first(where: { $0.id == r.id }) else {
+            throw UThemeError.io("imported \(r.name) as \(r.id), but it didn't load; see `utheme doctor`")
+        }
+        if !isInstalled(t) { try addThemes([t.id]) }
+        return ImportedTheme(theme: t, existed: r.existed, dropped: r.dropped)
+    }
+
+    /// Saves config.toml; call with the lock held. The first save writes out the derived
+    /// installed set, so it stays put when the current theme changes.
+    func saveConfig(_ c: inout Config) throws {
+        if c.installed == nil { c.installed = Self.defaultInstalled(c, current: State.load(paths).current) }
+        try c.save(paths)
+    }
+
+    /// After a switch (lock held): install the theme if asked, and write out the derived set
+    /// while the config still lacks it, from the theme that was current before. A config
+    /// that can't be saved never fails the switch that already happened.
+    func recordInstall(_ theme: Theme, install: Bool, previous: String?) {
+        var c = (try? Config.load(paths)) ?? config
+        var list = c.installed ?? Self.defaultInstalled(c, current: previous)
+        let add = install && theme.origin != .user && !list.contains(theme.id)
+        guard add || c.installed == nil else { return }
+        if add { list.append(theme.id) }
+        c.installed = list
+        do {
+            try c.save(paths)
+            config = c
+        } catch {
+            log("could not record \(theme.id) as installed: \(error)")
+        }
+    }
+
     // MARK: - undo
 
     /// Re-applies the previous theme in the history.
@@ -593,7 +747,7 @@ public final class Engine: @unchecked Sendable {
             try st.save(paths)
             var c = (try? Config.load(paths)) ?? config
             c.adapters[id] = true
-            try c.save(paths)
+            try saveConfig(&c)
             config = c
         }
         if applyNow, let cur = currentTheme {
@@ -613,7 +767,7 @@ public final class Engine: @unchecked Sendable {
         try withLock {
             var c = (try? Config.load(paths)) ?? config
             c.styles[id] = style
-            try c.save(paths)
+            try saveConfig(&c)
             config = c
         }
         if config.isEnabled(id), let cur = currentTheme {
@@ -644,7 +798,7 @@ public final class Engine: @unchecked Sendable {
             try st.save(paths)
             var c = (try? Config.load(paths)) ?? config
             c.adapters[id] = false
-            try c.save(paths)
+            try saveConfig(&c)
             config = c
             reloadRestored([id], ctx)
             return notes
@@ -809,7 +963,7 @@ public final class Engine: @unchecked Sendable {
         } else {
             var c = (try? Config.load(paths)) ?? config
             for k in c.adapters.keys { c.adapters[k] = false }
-            try? c.save(paths)
+            try? saveConfig(&c)
             config = c
         }
     }
