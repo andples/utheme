@@ -1,7 +1,7 @@
 # utheme: handoff
 
 macOS theme switcher on Omarchy's theme format. The plan is in DESIGN.md, the user docs in
-README.md, and the Mac verification checklist in TESTING.md.
+README.md, and the Mac verification checklist in TESTING.md. **What to do next: docs/NEXT.md.**
 
 ## State (2026-10-18, after the first Mac pass)
 - Engine, CLI, 20+ adapters and 72 tests pass on macOS 27 / Swift 6.4 (`swift test`). The
