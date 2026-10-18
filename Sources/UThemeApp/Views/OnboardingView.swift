@@ -112,7 +112,7 @@ struct OnboardingView: View {
             Text("Pick a starting theme").font(.title.bold())
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                    ForEach(model.themes) { t in
+                    ForEach(model.installedThemes) { t in
                         ThemeCard(theme: t, isCurrent: false, isSelected: start == t.id, isFavorite: false, isApplying: false)
                             .onTapGesture { start = t.id }
                     }

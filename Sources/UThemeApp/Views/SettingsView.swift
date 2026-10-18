@@ -582,7 +582,7 @@ struct ThemesPane: View {
                 Button("Add Folder…") { addFolder() }
             }
             Section("Import") {
-                Text("base16/base24 .yaml, iTerm2 .itermcolors, Ghostty theme files, Omarchy theme folders or git URLs. Files that could run code are left out.")
+                Text("Share codes (ut1-…), base16/base24 .yaml, iTerm2 .itermcolors, Ghostty theme files, Omarchy theme folders or git URLs. Files that could run code are left out. More themes are in the Store.")
                     .font(.caption).foregroundStyle(.secondary)
                 HStack {
                     TextField("https://github.com/someone/omarchy-sunset-theme", text: $importURL)
