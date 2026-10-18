@@ -6,11 +6,12 @@ import UThemeKit
 @MainActor
 struct SettingsView: View {
     enum Tab: String, CaseIterable, Identifiable {
-        case integrations = "Integrations", themes = "Themes", general = "General"
+        case integrations = "Integrations", store = "Store", themes = "Themes", general = "General"
         var id: String { rawValue }
         var icon: String {
             switch self {
             case .integrations: return "puzzlepiece.extension"
+            case .store: return "square.grid.2x2"
             case .themes: return "swatchpalette"
             case .general: return "gearshape"
             }
@@ -31,6 +32,7 @@ struct SettingsView: View {
             Group {
                 switch tab ?? .integrations {
                 case .integrations: IntegrationsPane(model: model)
+                case .store: StorePane(model: model)
                 case .themes: ThemesPane(model: model)
                 case .general: GeneralPane(model: model)
                 }
@@ -39,8 +41,275 @@ struct SettingsView: View {
         }
         .onAppear {
             tab = initialTab
+            model.settingsTabRequest = nil
             model.reload()
         }
+        // The picker's + card, while this window is already open.
+        .onChange(of: model.settingsTabRequest) { _, new in
+            guard let new else { return }
+            tab = new
+            model.settingsTabRequest = nil
+        }
+    }
+}
+
+// MARK: - Store
+
+/// Every theme utheme knows (docs/STORE.md): install, remove, try, and import share codes.
+@MainActor
+struct StorePane: View {
+    @ObservedObject var model: AppModel
+    @State private var query = ""
+    @State private var filter: ModeFilter = .all
+    @State private var importText = ""
+    @State private var importing = false
+    @State private var importError: String?
+
+    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 12)]
+
+    private var shown: [Theme] { ThemeSearch.filter(model.themes, query: query, mode: filter) }
+    private var source: String { importText.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// A pasted share code, decoded live for the preview; nil when the text isn't a code.
+    private var decoded: Result<SharedTheme, Error>? {
+        guard ShareCode.looksLikeCode(source) else { return nil }
+        return Result { try ShareCode.decode(source) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Store").font(.title2.bold())
+                Text("Every theme utheme knows, all free. Install one to add it to the picker; click one you haven't installed to try it for ten seconds.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding([.horizontal, .top], 20)
+            .padding(.bottom, 10)
+
+            importBox
+                .padding(.horizontal, 20)
+                .padding(.bottom, 10)
+
+            HStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Search the store", text: $query)
+                        .textFieldStyle(.plain)
+                    if !query.isEmpty {
+                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                            .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary))
+
+                Picker("", selection: $filter) {
+                    ForEach(ModeFilter.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 150)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
+
+            if let trial = model.trial { trialBanner(trial) }
+            if let m = model.message {
+                Text(m).font(.caption).foregroundStyle(.secondary)
+                    .padding(.horizontal, 20).padding(.bottom, 6)
+            }
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(query.isEmpty ? "\(shown.count) themes" : "\(shown.count) found")
+                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).tracking(0.6)
+                    if shown.isEmpty {
+                        Text("No theme matches “\(query)”.").foregroundStyle(.secondary).padding(.vertical, 20)
+                            .frame(maxWidth: .infinity)
+                    }
+                    LazyVGrid(columns: columns, spacing: 12) {
+                        ForEach(shown) { t in StoreItem(model: model, theme: t) }
+                    }
+                }
+                .padding(20)
+            }
+        }
+    }
+
+    // MARK: import
+
+    private var importBox: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                TextField("Import code… (a ut1- share code, file, folder or git URL)", text: $importText)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { runImport() }
+                    .onChange(of: importText) { _, _ in importError = nil }
+                Button("Choose…") { chooseFile() }
+                    .help("Import a theme file or folder")
+                if decoded == nil {
+                    Button("Import") { runImport() }
+                        .disabled(source.isEmpty || importing)
+                }
+                if importing { ProgressView().controlSize(.small) }
+            }
+            if let d = decoded {
+                switch d {
+                case .success(let shared):
+                    codePreview(shared)
+                case .failure(let e):
+                    Label("Can't read this code: " + String(describing: e), systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let importError {
+                Label(importError, systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+        }
+    }
+
+    /// A decoded code before anything is written: its name, mode and colours.
+    private func codePreview(_ s: SharedTheme) -> some View {
+        let p = s.palette
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(s.name)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color(p.foreground))
+                    .lineLimit(1)
+                HStack(spacing: 3) {
+                    ForEach(Array(p.swatches.enumerated()), id: \.offset) { _, c in
+                        Circle().fill(Color(c)).frame(width: 10, height: 10)
+                    }
+                    Spacer().frame(width: 6)
+                    ForEach(Array(p.ansi.enumerated()), id: \.offset) { _, c in
+                        RoundedRectangle(cornerRadius: 2).fill(Color(c)).frame(width: 10, height: 10)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            Text(s.isLight ? "light" : "dark")
+                .font(.caption)
+                .foregroundStyle(Color(p.foreground).opacity(0.7))
+            Button("Install") { runImport() }
+                .disabled(importing)
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(p.background)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color(p.accent).opacity(0.6)))
+    }
+
+    private func runImport() {
+        let src = source
+        guard !src.isEmpty, !importing else { return }
+        if let d = decoded, case .failure = d { return }  // the inline error already says why
+        importing = true
+        importError = nil
+        model.importTheme(src) { r in
+            importing = false
+            switch r {
+            case .success: importText = ""
+            case .failure(let e): importError = "Import failed: \(e)"
+            }
+        }
+    }
+
+    private func chooseFile() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            importText = url.path
+            runImport()
+        }
+    }
+
+    // MARK: trial
+
+    private func trialBanner(_ t: Trial) -> some View {
+        HStack {
+            Text("Keep \(model.theme(t.themeID)?.name ?? t.themeID)? Reverting in \(t.secondsLeft)s")
+                .font(.callout)
+            Spacer()
+            Button("Revert") { model.revertTrial() }
+            Button(model.theme(t.themeID).map { model.isInstalled($0) } == true ? "Keep" : "Keep and Install") { model.keepTrial() }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 8)
+        .background(.yellow.opacity(0.15))
+    }
+}
+
+/// One theme in the Store: its card, and Install / Installed ✓ (Remove on hover).
+@MainActor
+struct StoreItem: View {
+    @ObservedObject var model: AppModel
+    let theme: Theme
+    @State private var hovering = false
+
+    var body: some View {
+        let installed = model.isInstalled(theme)
+        VStack(spacing: 6) {
+            ThemeCard(theme: theme,
+                      isCurrent: theme.id == model.currentID,
+                      isSelected: model.trial?.themeID == theme.id,
+                      isFavorite: model.config.favorites.contains(theme.id),
+                      isApplying: model.applyingID == theme.id)
+                .onTapGesture {
+                    // Try before installing, like ⌥-click in the picker.
+                    if installed { model.apply(theme) } else { model.tryTheme(theme) }
+                }
+                .contextMenu { menu(installed) }
+                .help(installed ? "\(theme.name): click to apply" : "\(theme.name): click to try it for ten seconds")
+            status(installed)
+                .frame(maxWidth: .infinity)
+                .frame(height: 22)
+                .contentShape(Rectangle())
+                .help(statusHelp(installed))
+        }
+        .onHover { hovering = $0 }
+    }
+
+    @ViewBuilder private func status(_ installed: Bool) -> some View {
+        if !installed {
+            Button("Install") { model.install(theme.id) }
+                .controlSize(.small)
+        } else if hovering {
+            Button("Remove", role: .destructive) { model.remove(theme.id) }
+                .controlSize(.small)
+                .disabled(model.removeRefusals[theme.id] != nil)
+        } else {
+            Label("Installed", systemImage: "checkmark")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Shown on the button's row, so a disabled Remove still explains itself (the kit's reason).
+    private func statusHelp(_ installed: Bool) -> String {
+        if !installed { return "Add \(theme.name) to the picker" }
+        return model.removeRefusals[theme.id] ?? "Hide \(theme.name) from the picker; nothing is deleted"
+    }
+
+    @ViewBuilder private func menu(_ installed: Bool) -> some View {
+        Button("Apply") { model.apply(theme) }
+        Button("Try for 10 Seconds") { model.tryTheme(theme) }
+        Divider()
+        if installed {
+            Button(model.config.favorites.contains(theme.id) ? "Remove from Favourites" : "Add to Favourites") { model.toggleFavorite(theme) }
+            Button("Remove from Picker") { model.remove(theme.id) }
+                .disabled(model.removeRefusals[theme.id] != nil)
+        } else {
+            Button("Install") { model.install(theme.id) }
+        }
+        Divider()
+        Button("Copy Share Code") { model.copyShareCode(theme) }
+        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([theme.directory]) }
     }
 }
 

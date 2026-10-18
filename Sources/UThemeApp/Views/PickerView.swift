@@ -8,6 +8,23 @@ enum ModeFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// Search and the dark/light filter, shared by the picker and the Store.
+enum ThemeSearch {
+    static func filter(_ themes: [Theme], query: String, mode: ModeFilter) -> [Theme] {
+        let q = query.lowercased().trimmingCharacters(in: .whitespaces)
+        return themes.filter { t in
+            switch mode {
+            case .all: break
+            case .dark: if t.isLight { return false }
+            case .light: if !t.isLight { return false }
+            }
+            guard !q.isEmpty else { return true }
+            let hay = ([t.name, t.id, t.meta.family ?? "", t.palette.mode] + t.meta.tags).joined(separator: " ").lowercased()
+            return q.split(separator: " ").allSatisfy { hay.contains($0) }
+        }
+    }
+}
+
 /// The popover: search, preview, a grid of theme cards, and status.
 @MainActor
 struct PickerView: View {
@@ -19,20 +36,13 @@ struct PickerView: View {
     @State private var background: NSImage?
 
     private let columnCount = 3
+    /// The selection id of the last tile, the + card that opens the Store.
+    private static let storeCardID = "+get-themes"
     private var columns: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 10), count: columnCount) }
 
+    /// Installed themes only (docs/STORE.md); the rest are in the Store.
     private var filtered: [Theme] {
-        let q = query.lowercased().trimmingCharacters(in: .whitespaces)
-        return model.themes.filter { t in
-            switch filter {
-            case .all: break
-            case .dark: if t.isLight { return false }
-            case .light: if !t.isLight { return false }
-            }
-            guard !q.isEmpty else { return true }
-            let hay = ([t.name, t.id, t.meta.family ?? "", t.palette.mode] + t.meta.tags).joined(separator: " ").lowercased()
-            return q.split(separator: " ").allSatisfy { hay.contains($0) }
-        }
+        ThemeSearch.filter(model.installedThemes, query: query, mode: filter)
     }
 
     /// What the preview shows: the hovered card, else the keyboard selection, else the current theme.
@@ -112,13 +122,14 @@ struct PickerView: View {
                             ForEach(model.favorites) { t in card(t, idPrefix: "fav-") }
                         }
                     }
-                    sectionTitle(query.isEmpty ? "All themes" : "\(filtered.count) found")
+                    sectionTitle(query.isEmpty ? "Your themes" : "\(filtered.count) found")
                     if filtered.isEmpty {
                         Text("No theme matches “\(query)”.").foregroundStyle(.secondary).padding(.vertical, 20)
                             .frame(maxWidth: .infinity)
                     }
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(filtered) { t in card(t, idPrefix: "") }
+                        getThemesCard
                     }
                     makeYourOwnCard
                 }
@@ -163,9 +174,34 @@ struct PickerView: View {
             model.updateConfig { c in if light { c.lightTheme = id } else { c.darkTheme = id } }
         }
         Divider()
+        Button("Copy Share Code") { model.copyShareCode(t) }
         Button("Copy Slack Theme") { copy(Exporter.export(t, format: "slack")) }
         Button("Copy Ghostty Palette") { copy(Exporter.export(t, format: "ghostty")) }
         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([t.directory]) }
+    }
+
+    /// The last tile: opens the Store. Same size and shape as a ThemeCard; arrow keys reach it.
+    private var getThemesCard: some View {
+        let selected = selection == Self.storeCardID
+        return Button { openStore() } label: {
+            VStack(spacing: 6) {
+                Image(systemName: "plus").font(.system(size: 20, weight: .semibold))
+                Text("Get themes").font(.system(size: 12, weight: .semibold))
+            }
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 78)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(selected ? Color.accentColor : .secondary.opacity(0.4),
+                                  style: StrokeStyle(lineWidth: selected ? 2.5 : 1, dash: [4]))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .id(Self.storeCardID)
+        .help("Get themes: every theme utheme knows, in the Store")
+        .accessibilityLabel("Get themes")
     }
 
     private var makeYourOwnCard: some View {
@@ -275,16 +311,21 @@ struct PickerView: View {
     // MARK: actions
 
     private func move(_ delta: Int) -> KeyPress.Result {
-        let list = filtered
-        guard !list.isEmpty else { return .ignored }
-        let idx = list.firstIndex { $0.id == selection } ?? -1
+        // The + card is the last tile, after the installed themes.
+        let list = filtered.map(\.id) + [Self.storeCardID]
+        let idx = list.firstIndex { $0 == selection } ?? -1
         let next = max(0, min(list.count - 1, idx < 0 ? 0 : idx + delta))
-        selection = list[next].id
+        selection = list[next]
         model.hovered = nil
         return .handled
     }
 
+    private func openStore() {
+        AppDelegate.shared?.showSettings(tab: .store)
+    }
+
     private func applySelection() {
+        if selection == Self.storeCardID { openStore(); return }
         guard let t = model.theme(selection) ?? filtered.first else { return }
         if NSEvent.modifierFlags.contains(.option) { model.tryTheme(t) } else { model.apply(t) }
     }

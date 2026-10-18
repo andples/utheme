@@ -183,9 +183,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         DispatchQueue.main.async { [weak self] in self?.windows[id] = nil }
     }
 
-    func showSettings(tab: SettingsView.Tab = .integrations) {
+    /// Opens Settings on `tab`; an already open window switches to it. Nil keeps the open
+    /// window's tab (a new window starts on Integrations).
+    func showSettings(tab: SettingsView.Tab? = nil) {
+        if let tab, windows["settings"] != nil { model.settingsTabRequest = tab }
         show("settings", title: "utheme Settings", size: NSSize(width: 720, height: 560), resizable: true) {
-            SettingsView(model: model, initialTab: tab)
+            SettingsView(model: model, initialTab: tab ?? .integrations)
         }
     }
 
