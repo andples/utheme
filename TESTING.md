@@ -75,7 +75,7 @@ open build/utheme.app
 - [ ] Typing filters the grid. ↑↓←→ move the selection ring, Return applies, Esc closes.
 - [ ] Clicking applies. The card shows a spinner, then a checkmark. The menu bar dots take the new colours.
 - [ ] ⌥-click shows the "Keep / Revert in 10s" banner, and it reverts on its own.
-- [ ] ⌘Z undoes. Right-click a card → Favourites / Copy Slack Theme / Show in Finder.
+- [ ] ⌘Z undoes. Right-click a card → Favourites / Copy Share Code / Copy Slack Theme / Show in Finder.
 - [ ] Switching quickly through many themes ends on the last one picked, with no errors.
 
 ## 5. Integrations (real machine). VERIFY items
@@ -132,6 +132,45 @@ Then:
       and adds it to the picker. No contrast warnings in normal use.
 - [ ] Undo All Integrations… restores everything (compare with the backup).
 
+## 6b. Store and share codes in the app. VERIFY all
+
+Written on Linux without compiling (docs/STORE.md, "What the user sees"). Expect compile
+fixes first; keep the behaviour. Use a scratch home with no `installed` key in config.toml,
+so the starter set applies.
+
+- [ ] **Picker shows installed themes only**: the 8 starters plus the current theme,
+      favourites, dark/light picks and your own themes. Search and Dark/Light only find those.
+- [ ] **+ card**: the last tile, "Get themes", is the same size and shape as a theme card.
+      Clicking it opens Settings on the **Store** tab (second in the sidebar). With Settings
+      already open on another tab, it switches to Store. Arrow keys reach it (it's after the
+      last theme, with a selection ring) and Return opens the Store.
+- [ ] **Store tab**: every built-in theme as cards, with search and the Dark/Light filter.
+      Installed ones show "Installed ✓"; hovering shows **Remove**.
+- [ ] **Install / Remove reflect in the picker at once**: install a theme, open the
+      popover, it's there; remove it, it's gone (and unfavourited). Nothing outside
+      config.toml changes (`installed = [...]`).
+- [ ] **Remove refused**: on the current theme and on one of your own themes, Remove is
+      disabled and its tooltip gives the kit's reason ("…is the current theme; switch to
+      another one first" / "…one of your own themes…"). Check the tooltip shows on the
+      disabled button (it's set on the button's row).
+- [ ] **Trial from the store**: clicking a not-installed card starts the ten-second trial
+      (banner in the Store with Revert / Keep and Install). Letting it run out reverts and
+      doesn't install; Keep installs it. Clicking an installed card applies it.
+- [ ] **Import code…**: paste the output of `utheme code nord` (or a theme's code from
+      Copy Share Code): a preview with the name and a swatch row in the theme's own colours
+      appears as you paste, with **Install**. Installing a built-in's code finds the
+      built-in (no copy); a new code adds it to the picker under your themes.
+- [ ] **Import errors inline**: change one character of a code: "Can't read this code: …
+      doesn't check out…" in red under the field, and no Install button. `ut2-abc` says it's
+      a newer version. A path or git URL shows an Import button instead; a bad path shows
+      "Import failed: …" inline. Choose… imports a file or folder.
+- [ ] **Copy share code**: right-click a card → Copy Share Code, in the picker and in the
+      Store; the clipboard holds a `ut1-` code that imports back to the same colours.
+- [ ] **Maker**: after Save (or Save & Apply), the share code for the saved theme shows
+      under the buttons with a Copy button.
+- [ ] **Favourites**: the Store's context menu offers Add to Favourites only on installed
+      themes. ⌃⌥⌘] / ⌃⌥⌘[ only cycle installed themes (favourites first if 2+).
+
 ## 7. Safety (the most important section). Read SAFETY.md first
 
 For each of Ghostty, VS Code, Zed, VSCodium, Helix and Zen, starting from a real config with
@@ -173,6 +212,7 @@ person looking at the screen are marked **eyes**.
 | 4 picker | eyes | Not verified: the popover is transient, and the ⌃⌥⌘T keystroke sent via System Events opened no window I could see. Needs a person (or Screen Recording for the agent). |
 | 5 integrations | see notes | **ghostty** ✅ SIGUSR2 reloads live on macOS (Ghostty 1.3.2), absolute `config-file` path works; disable now signals too, so the user's colours come back at once. **zed** ✅ settings + theme object round trip; no theme errors in Zed's log; live look: eyes. **zen** ✅ files: both profiles, `@import` goes first, everything removed on disable; CSS coverage: eyes (Zen was in use). Leftover: once Zen restarts while enabled, `prefs.js` keeps `toolkit.legacyUserProfileCustomizations.stylesheets=true`. **terminal-app** ✅ other profiles untouched (checked with a domain compare), new windows use the utheme profile; ❌ live: a running Terminal ignores profile edits from outside, so the AppleScript reload was removed (Shell integration covers open windows). **macos-accent** ✅ written, and an unset (Multicolour) accent is deleted again on disable; live pickup: eyes. **macos-appearance** ✅ flips; was not restored on disable (fixed). **macos-wallpaper** ✅ both displays; was not restored on disable and uninstall deleted the picture it pointed to (fixed). Other Spaces: eyes. **xcode** ✅ defaults + valid `.xccolortheme`, removed on disable; Xcode picking it up: eyes. **ctui / ttyp** ✅ `~/Library/Application Support/<name>` is where both keep their data. **claude-code**, **shell** ✅ round trip. **neovim**: the real `init.lua` here is a self-referencing symlink, so nothing could be hooked; utheme now says so instead of a silent ✓. VS Code, VSCodium, Helix, kitty, iTerm2, Warp, btop, tmux, Obsidian, JankyBorders, SketchyBar: not installed, so only file round trips in a scratch home. |
 | 6 settings / auto / maker | eyes | Not verified (GUI). `utheme new --from-image` and `--accent` work from the CLI. |
+| 6b store / share codes (app) | VERIFY | Written on Linux 2026-10-18, never compiled. |
 | 7 safety | ✅ after fixes | Ghostty, Zed, Zen, Claude Code, ttyp, ctui, .zshrc, Terminal prefs, Xcode/accent defaults, wallpaper and appearance: enable → 3 switches → disable/uninstall gives the original back byte for byte. Kept-own-pick (Zed) ✅, backups per edit ✅, `chmod 444` refused with "left untouched for safety" ✅. VS Code/VSCodium/Helix in a scratch home. **Release-blocking bugs found and fixed, each with a SafetyTests case:** (1) a TOML/conf key edit dropped a trailing comment and reformatted the line, so Helix's `theme = "x"  # mine` came back without the comment; (2) CRLF files lost their final newline on every edit type (`"\r\n"` is one Character, so `hasSuffix("\n")` is false); (3) VS Code's `extensions.json` (every installed extension) was re-serialised with `atomicWrite`, bypassing the guard; now a guarded one-entry edit (`EditKind.arrayEntry`); (4) Terminal.app rewrote all profiles from a possibly empty read, with no backup or check; now refused/backed up/verified, and utheme's profile is removed on disable. |
 | 8 robustness | ✅ | Symlinked config: target edited, link kept. 8 concurrent `set`s: no errors, doctor clean. `kill -9` mid-switch ×5: `current` always valid, doctor clean. App + CLI sharing state: eyes. |
 
