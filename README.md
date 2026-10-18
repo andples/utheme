@@ -51,7 +51,7 @@ Install `utheme` Command.
 - **Auto mode** (Settings → General) follows macOS light/dark.
 
 ```sh
-utheme list                    # themes
+utheme list                    # installed themes (--all: every theme)
 utheme set tokyo-night         # switch (-n shows the plan without doing it)
 utheme undo
 utheme setup                   # choose integrations
@@ -69,6 +69,21 @@ scrollback in the colours it was drawn in. Some integrations can draw with your
 terminal's palette instead, so a switch recolours the scrollback too. Claude Code
 does this by default (`palette`); `utheme style claude-code exact` uses the theme's
 exact colours instead, at the cost of the scrollback keeping the old ones.
+
+**Store and share codes.** The picker shows the themes you've installed, plus your own.
+A new install starts with eight (Tokyo Night, Catppuccin, Catppuccin Latte, Gruvbox,
+Nord, Everforest, Kanagawa, Rosé Pine); the rest are in the store, free. Switching to a
+theme installs it, and removing one only hides it. A share code is a theme's colours in
+one short line (`ut1-…`) you can paste in a chat; it carries nothing but colours, so
+importing one is safe. Details in [docs/STORE.md](docs/STORE.md).
+
+```sh
+utheme store --dark            # every theme, ✓ marks the installed ones
+utheme add lumon miasma        # install (show in the picker)
+utheme remove hackerman        # hide again; nothing is deleted
+utheme code nord               # print Nord's share code
+utheme import ut1-AQAETm9yZ…   # a code becomes a theme in ~/.config/utheme/themes
+```
 
 ## Files
 

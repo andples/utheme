@@ -61,7 +61,14 @@ wallpapers or scripts, so importing one is safe by construction (SAFETY.md, DESI
 Importing writes an Omarchy-format theme folder (`colors.toml`, plus `light.mode` for
 light themes and a `utheme.toml` with the name and `source = "share code"`) into
 `~/.config/utheme/themes/<slug>`, with `-2`, `-3`… on a clash. Importing the same code
-twice finds the existing identical theme instead of making a copy.
+twice finds the existing identical theme instead of making a copy (a built-in's own
+code finds the built-in and installs it).
+
+Details settled while building: names are limited to letters, digits, spaces and
+`-_.,&+!?()'#` (names end up in generated files' comments, so no line breaks, quotes,
+slashes or `*`); the encoder replaces anything else with a space. Whitespace inside a
+pasted code is ignored, and unknown flag bits are an error. A ten-second trial or an
+undo doesn't install (`Engine.apply(install:)` defaults to `recordHistory`).
 
 Themes whose `colors.toml` lacks some of the 22 keys use utheme's resolved palette
 (Palette.swift already fills cursor/selection/color0–15), so every theme has a code.

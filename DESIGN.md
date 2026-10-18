@@ -558,6 +558,10 @@ publishing need an explicit go-ahead.
     prompts or `LS_COLORS`/eza colours with hex values, and other inline TUIs. Add
     styles to those adapters when someone notices it. Full-screen apps (Neovim, Helix,
     btop, ttyp, ctui) repaint everything on a switch and don't need styles.
+- **A theme store and share codes** (decided 2026-10-18): the picker shows installed
+  themes only (8 starters, plus the user's own), the Store installs the rest, and a
+  `ut1-` share code carries a theme's 22 colours, nothing else. Rules, code format and
+  CLI: [docs/STORE.md](docs/STORE.md).
   - **Considered and not done:** keep exact colours *and* recolour history by putting
     them in spare 256-colour slots (`ansi256(N)`, which Claude Code accepts) and having
     the terminal adapters set `palette = N=…`. That would change those slots for every

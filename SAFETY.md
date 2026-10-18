@@ -8,7 +8,11 @@ never lose or damage anything of yours.** Here is how that's enforced in code
 ## Before anything happens
 - **Nothing is touched until you turn an integration on**, and turning one on first
   shows the exact edit (a diff). Applying a theme with nothing enabled only writes
-  inside `~/.local/share/utheme`.
+  inside `~/.local/share/utheme`, plus utheme's own `config.toml`, which records the
+  theme as installed (docs/STORE.md).
+- Installing or removing a theme only writes `config.toml`. Importing a share code
+  only writes a new folder in `~/.config/utheme/themes`, never over an existing one;
+  a code holds colours and a name, nothing that can run.
 - `utheme set <theme> -n` shows the full plan without doing anything.
 
 ## The only edits utheme makes to your files

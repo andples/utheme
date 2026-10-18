@@ -14,6 +14,9 @@ README.md, and the Mac verification checklist in TESTING.md.
   Omarchy template. Tested on Linux; the Settings picker and the Ghostty look need the Mac.
   On Linux, 3 SafetyTests (CRLF restore, key edit keeping the rest of the line) fail on
   main too: not caused by styles, not yet looked into.
+- Theme store and share codes (2026-10-18, docs/STORE.md): engine and CLI done and tested
+  on Linux (`installed` in config.toml, `utheme store/add/remove/code`, `ut1-` codes in
+  `utheme import`, StoreTests). The app side (+ card, Store tab, Copy share code) is next.
 
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file
