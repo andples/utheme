@@ -7,11 +7,17 @@ public enum Importer {
         public var name: String
         /// Files left out of an imported folder for safety.
         public var dropped: [String]
+        /// A share code whose theme utheme already had: nothing was written, and `id`
+        /// names that theme.
+        public var existed: Bool = false
     }
 
-    /// Imports a file, folder, or git URL into the user themes folder.
+    /// Imports a share code (`ut1-…`), file, folder, or git URL into the user themes folder.
     public static func importTheme(_ source: String, paths: Paths, system: SystemRunner, id: String? = nil) throws -> Result {
         let fm = FileManager.default
+        if ShareCode.looksLikeCode(source), !fm.fileExists(atPath: paths.expand(source).path) {
+            return try importCode(source, paths: paths, id: id)
+        }
         if source.hasPrefix("https://") || source.hasPrefix("git@") || source.hasSuffix(".git") {
             let tmp = fm.temporaryDirectory.appendingPathComponent("utheme-import-\(UUID().uuidString.prefix(8))")
             defer { try? fm.removeItem(at: tmp) }
@@ -62,6 +68,56 @@ public enum Importer {
         for (k, v) in colors { text += "\(k) = \"\(v)\"\n" }
         try atomicWrite(text, to: dir.appendingPathComponent("colors.toml"))
         try atomicWrite("name = \(TOML.quote(name))\nsource = \(TOML.quote(source))\n", to: dir.appendingPathComponent("utheme.toml"))
+    }
+
+    // MARK: share codes
+
+    /// Imports a share code as an Omarchy-format folder, `~/.config/utheme/themes/<slug>`:
+    /// `colors.toml`, `utheme.toml` (name, `source = "share code"`) and, for a light
+    /// theme, `light.mode`. The slug comes from `id` or the theme's name, with `-2`, `-3`…
+    /// added if a theme folder or a built-in already has it. Nothing is ever overwritten,
+    /// and nothing outside the user themes folder is written.
+    ///
+    /// If a theme with the same name, mode and colours already exists (in the user themes
+    /// folder or in `existing`, e.g. the engine's library), nothing is written and the
+    /// result names that theme with `existed = true`.
+    public static func importCode(_ code: String, paths: Paths, existing: [Theme] = [], id: String? = nil) throws -> Result {
+        let shared = try ShareCode.decode(code)
+        let fm = FileManager.default
+        let canonical = ShareCode.encode(name: shared.name, isLight: shared.isLight, palette: shared.palette)
+
+        let dir = paths.userThemesDir
+        let names = ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { !$0.hasPrefix(".") }.sorted()
+        let userThemes = names.compactMap { try? Theme.load(from: dir.appendingPathComponent($0), origin: .user) }
+        if let same = (userThemes + existing).first(where: { ShareCode.encode($0) == canonical }) {
+            return Result(id: same.id, name: same.name, dropped: [], existed: true)
+        }
+
+        var taken = Set(names).union(existing.map(\.id))
+        if let builtin = Resources.themesDir {
+            taken.formUnion((try? fm.contentsOfDirectory(atPath: builtin.path)) ?? [])
+        }
+        let base = GeneratorSlug.slug(id ?? shared.name)
+        var themeID = base
+        var n = 2
+        while taken.contains(themeID) || fm.entryExists(dir.appendingPathComponent(themeID)) {
+            themeID = "\(base)-\(n)"
+            n += 1
+        }
+
+        let staging = dir.appendingPathComponent(".import-\(themeID)-\(UUID().uuidString.prefix(8))")
+        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: staging) }
+        var colors = "# Imported by utheme from a share code\n"
+        for (k, v) in shared.colorsTomlEntries { colors += "\(k) = \"\(v)\"\n" }
+        try atomicWrite(colors, to: staging.appendingPathComponent("colors.toml"))
+        try atomicWrite("name = \(TOML.quote(shared.name))\nsource = \"share code\"\n",
+                        to: staging.appendingPathComponent("utheme.toml"))
+        if shared.isLight { try atomicWrite("", to: staging.appendingPathComponent("light.mode")) }
+        // Validate before it becomes visible.
+        _ = try Theme.load(from: staging, origin: .user)
+        try fm.moveItem(at: staging, to: dir.appendingPathComponent(themeID))
+        return Result(id: themeID, name: shared.name, dropped: [])
     }
 
     // MARK: Omarchy folders (and git repos)
