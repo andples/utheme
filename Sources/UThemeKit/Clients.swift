@@ -1,8 +1,9 @@
 import Foundation
 
 // Apps that follow utheme themselves (the client protocol, docs/CLIENT-PROTOCOL.md).
-// They read current/theme.json + palette.json, watch current/generation, and report
-// back with a heartbeat file. utheme never writes to them; it only reads heartbeats.
+// They read theme.json + palette.json from the resolved `current`, watch the data
+// folder for `current` being swapped (with a 1 s poll as backup), and report back with
+// a heartbeat file. utheme never writes to them; it only reads heartbeats.
 // macOS only for now: elsewhere this reports no clients, so nothing changes there.
 
 public enum ClientProtocol {

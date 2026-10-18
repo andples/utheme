@@ -288,7 +288,7 @@ func run() throws -> Int32 {
             for c in list {
                 let name = "\(c.app)\(c.version.map { " " + $0 } ?? "") (pid \(c.pid))"
                 if c.isCurrent(gen) { print("\(statusMark(.ok)) \(name): showing \(engine.currentTheme?.name ?? "the current theme")") }
-                else if let e = c.error { print("\(statusMark(.failed)) \(name): \(e)") }
+                else if let e = c.error { print("\(statusMark(.failed)) \(name): \(e)" + (c.generation.map { " (still on \($0))" } ?? "")) }
                 else { print("\(statusMark(.warning)) \(name): still on \(c.generation ?? "its own theme")") }
             }
         }

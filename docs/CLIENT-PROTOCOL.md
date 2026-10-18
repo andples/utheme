@@ -19,9 +19,11 @@ static `themes/utheme.toml`), and a user can set it by hand.
 | macOS, protocol supported | follow utheme live (this document) |
 | anywhere else, or an older app version | load the static `themes/utheme.toml` as before |
 
-If following fails (utheme not installed, files missing or unreadable), use the
-static `themes/utheme.toml` if present, else the app's default theme. Following
-utheme must never stop the app from starting, crash it, or block its UI.
+If following fails (utheme not installed, files missing or unreadable), fall back
+to whatever the app does with `theme = "utheme"` without this protocol: its normal
+theme loading (typically the static `themes/utheme.toml`, by the app's usual rules
+for when it reads theme files), else its default theme. Following utheme must never
+stop the app from starting, crash it, or block its UI.
 
 Any other theme value: the app ignores utheme completely (no watching, no heartbeat).
 
@@ -82,6 +84,9 @@ watches can be dropped. When the resolved target differs from the one last appli
 2. read the new generation as above,
 3. on success, swap your colours and redraw, then write a heartbeat,
 4. on failure, keep the colours you have and write a heartbeat with `error`.
+   Don't retry that generation: it was complete before `current` pointed at it and
+   never changes, so a retry gets the same answer. The next switch (or a restart)
+   tries again.
 
 If `current` disappears (`utheme uninstall`), go back to the fallback in section 1
 and remove your heartbeat. If it reappears later, follow it again.
@@ -99,10 +104,12 @@ After each apply (including the first, at startup), write
   "generation": "20261018-123921-077-18ee-nord" }
 ```
 - `app`: the binary name. Lower-case, `[a-z0-9-]`.
-- `generation`: the generation you are now showing, or `null` if you fell back.
-  Then add `"error": "short reason"`.
-- Write atomically: write `<name>.tmp` in the same folder, then rename. Create the
-  folder if it's missing.
+- `generation`: the utheme generation whose colours are on screen, or `null` if
+  you are showing your own theme (the fallback). After a read error you keep the
+  colours you had, so this stays the generation still shown, and `error` is added.
+- `error`: a short reason, present only when the last read failed.
+- Write atomically: write `<app>-<pid>.json.tmp` in the same folder, then rename it
+  over `<app>-<pid>.json`. Create the folder if it's missing. utheme only reads `*.json`.
 - Delete your file on clean exit, and when the user switches the app to another
   theme. utheme deletes heartbeats of processes that no longer exist, so a crash
   leaves nothing stale for long.
@@ -111,8 +118,11 @@ After each apply (including the first, at startup), write
 ```
 ✓ ttyp 0.3.0 (pid 4242): showing Nord
 ! ctui 0.5.1 (pid 4250): still on 20261018-120000-…
-✗ ctui 0.5.1 (pid 4251): palette.json unreadable
+✗ ctui 0.5.1 (pid 4251): palette.json unreadable (still on 20261018-120000-…)
 ```
+
+How a client structures its code (e.g. `read_current(needs: &[&str])` taking the keys
+the app needs) is up to it; only the files and behaviour above are the protocol.
 
 ## 6. Rules
 
