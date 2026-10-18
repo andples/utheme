@@ -574,10 +574,7 @@ public final class Engine: @unchecked Sendable {
         let current = state.current
         let themes = try ids.map { id -> Theme in
             guard let t = library.theme(id) else { throw UThemeError.notFound("no theme named “\(id)”") }
-            if t.origin == .user {
-                throw UThemeError.invalid("\(t.name) is one of your own themes, so it's always installed; to remove it, delete \(paths.tildify(t.directory))")
-            }
-            if t.id == current { throw UThemeError.invalid("\(t.name) is the current theme; switch to another one first") }
+            if let why = removeRefusal(t, current: current) { throw UThemeError.invalid(why) }
             return t
         }
         let gone = Set(themes.map(\.id))
@@ -590,6 +587,18 @@ public final class Engine: @unchecked Sendable {
             config = c
         }
         return themes
+    }
+
+    /// Why `removeThemes` would refuse `theme` (one of your own themes, or the current
+    /// theme), or nil if it can be removed. The Store shows it on a disabled Remove button.
+    public func removeRefusal(_ theme: Theme) -> String? { removeRefusal(theme, current: state.current) }
+
+    func removeRefusal(_ t: Theme, current: String?) -> String? {
+        if t.origin == .user {
+            return "\(t.name) is one of your own themes, so it's always installed; to remove it, delete \(paths.tildify(t.directory))"
+        }
+        if t.id == current { return "\(t.name) is the current theme; switch to another one first" }
+        return nil
     }
 
     /// The theme `next` (`step` 1) or `prev` (-1) switches to: around the favourites if two

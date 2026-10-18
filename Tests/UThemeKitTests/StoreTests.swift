@@ -170,6 +170,11 @@ final class StoreTests: XCTestCase {
         XCTAssertThrowsError(try e.removeThemes(["lumon", "nord"]))
         XCTAssertTrue(e.isInstalled(e.library.theme("lumon")!))
 
+        // The Store shows the same reasons before trying.
+        XCTAssertTrue(e.removeRefusal(e.library.theme("nord")!)?.contains("current theme") == true)
+        XCTAssertTrue(e.removeRefusal(mine)?.contains("your own themes") == true)
+        XCTAssertNil(e.removeRefusal(e.library.theme("lumon")!))
+
         try e.removeThemes(["lumon"])
         XCTAssertEqual(e.config.favorites, ["nord"])
         XCTAssertFalse(e.config.installed!.contains("lumon"))
