@@ -15,6 +15,8 @@ struct MakerView: View {
     @State private var name = "My Theme"
     @State private var showAdvanced = false
     @State private var dropTargeted = false
+    /// The share code of the theme just saved, and its name.
+    @State private var saved: (name: String, code: String)?
 
     private var recipe: ThemeRecipe {
         ThemeRecipe(accent: RGB(oklch: dots[0]),
@@ -85,10 +87,11 @@ struct MakerView: View {
                     Button("Open Themes Folder") { NSWorkspace.shared.open(model.userThemesDir) }
                         .buttonStyle(.link)
                     Spacer()
-                    Button("Save") { model.saveRecipe(recipe, apply: false) }
-                    Button("Save & Apply") { model.saveRecipe(recipe, apply: true) }
+                    Button("Save") { save(apply: false) }
+                    Button("Save & Apply") { save(apply: true) }
                         .keyboardShortcut(.defaultAction)
                 }
+                if let saved { savedCode(saved.name, saved.code) }
                 if let m = model.message { Text(m).font(.caption).foregroundStyle(.secondary) }
             }
         }
@@ -157,7 +160,33 @@ struct MakerView: View {
         }
     }
 
+    /// After saving: the theme's share code, to paste in chat.
+    private func savedCode(_ name: String, _ code: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Share code for “\(name)”").font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Text(code)
+                    .font(.caption.monospaced())
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                Spacer(minLength: 0)
+                Button { model.copy(code, note: "Copied the share code for \(name)") } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
+                }
+                .controlSize(.small)
+            }
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary))
+        }
+    }
+
     // MARK: actions
+
+    private func save(apply: Bool) {
+        let r = recipe
+        model.saveRecipe(r, apply: apply) { code in saved = (r.name, code) }
+    }
 
     private func nextDot() -> OKLCH {
         let h = (dots.last?.h ?? 0) + 120
