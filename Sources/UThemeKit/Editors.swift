@@ -22,6 +22,15 @@ public enum HookPosition: Equatable, Sendable {
     }
 }
 
+/// Splits on "\n" at the Unicode-scalar level, keeping any "\r" with its line.
+/// Character-level splitting can't see the "\n" inside a "\r\n" grapheme, and
+/// Foundation's `components(separatedBy:)` does it differently on macOS and Linux,
+/// so all line handling goes through here to behave the same everywhere.
+func splitLines(_ text: String) -> [String] {
+    text.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false)
+        .map { String(String.UnicodeScalarView($0)) }
+}
+
 public enum MarkerBlock {
     /// Recorded in the opening marker when the file had no final newline, so removal
     /// gives back the exact original bytes.
@@ -39,7 +48,7 @@ public enum MarkerBlock {
     static func endsWithNewline(_ text: String) -> Bool { text.utf8.last == UInt8(ascii: "\n") }
 
     static func lines(_ text: String) -> [String] {
-        var ls = text.components(separatedBy: "\n")
+        var ls = splitLines(text)
         if ls.last == "" { ls.removeLast() }
         return ls
     }

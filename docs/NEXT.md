@@ -28,10 +28,10 @@ change both together.
 3. **Release the ttyp/ctui speed-ups** as ttyp 2.7.1 and ctui 0.2.1, once the owner says go
    (each repo's `scripts/release.sh patch`, pipe `y`; then `cargo publish`; ttyp-core is
    unchanged).
-4. **Look into the 3 SafetyTests that fail on Linux** (`testCRLFConfigsRestoreExactly`,
-   `testKeyEditKeepsTheRestOfTheLine`). They fail on clean `main` too and pass on macOS,
-   so it's probably a Foundation difference in line handling, but these are the safety
-   tests, so find out rather than skip them.
+4. ~~Look into the 3 SafetyTests that fail on Linux.~~ **Done 2026-10-18:** Linux
+   Foundation's `components(separatedBy: "\n")` can't split inside a `"\r\n"` grapheme
+   (macOS can), so CRLF files were one long "line" on Linux. All line handling now goes
+   through `splitLines` (scalar-level, same on both). 95 tests pass on Linux.
 5. **Extend colour styles to other tools** that leave RGB colours in the scrollback
    (DESIGN §12): the shell integration's bat/delta when a theme names a native bat
    theme, glow, hex-coloured prompts or `LS_COLORS`. Only when someone notices it.

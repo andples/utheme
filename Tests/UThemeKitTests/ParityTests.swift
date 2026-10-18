@@ -30,6 +30,14 @@ final class ParityTests: XCTestCase {
         }
     }
 
+    func testCRLFColorsFileParsesLikeLF() {
+        // bash's `read` splits on "\n" and leaves the "\r"; quoted values are unaffected.
+        let lf = "background = \"#101010\"\nforeground = \"#eeeeee\"\nmode = dark\n"
+        let crlf = lf.replacingOccurrences(of: "\n", with: "\r\n")
+        XCTAssertEqual(Palette.resolve(colorsToml: crlf), Palette.resolve(colorsToml: lf))
+        XCTAssertEqual(splitLines("a\r\nb\nc"), ["a\r", "b", "c"])
+    }
+
     func testTemplatesRenderByteForByteLikeOmarchy() throws {
         let adapters = try XCTUnwrap(Resources.adaptersDir)
         let templates: [String: URL] = [

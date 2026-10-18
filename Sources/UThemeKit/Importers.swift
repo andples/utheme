@@ -175,7 +175,7 @@ public enum Importer {
         var v: [String: String] = [:]
         var name: String?
         var variant: String?
-        for line in yaml.components(separatedBy: "\n") {
+        for line in splitLines(yaml) {
             let t = line.trimmingCharacters(in: .whitespaces)
             guard let colon = t.firstIndex(of: ":") else { continue }
             let key = t[..<colon].trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
@@ -230,7 +230,7 @@ public enum Importer {
     public static func ghostty(_ text: String) throws -> [(String, String)] {
         var pal: [Int: String] = [:]
         var kv: [String: String] = [:]
-        for line in text.components(separatedBy: "\n") {
+        for line in splitLines(text) {
             let t = line.trimmingCharacters(in: .whitespaces)
             guard !t.hasPrefix("#"), let eq = t.firstIndex(of: "=") else { continue }
             let key = t[..<eq].trimmingCharacters(in: .whitespaces)

@@ -237,7 +237,7 @@ public struct ManifestAdapter: Adapter {
     func sanitize(_ text: String, _ deny: [NSRegularExpression]) -> (String, Int) {
         guard !deny.isEmpty else { return (text, 0) }
         var dropped = 0
-        let lines = text.components(separatedBy: "\n").filter { line in
+        let lines = splitLines(text).filter { line in
             let range = NSRange(line.startIndex..., in: line)
             if deny.contains(where: { $0.firstMatch(in: line, range: range) != nil }) {
                 dropped += 1

@@ -55,7 +55,8 @@ public struct Palette: Sendable, Equatable {
         let keyChars = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
         let valueChars = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#(),._+/% -")
 
-        for rawLine in text.split(separator: "\n", omittingEmptySubsequences: false) {
+        // Split like bash's `read`: on "\n" only, a "\r" stays with its line.
+        for rawLine in splitLines(text) {
             let line = String(rawLine)
             let key: String
             var value: String

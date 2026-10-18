@@ -424,7 +424,7 @@ struct ZenAdapter: Adapter {
                 path = nil
                 relative = true
             }
-            for raw in text.components(separatedBy: .newlines) {
+            for raw in splitLines(text) {
                 let line = raw.trimmingCharacters(in: .whitespaces)
                 if line.hasPrefix("[") { flush(); continue }
                 if line.hasPrefix("Path=") { path = String(line.dropFirst(5)) }
