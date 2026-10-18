@@ -70,6 +70,11 @@ slashes or `*`); the encoder replaces anything else with a space. Whitespace ins
 pasted code is ignored, and unknown flag bits are an error. A ten-second trial or an
 undo doesn't install (`Engine.apply(install:)` defaults to `recordHistory`).
 
+In the app (written on Linux, not yet compiled): clicking an installed card in the Store
+applies it; the Store's trial banner offers Revert / Keep and Install. A refused Remove is
+disabled with `Engine.removeRefusal`'s reason as its tooltip. The + card is reachable with
+the picker's arrow keys (it's the last tile; Return opens the Store).
+
 Themes whose `colors.toml` lacks some of the 22 keys use utheme's resolved palette
 (Palette.swift already fills cursor/selection/color0–15), so every theme has a code.
 
