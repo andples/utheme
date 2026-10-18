@@ -121,10 +121,11 @@ let usage = """
 utheme \(version): one theme, everywhere on your Mac.
 
 USAGE
-  utheme list [--dark|--light] [--json]   themes you can use
-  utheme set <theme> [--only a,b] [-n]    switch theme (-n: dry run, show the plan)
+  utheme list [--all] [--dark|--light] [--json]
+                                          installed themes (--all: every theme, marked)
+  utheme set <theme> [--only a,b] [-n]    switch theme, installing it (-n: dry run, show the plan)
   utheme current [--json]                 the current theme
-  utheme next | prev                      cycle themes (favourites first, if any)
+  utheme next | prev                      cycle installed themes (favourites, if 2 or more)
   utheme undo                             back to the previous theme
   utheme auto                             pick the light or dark theme for the current appearance
   utheme show <theme>                     palette and a preview
@@ -140,7 +141,12 @@ USAGE
 
   utheme new --accent '#89b4fa' [--secondary C] [--tertiary C] [--mode dark|light]
              [--intensity 0.35] [--name N] [--from-image PATH] [--apply]
-  utheme import <file|folder|git-url> [--id ID]
+  utheme store [--dark|--light] [--json]  every theme utheme has, with installed marks
+  utheme add <theme>...                   install themes (show them in the picker)
+  utheme remove <theme>...                hide built-in themes again (nothing is deleted)
+  utheme code <theme>                     print its share code, to paste anywhere
+  utheme import <code|file|folder|git-url> [--id ID]
+                                          share codes start with ut1-
   utheme export <theme> --format slack|ghostty|base16
   utheme theme-dir add|remove <path>      extra folders of themes (e.g. ~/.config/omarchy/themes)
   utheme favorite <theme> [--remove]
@@ -171,26 +177,30 @@ func run() throws -> Int32 {
         print("utheme \(version)")
 
     case "list", "ls":
-        var themes = engine.library.themes
-        if a.has("dark") { themes = themes.filter { !$0.isLight } }
-        if a.has("light") { themes = themes.filter { $0.isLight } }
-        if let q = a.positional.first { themes = engine.library.search(q).filter { themes.contains($0) } }
-        let cur = engine.state.current
-        if a.has("json") {
-            printJSON(themes.map { ["id": $0.id, "name": $0.name, "mode": $0.palette.mode, "origin": $0.origin.rawValue,
-                                    "accent": $0.palette.accent.hex, "background": $0.palette.background.hex,
-                                    "current": $0.id == cur] as [String: Any] })
-            return 0
-        }
-        let fav = Set(engine.config.favorites)
+        try listThemes(engine, a, all: a.has("all"))
+
+    case "store":
+        try listThemes(engine, a, all: true)
+        if !a.has("json") { print(dim("\nInstall with `utheme add <theme>`; try one first with `utheme show <theme>`.")) }
+
+    case "add", "install":
+        guard !a.positional.isEmpty else { throw CLIError("usage: utheme add <theme>...") }
+        let themes = try a.positional.map { try resolveTheme(engine, $0) }
+        let fresh = themes.filter { !engine.isInstalled($0) }
+        try engine.addThemes(themes.map(\.id))
         for t in themes {
-            let p = t.palette
-            let marker = t.id == cur ? paint("●", "32") : " "
-            let star = fav.contains(t.id) ? "★" : " "
-            let chips = p.swatches.map { swatch($0, width: 1) }.joined()
-            print("\(marker)\(star) \(swatch(p.background))\(chips) \(t.name.padding(toLength: 22, withPad: " ", startingAt: 0)) \(dim(t.id)) \(dim(p.mode))\(t.origin == .user ? dim(" · yours") : "")")
+            print("\(statusMark(.ok)) \(t.name)" + dim(fresh.contains(t) ? " installed" : " was already installed"))
         }
-        for p in engine.library.problems { print(paint("! ", "33") + p) }
+
+    case "remove":
+        guard !a.positional.isEmpty else { throw CLIError("usage: utheme remove <theme>...") }
+        let themes = try a.positional.map { try resolveTheme(engine, $0) }
+        try engine.removeThemes(themes.map(\.id))
+        for t in themes { print("\(statusMark(.ok)) \(t.name)" + dim(" removed from the picker; `utheme add \(t.id)` brings it back")) }
+
+    case "code", "share":
+        let t = try resolveTheme(engine, a.positional.joined(separator: " "))
+        print(ShareCode.encode(t))
 
     case "current":
         guard let t = engine.currentTheme else { print("no theme applied yet"); return 1 }
@@ -212,12 +222,9 @@ func run() throws -> Int32 {
         return r.failures.isEmpty ? 0 : 2
 
     case "next", "prev":
-        let favs = engine.config.favorites.compactMap { engine.library.theme($0) }
-        let ring = favs.count >= 2 ? favs : engine.library.themes
-        guard !ring.isEmpty else { throw CLIError("no themes") }
-        let idx = ring.firstIndex { $0.id == engine.state.current } ?? -1
-        let step = cmd == "next" ? 1 : -1
-        let next = ring[((idx + step) % ring.count + ring.count) % ring.count]
+        guard let next = engine.cycleTarget(cmd == "next" ? 1 : -1) else {
+            throw CLIError("no installed themes; see `utheme store`")
+        }
         printReport(try engine.apply(next.id))
 
     case "undo":
@@ -344,10 +351,15 @@ func run() throws -> Int32 {
         if a.has("apply") { printReport(try engine.apply(id)) }
 
     case "import":
-        guard let src = a.positional.first else { throw CLIError("usage: utheme import <file|folder|git-url>") }
-        let r = try Importer.importTheme(src, paths: engine.paths, system: engine.system, id: a.flag("id"))
-        print("\(statusMark(.ok)) imported \(r.name) as \(r.id)")
+        guard let src = a.positional.first else { throw CLIError("usage: utheme import <code|file|folder|git-url>") }
+        let r = try engine.importTheme(src, id: a.flag("id"))
+        if r.existed {
+            print("\(statusMark(.ok)) you already have \(r.theme.name) (\(r.theme.id)); it's installed")
+        } else {
+            print("\(statusMark(.ok)) imported \(r.theme.name) as \(r.theme.id)")
+        }
         if !r.dropped.isEmpty { print(dim("  left out for safety: \(r.dropped.joined(separator: ", "))")) }
+        if !r.existed { showTheme(r.theme) }
 
     case "export":
         let t = try resolveTheme(engine, a.positional.joined(separator: " "))
@@ -379,6 +391,33 @@ func run() throws -> Int32 {
         throw CLIError("unknown command “\(cmd)”; see `utheme help`")
     }
     return 0
+}
+
+/// `list` (installed themes, or every theme with `all`) and `store`.
+func listThemes(_ engine: Engine, _ a: Args, all: Bool) throws {
+    var themes = all ? engine.catalog : engine.installedThemes
+    if a.has("dark") { themes = themes.filter { !$0.isLight } }
+    if a.has("light") { themes = themes.filter { $0.isLight } }
+    if let q = a.positional.first { themes = engine.library.search(q).filter { themes.contains($0) } }
+    let cur = engine.state.current
+    let installed = Set(engine.installedThemes.map(\.id))
+    if a.has("json") {
+        printJSON(themes.map { ["id": $0.id, "name": $0.name, "mode": $0.palette.mode, "origin": $0.origin.rawValue,
+                                "accent": $0.palette.accent.hex, "background": $0.palette.background.hex,
+                                "current": $0.id == cur, "installed": installed.contains($0.id)] as [String: Any] })
+        return
+    }
+    let fav = Set(engine.config.favorites)
+    for t in themes {
+        let p = t.palette
+        let marker = t.id == cur ? paint("●", "32") : " "
+        let star = fav.contains(t.id) ? "★" : " "
+        let inst = all ? (installed.contains(t.id) ? paint("✓ ", "32") : dim("· ")) : ""
+        let chips = p.swatches.map { swatch($0, width: 1) }.joined()
+        print("\(marker)\(star) \(inst)\(swatch(p.background))\(chips) \(t.name.padding(toLength: 22, withPad: " ", startingAt: 0)) \(dim(t.id)) \(dim(p.mode))\(t.origin == .user ? dim(" · yours") : "")")
+    }
+    if all { print(dim("\n✓ installed (in the picker)   · not installed")) }
+    for p in engine.library.problems { print(paint("! ", "33") + p) }
 }
 
 func resolveTheme(_ e: Engine, _ q: String) throws -> Theme {
