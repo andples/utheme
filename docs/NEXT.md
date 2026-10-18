@@ -7,8 +7,8 @@ what to do next, in order. CLAUDE.md has the rules; this is the to-do list.
 
 | | State |
 |---|---|
-| **ttyp** (andples/tui-type) | **v2.7.0 released** (GitHub, Homebrew, crates.io): follows utheme live on macOS. `main` also has an **unreleased speed-up** (a12261f): recolour ~15 ms instead of ~400 ms, re-follow after a reinstall ~25 ms, idle wake 1/s instead of 5/s. |
-| **ctui** (andples/ctui) | **v0.2.0 released** (GitHub, Homebrew, crates.io): same feature, plus `:theme utheme` works without the static file. `master` has the same **unreleased speed-up** (243559d). |
+| **ttyp** (andples/tui-type) | **v2.7.0 released** (GitHub, Homebrew, crates.io): follows utheme live on macOS. `main` also has an speed-up, **released as 2.7.1**: recolour ~15 ms instead of ~400 ms, re-follow after a reinstall ~25 ms, idle wake 1/s instead of 5/s. |
+| **ctui** (andples/ctui) | **v0.2.0 released** (GitHub, Homebrew, crates.io): same feature, plus `:theme utheme` works without the static file. `master` has the same speed-up, **released as 0.2.1**. |
 | **utheme** (private) | Client protocol settled (CLIENT-PROTOCOL.md, ca0f88b). **Colour styles** (DESIGN §12): Claude Code uses the terminal palette so Ghostty recolours its scrollback. **Theme store + share codes** (STORE.md): engine and CLI tested on Linux; **the app side has never been compiled**. |
 
 `src/utheme_client.rs` and `scripts/utheme-e2e.sh` are byte-identical in ttyp and ctui;
@@ -25,9 +25,8 @@ change both together.
    - `utheme favorite` on a theme that isn't installed. [Install it.]
    - Removing a theme that auto mode uses as `dark_theme`/`light_theme` (auto mode
      silently installs it again). [Refuse, and say why.]
-3. **Release the ttyp/ctui speed-ups** as ttyp 2.7.1 and ctui 0.2.1, once the owner says go
-   (each repo's `scripts/release.sh patch`, pipe `y`; then `cargo publish`; ttyp-core is
-   unchanged).
+3. ~~Release the ttyp/ctui speed-ups.~~ **Done 2026-10-18:** ttyp 2.7.1 and ctui 0.2.1 on
+   GitHub, Homebrew and crates.io.
 4. ~~Look into the 3 SafetyTests that fail on Linux.~~ **Done 2026-10-18:** Linux
    Foundation's `components(separatedBy: "\n")` can't split inside a `"\r\n"` grapheme
    (macOS can), so CRLF files were one long "line" on Linux. All line handling now goes
