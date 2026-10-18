@@ -103,7 +103,7 @@ open.
 | xcode (experimental) | After restarting Xcode, the "utheme" theme is selected | `.xccolortheme` + defaults |
 | tmux | Status bar recolours in running sessions | `tmux source-file` |
 | btop | Running btop recolours | SIGUSR2 (documented, 1.3.1+). Known upstream crash if signalled right after btop starts; note whether it happens |
-| claude-code | Claude Code retints | `~/.claude/themes/utheme.json` + `"theme": "custom:utheme"` |
+| claude-code | Claude Code retints, **including the scrollback** (default `palette` style): scroll up after a switch; text is readable in a light theme too. `utheme style claude-code exact` then switch: exact colours, scrollback keeps the old ones. **VERIFY** the Palette/Exact picker under Settings → Integrations → Claude Code (written on Linux, never compiled) | `~/.claude/themes/utheme.json` (base `dark-ansi`/`light-ansi` + `ansi:` overrides) + `"theme": "custom:utheme"` |
 | ctui / ttyp | Theme "utheme" in their configs | **VERIFY**: on macOS their config dir is `~/Library/Application Support/<name>`. Check it picks the right one |
 | jankyborders / sketchybar | Colours update if installed | command reloads |
 | obsidian | Each vault gets a "utheme" theme, selected | `obsidian.json` vault discovery on macOS |

@@ -20,6 +20,9 @@ public struct Config: Sendable, Equatable {
     public var hotkey = "ctrl+opt+cmd+t"
     /// Per-adapter reload timeout in seconds.
     public var reloadTimeout = 3.0
+    /// Adapter id → colour style, for integrations that offer more than one
+    /// (`AdapterInfo.styles`). Missing or unknown means the adapter's default.
+    public var styles: [String: String] = [:]
 
     public init() {}
 
@@ -43,6 +46,9 @@ public struct Config: Sendable, Equatable {
         c.favorites = t["favorites"]?.stringArray ?? []
         c.hotkey = t["hotkey"]?.string ?? "ctrl+opt+cmd+t"
         c.reloadTimeout = t["reload_timeout"]?.double ?? 3.0
+        if let st = t["styles"]?.table {
+            for (k, v) in st { if let s = v.string { c.styles[k] = s } }
+        }
         return c
     }
 
@@ -69,6 +75,10 @@ public struct Config: Sendable, Equatable {
         s += "reload_timeout = \(reloadTimeout)\n"
         s += "\n# Integrations. Turn on with `utheme enable <id>` or in the app.\n[adapters]\n"
         for k in adapters.keys.sorted() { s += "\(k) = \(adapters[k]!)\n" }
+        if !styles.isEmpty {
+            s += "\n# Colour style per integration, for those that offer a choice. `utheme style <id>` lists them.\n[styles]\n"
+            for k in styles.keys.sorted() { s += "\(k) = \(TOML.quote(styles[k]!))\n" }
+        }
         return s
     }
 
@@ -77,4 +87,12 @@ public struct Config: Sendable, Equatable {
     }
 
     public func isEnabled(_ id: String) -> Bool { adapters[id] ?? false }
+
+    /// The colour style `info`'s integration uses: the configured one if it offers it,
+    /// else its default. Nil for integrations without styles.
+    public func style(for info: AdapterInfo) -> String? {
+        guard let first = info.styles.first else { return nil }
+        if let s = styles[info.id], info.styles.contains(where: { $0.id == s }) { return s }
+        return first.id
+    }
 }

@@ -12,6 +12,9 @@ import Foundation
 /// - `{{ key_hex }}` (`#rrggbb` normalised), `{{ key_json }}` (a JSON string literal)
 /// - dotted context keys: `{{ native.vscode.theme }}`, `{{ theme.name }}`, `{{ paths.current }}`
 /// - `{{#if key}} … {{else}} … {{/if}}` (nestable; true when the key is non-empty)
+/// - `{{ ansi key }}` ("ansi:blue"): the terminal palette slot nearest the colour, among
+///   the coloured slots utheme's terminal integrations set (1–6, 9–14). For apps whose
+///   colours should follow the terminal palette (the `palette` style, DESIGN §12).
 public struct TemplateRenderer: Sendable {
     public var palette: Palette
     /// Extra values: theme metadata, native names, paths. Dotted keys.
@@ -56,6 +59,10 @@ public struct TemplateRenderer: Sendable {
         }
         // Function calls: whitespace-tolerant, like Omarchy's grep -E.
         let parts = body.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+        if parts.count == 2, parts[0] == "ansi" {
+            guard let v = palette.values[parts[1]], let c = RGB(hex: v) else { return nil }
+            return "ansi:" + nearestSlot(c)
+        }
         if parts.count == 4, ["mix", "mix_strip", "mix_rgb"].contains(parts[0]) {
             guard let a = palette.values[parts[1]], let b = palette.values[parts[2]],
                   Self.isHex6(a), Self.isHex6(b),
@@ -69,6 +76,27 @@ public struct TemplateRenderer: Sendable {
             }
         }
         return nil
+    }
+
+    /// Coloured terminal palette slots: their name in apps (Claude Code's `ansi:` names),
+    /// and the palette key utheme's terminal integrations put in them (ghostty.conf.tpl).
+    static let paletteSlots: [(name: String, key: String)] = [
+        ("red", "red"), ("green", "green"), ("yellow", "yellow"), ("blue", "blue"),
+        ("magenta", "magenta"), ("cyan", "cyan"),
+        ("redBright", "bright_red"), ("greenBright", "bright_green"), ("yellowBright", "bright_yellow"),
+        ("blueBright", "bright_blue"), ("magentaBright", "bright_magenta"), ("cyanBright", "bright_cyan"),
+    ]
+
+    /// The slot whose colour is perceptually closest to `c`; the first on a tie, so an
+    /// exact match on a normal colour wins over its bright twin.
+    func nearestSlot(_ c: RGB) -> String {
+        var best = ("blue", Double.infinity)
+        for s in Self.paletteSlots {
+            guard let v = palette.values[s.key], let slot = RGB(hex: v) else { continue }
+            let d = c.distance(to: slot)
+            if d < best.1 { best = (s.name, d) }
+        }
+        return best.0
     }
 
     static let suffixes: [(String, (String) -> String?)] = [

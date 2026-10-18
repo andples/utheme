@@ -8,9 +8,27 @@ summary = "A custom theme in ~/.claude/themes. Running sessions retint automatic
 binaries = ["claude"]
 paths = ["~/.claude"]
 
+# Claude Code prints into the terminal's scrollback, where colours stay as they were
+# drawn. Palette colours are redrawn by the terminal on a switch; exact ones aren't.
+# DESIGN §12, "Scrollback keeps old colours".
+[[style]]
+id = "palette"
+default = true
+summary = "The terminal's 16 colours: a switch recolours the whole session, scrollback included. Accents snap to the nearest palette colour."
+
+[[style]]
+id = "exact"
+summary = "The theme's exact colours and blends (Omarchy's theme). Text already in the scrollback keeps the old theme's colours."
+
+[[file]]
+template = "claude-palette.json.tpl"
+output = "claude.json"
+style = "palette"
+
 [[file]]
 template = "claude.json.tpl"
 output = "claude.json"
+style = "exact"
 
 [[copy]]
 source = "claude.json"

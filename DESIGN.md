@@ -531,3 +531,35 @@ publishing need an explicit go-ahead.
   `MenuBarExtra`, so the global hotkey can toggle it and right-click can show a menu.
 - **In Auto mode, picking a theme sets the preference for its mode**, and it only
   applies right away if it matches the current appearance.
+- **Scrollback keeps old colours, so some integrations offer colour styles** (decided
+  2026-10-18, after Claude Code in Ghostty showed old-theme colours above the visible
+  screen). *The problem:* an app that prints into the terminal (rather than taking over
+  the whole screen) leaves its text in the scrollback with the colours it was drawn in.
+  Exact RGB colours stay as they were forever, because the app can't repaint the
+  scrollback. Colours that name a palette slot (the 16 ANSI colours, default fg/bg) are
+  looked up again by the terminal, so they follow a switch, scrollback included.
+  *The decision:* an integration may declare **colour styles** (`[[style]]` in its
+  adapter.toml), and the user picks one per integration (`utheme style <id> <style>`,
+  stored under `[styles]` in config.toml; a nested, per-tool setting). The usual pair is
+  `palette` (refer to the terminal's colours; history recolours; colours limited to the
+  16 slots, accents snap to the nearest one with `{{ ansi key }}`) and `exact` (the
+  theme's own RGB and blends; history keeps the old colours). [[file]] entries can be
+  limited to one style (`style = "palette"`), and templates see `{{ style }}` and
+  `{{#if style.<id>}}`. Vendored Omarchy templates stay untouched as the `exact` style,
+  so parity holds.
+  - **Claude Code** is the first: `palette` is the default (base `dark-ansi`/`light-ansi`
+    plus overrides that use utheme's slot meanings: 0 background, 7 foreground,
+    8 muted, 15 bright foreground, so light themes keep readable text; the stock
+    `light-ansi` would put text on slot 0, which utheme makes the background). Still
+    RGB in either style: Claude Code's syntax highlighting in code and diffs.
+  - **May need the same treatment later** (any tool whose output stays in the
+    scrollback with RGB colours): the shell integration's bat and delta when a theme
+    names a native bat theme (`BAT_THEME=ansi` already follows the palette), glow,
+    prompts or `LS_COLORS`/eza colours with hex values, and other inline TUIs. Add
+    styles to those adapters when someone notices it. Full-screen apps (Neovim, Helix,
+    btop, ttyp, ctui) repaint everything on a switch and don't need styles.
+  - **Considered and not done:** keep exact colours *and* recolour history by putting
+    them in spare 256-colour slots (`ansi256(N)`, which Claude Code accepts) and having
+    the terminal adapters set `palette = N=…`. That would change those slots for every
+    other program, only works in terminals utheme configures, and ties two
+    integrations together. Revisit if `palette` looks too coarse.

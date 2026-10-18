@@ -161,8 +161,25 @@ struct IntegrationsPane: View {
             if let m = s.info.manualSteps {
                 Text(m).font(.caption).textSelection(.enabled)
             }
+            if s.info.styles.count > 1 { styles(s) }
         }
         .padding(.leading, 18)
+    }
+
+    /// Colour styles (DESIGN §12): e.g. palette colours that recolour the scrollback, or exact ones.
+    private func styles(_ s: AdapterStatus) -> some View {
+        let chosen = model.config.style(for: s.info) ?? ""
+        return VStack(alignment: .leading, spacing: 2) {
+            Picker("Colours", selection: Binding(get: { chosen }, set: { model.setStyle(s.id, $0) })) {
+                ForEach(s.info.styles, id: \.id) { st in Text(st.id.capitalized).tag(st.id) }
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            if let st = s.info.styles.first(where: { $0.id == chosen }) {
+                Text(st.summary).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.top, 4)
     }
 
     private func badge(_ text: String, _ color: Color) -> some View {

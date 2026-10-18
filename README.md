@@ -60,7 +60,15 @@ utheme doctor --fix
 utheme new --accent '#ff6b9d' --name "Hot Pink" --apply
 utheme import https://github.com/someone/omarchy-sunset-theme
 utheme theme-dir add ~/.config/omarchy/themes
+utheme style claude-code       # colour styles an integration offers
+utheme style claude-code exact
 ```
+
+**Colour styles.** Text an app has already printed stays in your terminal's
+scrollback in the colours it was drawn in. Some integrations can draw with your
+terminal's palette instead, so a switch recolours the scrollback too. Claude Code
+does this by default (`palette`); `utheme style claude-code exact` uses the theme's
+exact colours instead, at the cost of the scrollback keeping the old ones.
 
 ## Files
 

@@ -602,6 +602,25 @@ public final class Engine: @unchecked Sendable {
         return conflicts
     }
 
+    /// Chooses the colour style of an integration that offers several (`AdapterInfo.styles`)
+    /// and, if it's on, re-applies the current theme to it. Only config.toml is written.
+    public func setStyle(_ id: String, _ style: String) throws {
+        guard let a = adapter(id) else { throw UThemeError.notFound("no integration “\(id)”") }
+        guard !a.info.styles.isEmpty else { throw UThemeError.invalid("\(a.info.name) has no colour styles") }
+        guard a.info.styles.contains(where: { $0.id == style }) else {
+            throw UThemeError.invalid("\(a.info.name) has no style “\(style)”; choose " + a.info.styles.map(\.id).joined(separator: " or "))
+        }
+        try withLock {
+            var c = (try? Config.load(paths)) ?? config
+            c.styles[id] = style
+            try c.save(paths)
+            config = c
+        }
+        if config.isEnabled(id), let cur = currentTheme {
+            try apply(cur.id, only: [id], recordHistory: false)
+        }
+    }
+
     func backupsDir(_ id: String) -> URL { paths.stateDir.appendingPathComponent("backups/\(id)") }
 
     func backup(_ file: URL, _ id: String) throws {

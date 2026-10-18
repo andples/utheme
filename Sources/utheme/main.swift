@@ -133,6 +133,8 @@ USAGE
   utheme adapters [--json]                integrations and their state
   utheme enable <id>... [-y]              turn on (shows the exact edits first)
   utheme disable <id>...                  turn off and put files back as they were
+  utheme style <id> [<style>]             an integration's colour styles, or choose one
+                                          (e.g. claude-code: palette | exact)
   utheme doctor [--fix]                   check everything; --fix repairs it
   utheme clients [--json]                 running apps that follow utheme live (macOS)
 
@@ -242,7 +244,8 @@ func run() throws -> Int32 {
             printJSON(statuses.map { s -> [String: Any] in
                 ["id": s.id, "name": s.info.name, "category": s.info.category.rawValue, "tier": s.info.tier.rawValue,
                  "enabled": s.enabled, "installed": s.installed, "experimental": s.info.experimental,
-                 "last": s.lastResult?.status.rawValue ?? "", "message": s.lastResult?.message ?? ""]
+                 "last": s.lastResult?.status.rawValue ?? "", "message": s.lastResult?.message ?? "",
+                 "style": engine.config.style(for: s.info) ?? ""]
             })
             return 0
         }
@@ -256,7 +259,8 @@ func run() throws -> Int32 {
             let inst = s.installed ? "" : dim(" (not installed)")
             let exp = s.info.experimental ? paint(" experimental", "35") : ""
             let last = s.lastResult.map { " " + statusMark($0.status) } ?? ""
-            print("  \(state) \(s.id.padding(toLength: 18, withPad: " ", startingAt: 0)) \(s.info.name)\(inst)\(exp)\(last)")
+            let style = engine.config.style(for: s.info).map { dim(" (style: \($0))") } ?? ""
+            print("  \(state) \(s.id.padding(toLength: 18, withPad: " ", startingAt: 0)) \(s.info.name)\(style)\(inst)\(exp)\(last)")
             if let m = s.lastResult?.message, s.enabled { print(dim("        \(m)")) }
         }
         for p in engine.adapterProblems { print(paint("! ", "33") + p) }
@@ -264,6 +268,25 @@ func run() throws -> Int32 {
     case "enable":
         guard !a.positional.isEmpty else { throw CLIError("usage: utheme enable <id>...") }
         for id in a.positional { try enableOne(engine, id, yes: a.has("yes")) }
+
+    case "style":
+        guard let id = a.positional.first, a.positional.count <= 2 else {
+            throw CLIError("usage: utheme style <id> [<style>]")
+        }
+        guard let ad = engine.adapter(id) else { throw CLIError("no integration “\(id)”") }
+        if a.positional.count == 2 {
+            try engine.setStyle(id, a.positional[1])
+            let applied = engine.config.isEnabled(id) ? "; applied" : "; used once it's enabled"
+            print("\(statusMark(.ok)) \(ad.info.name): \(a.positional[1])\(applied)")
+        } else if ad.info.styles.isEmpty {
+            print(dim("\(ad.info.name) has a single colour style."))
+        } else {
+            let chosen = engine.config.style(for: ad.info)
+            for s in ad.info.styles {
+                let mark = s.id == chosen ? paint("● ", "32") : "  "
+                print("\(mark)\(s.id.padding(toLength: 9, withPad: " ", startingAt: 0)) \(dim(s.summary))")
+            }
+        }
 
     case "disable":
         guard !a.positional.isEmpty else { throw CLIError("usage: utheme disable <id>...") }

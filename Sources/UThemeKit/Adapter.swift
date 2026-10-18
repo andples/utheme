@@ -40,6 +40,22 @@ public struct AdapterInfo: Sendable, Identifiable, Equatable {
     public var manualSteps: String?
     /// Experimental adapters are listed separately and never pre-selected.
     public var experimental: Bool
+    /// Colour styles the integration offers (`[[style]]` in its manifest), the default
+    /// first. Empty for most. See DESIGN §12, "Scrollback keeps old colours".
+    public var styles: [AdapterStyle] = []
+}
+
+/// One way an integration can colour its app, e.g. `palette` (refer to the terminal's
+/// 16 colours, so a switch recolours text already in the scrollback) or `exact`
+/// (the theme's own RGB values). Chosen per integration in `[styles]` in config.toml.
+public struct AdapterStyle: Sendable, Equatable {
+    public var id: String
+    public var summary: String
+
+    public init(id: String, summary: String) {
+        self.id = id
+        self.summary = summary
+    }
 }
 
 public enum Detection: Sendable, Equatable {

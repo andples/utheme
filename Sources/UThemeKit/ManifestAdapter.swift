@@ -16,9 +16,14 @@ import Foundation
 /// binaries = ["kitty"]
 /// paths = ["~/.config/kitty"]
 ///
+/// [[style]]                     # optional colour styles; the first (or `default = true`)
+/// id = "palette"                # is the default, chosen per adapter in config [styles]
+/// summary = "Terminal palette colours; a switch recolours the scrollback too"
+///
 /// [[file]]                      # rendered into current/<output>
 /// template = "kitty.conf.tpl"
 /// output = "kitty.conf"
+/// style = "exact"               # optional: only when this colour style is chosen
 /// override = "kitty.conf"       # a theme's own file wins (sanitised by override_deny)
 /// override_deny = ['^\s*shell\b']
 ///
@@ -40,6 +45,7 @@ import Foundation
 /// ```
 /// Every string except `id` is rendered as a template against the theme,
 /// so paths and values can use `{{ native.x }}`, `{{ paths.current }}` etc.
+/// With styles, templates also see `{{ style }}` and `{{#if style.<id>}}`.
 public struct ManifestAdapter: Adapter {
     public let info: AdapterInfo
     let raw: TOMLValue
@@ -57,10 +63,22 @@ public struct ManifestAdapter: Adapter {
             summary: t["summary"]?.string ?? "",
             platforms: t["platforms"]?.stringArray ?? ["macos", "linux"],
             manualSteps: t["manual"]?.string,
-            experimental: t["experimental"]?.bool ?? false
+            experimental: t["experimental"]?.bool ?? false,
+            styles: Self.styles((t["style"]?.array ?? []).compactMap(\.table))
         )
         raw = t
         dir = directory
+    }
+
+    /// `[[style]]` entries, the default first.
+    static func styles(_ list: [[String: TOMLValue]]) -> [AdapterStyle] {
+        var out: [AdapterStyle] = []
+        for s in list {
+            guard let id = s["id"]?.string, !out.contains(where: { $0.id == id }) else { continue }
+            let style = AdapterStyle(id: id, summary: s["summary"]?.string ?? "")
+            if s["default"]?.bool == true { out.insert(style, at: 0) } else { out.append(style) }
+        }
+        return out
     }
 
     func tables(_ key: String) -> [[String: TOMLValue]] {
@@ -135,9 +153,15 @@ public struct ManifestAdapter: Adapter {
         var p = AdapterPlan()
         var r = renderer(for: theme, ctx)
         if let b = baseDir(ctx) { r.context["paths.base"] = b }
+        let style = ctx.config.style(for: info)
+        if let style {
+            r.context["style"] = style
+            r.context["style.\(style)"] = "true"
+        }
 
         for f in tables("file") {
             guard let output = f["output"]?.string else { continue }
+            if let only = f["style"]?.string, only != style { continue }
             if let ov = f["override"]?.string, theme.files.contains(ov),
                let text = try? String(contentsOf: theme.directory.appendingPathComponent(ov), encoding: .utf8) {
                 let deny = (f["override_deny"]?.stringArray ?? []).compactMap {

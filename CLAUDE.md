@@ -8,6 +8,12 @@ README.md, and the Mac verification checklist in TESTING.md.
   Mac-pass changes haven't been re-run on Linux yet (`./scripts/linux-test.sh`, needs Docker).
 - Menu bar app compiles and launches; its UI (picker, settings, maker) hasn't been checked by
   a person yet. See the results table in TESTING.md for what's verified and what's open.
+- Colour styles (2026-10-18, DESIGN §12 "Scrollback keeps old colours"): integrations can
+  offer `[[style]]`s, chosen per integration with `utheme style` / config `[styles]`.
+  Claude Code defaults to `palette` so Ghostty recolours its scrollback; `exact` is the
+  Omarchy template. Tested on Linux; the Settings picker and the Ghostty look need the Mac.
+  On Linux, 3 SafetyTests (CRLF restore, key edit keeping the rest of the line) fail on
+  main too: not caused by styles, not yet looked into.
 
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file

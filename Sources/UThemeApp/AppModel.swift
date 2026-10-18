@@ -256,6 +256,15 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Chooses an integration's colour style and re-applies it if it's on.
+    func setStyle(_ id: String, _ style: String) {
+        work({ e in try e.setStyle(id, style) }) { [weak self] r in
+            guard let self else { return }
+            if case .failure(let e) = r { self.flash("\(e)") }
+            self.reload()
+        }
+    }
+
     /// Enables several integrations, then applies a theme (onboarding).
     func enableAll(_ ids: [String], thenApply theme: Theme?, done: @escaping @MainActor ([String]) -> Void) {
         work({ e -> [String] in
