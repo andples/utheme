@@ -27,6 +27,12 @@ final class AppModel: ObservableObject {
     @Published private(set) var results: [AdapterResult] = []
     @Published private(set) var history: [String] = []
     @Published private(set) var applyingID: String?
+    /// Built-in themes installed from the store (docs/STORE.md); user themes are always installed.
+    @Published private(set) var installedIDs: Set<String> = []
+    /// Why Remove is refused, by theme id (the current theme, the user's own themes).
+    @Published private(set) var removeRefusals: [String: String] = [:]
+    /// Set to switch an open Settings window to a tab (the picker's + card); cleared once used.
+    @Published var settingsTabRequest: SettingsView.Tab?
     @Published var message: String?
     @Published var hovered: Theme?
     @Published var trial: Trial?
@@ -42,7 +48,9 @@ final class AppModel: ObservableObject {
 
     var busy: Bool { applyingID != nil }
     var currentTheme: Theme? { themes.first { $0.id == currentID } }
-    var favorites: [Theme] { config.favorites.compactMap { id in themes.first { $0.id == id } } }
+    /// The themes the picker shows: user themes, and built-ins once installed.
+    var installedThemes: [Theme] { themes.filter { isInstalled($0) } }
+    var favorites: [Theme] { config.favorites.compactMap { id in themes.first { $0.id == id && isInstalled($0) } } }
     var canUndo: Bool { history.count >= 2 }
     var enabledStatuses: [AdapterStatus] { statuses.filter(\.enabled) }
 
@@ -50,6 +58,8 @@ final class AppModel: ObservableObject {
     var needsOnboarding: Bool { currentID == nil && !config.adapters.values.contains(true) }
 
     func theme(_ id: String?) -> Theme? { id.flatMap { i in themes.first { $0.id == i } } }
+
+    func isInstalled(_ t: Theme) -> Bool { t.origin == .user || installedIDs.contains(t.id) }
 
     // MARK: - plumbing
 
@@ -62,28 +72,54 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// The engine's store state, read on the worker.
+    private struct StoreSnapshot: Sendable {
+        var config: Config
+        var installed: Set<String>
+        var refusals: [String: String]
+    }
+
+    /// Call on the worker only.
+    private nonisolated static func snapshot(_ e: Engine) -> StoreSnapshot {
+        let current = e.state.current
+        var refusals: [String: String] = [:]
+        // Only the current theme and user themes can be refused, so ask about those alone.
+        for t in e.library.themes where t.origin == .user || t.id == current {
+            if let why = e.removeRefusal(t) { refusals[t.id] = why }
+        }
+        return StoreSnapshot(config: e.config, installed: Set(e.installedIDs), refusals: refusals)
+    }
+
+    private func use(_ s: StoreSnapshot) {
+        if config != s.config { config = s.config }
+        installedIDs = s.installed
+        removeRefusals = s.refusals
+    }
+
     /// Re-reads config, themes and integration status.
     func reload() {
-        work({ e -> (Config, [Theme], UThemeKit.State, [AdapterStatus]) in
+        work({ e -> ([Theme], UThemeKit.State, [AdapterStatus], StoreSnapshot) in
             e.reload()
-            return (e.config, e.library.themes, e.state, e.statuses())
+            return (e.library.themes, e.state, e.statuses(), Self.snapshot(e))
         }) { [weak self] r in
-            guard let self, case .success(let (c, t, s, st)) = r else { return }
-            self.config = c
+            guard let self, case .success(let (t, s, st, snap)) = r else { return }
             self.themes = t
             self.currentID = s.current
             self.results = s.results
             self.history = s.history
             self.statuses = st
+            self.use(snap)
         }
     }
 
+    /// After a switch: statuses, history, and the installed set (using a theme installs it).
     func refreshStatuses() {
-        work({ e in (e.statuses(), e.state) }) { [weak self] r in
-            guard let self, case .success(let (st, s)) = r else { return }
+        work({ e in (e.statuses(), e.state, Self.snapshot(e)) }) { [weak self] r in
+            guard let self, case .success(let (st, s, snap)) = r else { return }
             self.statuses = st
             self.results = s.results
             self.history = s.history
+            self.use(snap)
         }
     }
 
@@ -148,11 +184,12 @@ final class AppModel: ObservableObject {
         work({ e in try e.undo() }) { [weak self] r in self?.finish(r) }
     }
 
+    /// Next (1) or previous (-1) theme: around the installed favourites, else every installed theme.
     func next(_ step: Int) {
-        let ring = favorites.count >= 2 ? favorites : themes
-        guard !ring.isEmpty else { return }
-        let idx = ring.firstIndex { $0.id == currentID } ?? -1
-        apply(ring[((idx + step) % ring.count + ring.count) % ring.count])
+        work({ e in e.cycleTarget(step) }) { [weak self] r in
+            guard let self, case .success(let t?) = r else { return }
+            self.apply(t)
+        }
     }
 
     // MARK: - trial (⌥-click)
@@ -209,15 +246,16 @@ final class AppModel: ObservableObject {
     // MARK: - config
 
     func updateConfig(_ change: @escaping @Sendable (inout Config) -> Void) {
-        work({ e -> (Config, [Theme]) in
+        work({ e -> (Config, [Theme], StoreSnapshot) in
             try e.updateConfig(change)
-            return (e.config, e.library.themes)
+            return (e.config, e.library.themes, Self.snapshot(e))
         }) { [weak self] r in
             guard let self else { return }
             switch r {
-            case .success(let (c, t)):
+            case .success(let (c, t, snap)):
                 self.config = c
                 self.themes = t
+                self.use(snap)
                 AppDelegate.shared?.configChanged()
             case .failure(let e): self.flash("Couldn't save settings: \(e)")
             }
@@ -301,28 +339,86 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: - store (docs/STORE.md)
+
+    /// Shows a built-in theme in the picker. Instant; only config.toml is written.
+    func install(_ id: String) {
+        work({ e -> (Theme?, StoreSnapshot) in
+            let t = try e.addThemes([id]).first
+            return (t, Self.snapshot(e))
+        }) { [weak self] r in
+            guard let self else { return }
+            switch r {
+            case .success(let (t, snap)):
+                self.use(snap)
+                if let t { self.flash("Installed \(t.name)") }
+            case .failure(let e): self.flash("Couldn't install: \(e)")
+            }
+        }
+    }
+
+    /// Hides a built-in theme from the picker again (nothing is deleted) and unfavourites it.
+    func remove(_ id: String) {
+        work({ e -> (Theme?, StoreSnapshot) in
+            let t = try e.removeThemes([id]).first
+            return (t, Self.snapshot(e))
+        }) { [weak self] r in
+            guard let self else { return }
+            switch r {
+            case .success(let (t, snap)):
+                self.use(snap)
+                if let t { self.flash("Removed \(t.name) from the picker") }
+            case .failure(let e): self.flash("\(e)")
+            }
+        }
+    }
+
+    /// The theme's share code (`ut1-…`), from its resolved palette.
+    func shareCode(for theme: Theme) -> String { ShareCode.encode(theme) }
+
+    func copy(_ text: String, note: String = "Copied to the clipboard") {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        flash(note)
+    }
+
+    func copyShareCode(_ theme: Theme) {
+        copy(shareCode(for: theme), note: "Copied the share code for \(theme.name)")
+    }
+
     // MARK: - themes
 
-    func importTheme(_ source: String) {
-        work({ e in try Importer.importTheme(source, paths: e.paths, system: e.system) }) { [weak self] r in
+    /// Imports a share code, file, folder or git URL (installing the theme), then reloads.
+    func importTheme(_ source: String,
+                     done: (@MainActor (Result<Engine.ImportedTheme, Error>) -> Void)? = nil) {
+        let src = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        work({ e in try e.importTheme(src) }) { [weak self] r in
             switch r {
             case .success(let res):
-                self?.flash("Imported \(res.name)" + (res.dropped.isEmpty ? "" : " (left out for safety: \(res.dropped.joined(separator: ", ")))"))
+                if res.existed {
+                    self?.flash("You already have \(res.theme.name); it's in the picker")
+                } else {
+                    self?.flash("Imported \(res.theme.name)" + (res.dropped.isEmpty ? "" : " (left out for safety: \(res.dropped.joined(separator: ", ")))"))
+                }
             case .failure(let e): self?.flash("Import failed: \(e)")
             }
+            done?(r)
             self?.reload()
         }
     }
 
-    func saveRecipe(_ recipe: ThemeRecipe, apply: Bool) {
-        work({ e -> String in
+    /// Saves a maker recipe as one of the user's themes; `done` gets its share code.
+    func saveRecipe(_ recipe: ThemeRecipe, apply: Bool, done: (@MainActor (String) -> Void)? = nil) {
+        work({ e -> String? in
             let id = try ThemeGenerator.save(recipe, paths: e.paths)
             e.reload()
             if apply { try e.apply(id) }
-            return id
+            return e.library.themes.first { $0.id == id }.map { ShareCode.encode($0) }
         }) { [weak self] r in
             switch r {
-            case .success: self?.flash("Saved “\(recipe.name)”")
+            case .success(let code):
+                self?.flash("Saved “\(recipe.name)”")
+                if let code { done?(code) }
             case .failure(let e): self?.flash("Couldn't save: \(e)")
             }
             self?.reload()
