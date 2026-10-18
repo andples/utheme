@@ -16,7 +16,9 @@ README.md, and the Mac verification checklist in TESTING.md.
   main too: not caused by styles, not yet looked into.
 - Theme store and share codes (2026-10-18, docs/STORE.md): engine and CLI done and tested
   on Linux (`installed` in config.toml, `utheme store/add/remove/code`, `ut1-` codes in
-  `utheme import`, StoreTests). The app side (+ card, Store tab, Copy share code) is next.
+  `utheme import`, StoreTests). App side written on Linux, never compiled: picker shows
+  installed themes + a "Get themes" card, Settings → Store tab (install/remove/try, Import
+  code… with a live preview), Copy Share Code, maker shows the code. TESTING.md §6b.
 
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file
