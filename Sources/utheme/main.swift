@@ -168,6 +168,11 @@ func run() throws -> Int32 {
                                 "from-image", "id", "format"])
     if a.has("help") { print(usage); return 0 }
     let engine = Engine()
+    #if os(macOS)
+    // Light/dark and accent changes held back during fast switching are applied by a
+    // short-lived `utheme settle` once the switching stops (Engine.systemWide).
+    engine.scheduleSettle = { _ in spawnSettle() }
+    #endif
 
     switch cmd {
     case "help", "--help", "-h":
@@ -382,6 +387,9 @@ func run() throws -> Int32 {
         }
         print("favourites: \(engine.config.favorites.joined(separator: ", "))")
 
+    case "settle":  // internal: see Engine.settle
+        while let wait = try engine.settle() { Thread.sleep(forTimeInterval: wait + 0.05) }
+
     case "uninstall":
         guard confirm("Undo every integration and delete utheme's generated files?", assumeYes: a.has("yes")) else { return 1 }
         try engine.uninstall(removeConfig: a.has("all"))
@@ -391,6 +399,18 @@ func run() throws -> Int32 {
         throw CLIError("unknown command “\(cmd)”; see `utheme help`")
     }
     return 0
+}
+
+/// Starts `utheme settle` in the background; it outlives this process.
+func spawnSettle() {
+    guard let exe = Bundle.main.executableURL else { return }
+    let p = Process()
+    p.executableURL = exe
+    p.arguments = ["settle"]
+    p.standardInput = FileHandle.nullDevice
+    p.standardOutput = FileHandle.nullDevice
+    p.standardError = FileHandle.nullDevice
+    try? p.run()
 }
 
 /// `list` (installed themes, or every theme with `all`) and `store`.

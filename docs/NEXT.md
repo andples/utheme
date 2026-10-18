@@ -20,15 +20,24 @@ change both together.
    `swift build` may need small fixes in Sources/UThemeApp; CLAUDE.md lists the uncertain
    spots. Then TESTING.md §6b and the claude-code row (scrollback recolours in Ghostty,
    light themes readable, the Palette/Exact picker in Settings).
-2. **Two store decisions for the owner** (suggestions in brackets):
+2. **Check the Sol crash fix on the Mac.** Flipping through themes about once a second
+   crashed Sol (segfault in its appearance/accent handling). utheme now skips light/dark
+   and accent changes that wouldn't change anything, posts the accent notification only
+   when the accent changes, and while switches come less than 3 s apart
+   (`Engine.settleGap`) holds light/dark and accent back, applying them once for the
+   theme you stop on (`Engine.settle`; the CLI starts a background `utheme settle`, the
+   app uses its worker queue). To check: `swift build`, then run `utheme next` 15 times,
+   one a second, with Sol open. Sol should stay up, and light/dark and accent should
+   match the last theme about 3 s after you stop.
+3. **Two store decisions for the owner** (suggestions in brackets):
    - `utheme favorite` on a theme that isn't installed. [Install it.]
    - Removing a theme auto mode uses as `dark_theme`/`light_theme`; auto mode quietly
      installs it again. [Refuse, and say why.]
-3. **ttyp's update notice is slow to notice releases.** It checks GitHub at most once a
+4. **ttyp's update notice is slow to notice releases.** It checks GitHub at most once a
    day (`CHECK_EVERY` in `src/update.rs`), so releases close together are missed: a Mac
    on 2.7.0 showed no notice for 2.7.1. Checking on launch when the last check is over
    about an hour old would fix it. ctui has no update notice.
-4. **Colour styles for other tools**, when someone notices the same scrollback problem
+5. **Colour styles for other tools**, when someone notices the same scrollback problem
    (DESIGN §12): bat/delta with a native bat theme, glow, hex-coloured prompts or
    `LS_COLORS`.
 

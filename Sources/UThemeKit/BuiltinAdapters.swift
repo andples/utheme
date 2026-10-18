@@ -45,11 +45,14 @@ struct AppearanceAdapter: Adapter {
         let dark = (theme.meta.appearance ?? theme.palette.mode) != "light"
         p.changes.append(.custom(name: "set appearance to \(dark ? "dark" : "light")") { actx in
             // Remember the user's mode before the first change, so disable can put it back.
+            let now = MacSystem.isDarkMode(actx.system)
             let file = Self.savedURL(actx.paths)
             if !FileManager.default.fileExists(atPath: file.path) {
                 try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try? atomicWrite(MacSystem.isDarkMode(actx.system) ? "dark" : "light", to: file)
+                try? atomicWrite(now ? "dark" : "light", to: file)
             }
+            // Setting the mode it already has still makes every app redraw; skip it.
+            if now == dark { return nil }
             return MacSystem.setDarkMode(dark, actx.system)
         })
         return p

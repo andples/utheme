@@ -43,7 +43,16 @@ final class AppModel: ObservableObject {
 
     init() {
         engine = Engine()
+        let (engine, worker) = (engine, worker)
+        engine.scheduleSettle = { delay in Self.settle(engine, on: worker, after: delay) }
         reload()
+    }
+
+    /// Applies light/dark and accent once fast switching stops (Engine.systemWide).
+    nonisolated static func settle(_ engine: Engine, on queue: DispatchQueue, after delay: TimeInterval) {
+        queue.asyncAfter(deadline: .now() + delay) {
+            if let wait = try? engine.settle() { settle(engine, on: queue, after: wait) }
+        }
     }
 
     var busy: Bool { applyingID != nil }

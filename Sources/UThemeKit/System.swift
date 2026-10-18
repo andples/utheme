@@ -175,14 +175,18 @@ public enum MacSystem {
         return r.ok ? nil : r.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Posts the notification apps listen to for accent/highlight changes.
-    public static func postColorChange() {
+    /// Posts the notifications apps listen to for accent/highlight changes. Every app on the
+    /// Mac redraws for each one, so post only what changed: the accent variant notification
+    /// only when the accent itself did.
+    public static func postColorChange(accent: Bool = true) {
         #if os(macOS)
         let c = DistributedNotificationCenter.default()
         c.postNotificationName(NSNotification.Name("AppleColorPreferencesChangedNotification"), object: nil,
                                userInfo: nil, deliverImmediately: true)
-        c.postNotificationName(NSNotification.Name("AppleAquaColorVariantChanged"), object: nil,
-                               userInfo: nil, deliverImmediately: true)
+        if accent {
+            c.postNotificationName(NSNotification.Name("AppleAquaColorVariantChanged"), object: nil,
+                                   userInfo: nil, deliverImmediately: true)
+        }
         #endif
     }
 

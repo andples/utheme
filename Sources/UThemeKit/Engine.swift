@@ -54,6 +54,19 @@ public final class Engine: @unchecked Sendable {
     public private(set) var adapters: [Adapter]
     public private(set) var adapterProblems: [String] = []
     private let queue = DispatchQueue(label: "utheme.engine")
+    /// macOS-wide defaults this apply actually changed ("domain|key"), so the colour
+    /// notification goes out only when something did.
+    private var changedDefaults: Set<String> = []
+
+    /// Integrations whose change makes every app on the Mac redraw. Flipping through themes
+    /// quickly fires those redraws about once a second, which crashes some apps (Sol, the
+    /// launcher, segfaults within seconds), so while switches come faster than `settleGap`
+    /// apart these wait and apply once, for the theme the switching stops on.
+    public static let systemWide: Set<String> = ["macos-appearance", "macos-accent"]
+    public var settleGap: TimeInterval = 3
+    /// Arranges for `settle()` to be called later. Without one (tests, Linux) nothing is held back.
+    public var scheduleSettle: (@Sendable (TimeInterval) -> Void)?
+    var now: () -> Date = Date.init
 
     public init(paths: Paths = Paths(), system: SystemRunner? = nil) {
         self.paths = paths
@@ -217,6 +230,10 @@ public final class Engine: @unchecked Sendable {
         let ctx = planContext
         var st = State.load(paths)
         let previous = st.current
+        let fast = st.appliedAt.map { now().timeIntervalSince($0) < settleGap } ?? false
+        let hold = scheduleSettle != nil && fast
+        var held = false
+        var ranSystemWide = false
 
         // 1. Plan everything first. Nothing has been touched yet.
         var planned: [(Adapter, AdapterPlan)] = []
@@ -264,17 +281,17 @@ public final class Engine: @unchecked Sendable {
         let actx = ApplyContext(paths: paths, system: system, theme: theme)
         var reloads: [(String, [Reload])] = []
         for (a, p) in planned {
-            let start = Date()
-            var problems: [String] = []
-            for change in p.changes {
-                if let err = execute(change, adapter: a.info.id, state: &st, actx) { problems.append(err) }
+            if Self.systemWide.contains(a.info.id) {
+                if hold && !p.changes.isEmpty {
+                    held = true
+                    results[a.info.id] = AdapterResult(id: a.info.id, name: a.info.name, status: .ok,
+                                                       notes: p.notes + ["waits until you stop switching"])
+                    continue
+                }
+                ranSystemWide = true
             }
+            results[a.info.id] = runChanges(a, p, &st, actx)
             reloads.append((a.info.id, p.reloads))
-            let status: ResultStatus = problems.isEmpty ? (a.info.tier == .manual ? .manual : .ok)
-                : (problems.count == p.changes.count && !p.changes.isEmpty ? .failed : .warning)
-            results[a.info.id] = AdapterResult(id: a.info.id, name: a.info.name, status: status,
-                                               message: problems.isEmpty ? nil : problems.joined(separator: "; "),
-                                               notes: p.notes, milliseconds: Int(Date().timeIntervalSince(start) * 1000))
         }
 
         // 5. Reloads in parallel, each with a timeout, so one hung app can't stall the switch.
@@ -290,10 +307,11 @@ public final class Engine: @unchecked Sendable {
         }
 
         // 6. Journal.
+        if held { st.systemPending = true } else if ranSystemWide && only == nil { st.systemPending = false }
         let finalResults = order.compactMap { results[$0] }
         st.current = theme.id
         st.generation = gen
-        st.appliedAt = Date()
+        st.appliedAt = now()
         if only == nil { st.results = finalResults } else {
             st.results = st.results.filter { r in !finalResults.contains { $0.id == r.id } } + finalResults
         }
@@ -305,7 +323,50 @@ public final class Engine: @unchecked Sendable {
         recordInstall(theme, install: install, previous: previous)
         pruneGenerations(keep: gen)
         log("applied \(theme.id) [\(gen)]: " + finalResults.map { "\($0.id)=\($0.status.rawValue)" }.joined(separator: " "))
+        if held { scheduleSettle?(settleGap) }
         return ApplyReport(theme: theme, generation: gen, dryRun: false, results: finalResults, preview: [])
+    }
+
+    func runChanges(_ a: Adapter, _ p: AdapterPlan, _ st: inout State, _ actx: ApplyContext) -> AdapterResult {
+        let start = Date()
+        changedDefaults = []
+        var problems: [String] = []
+        for change in p.changes {
+            if let err = execute(change, adapter: a.info.id, state: &st, actx) { problems.append(err) }
+        }
+        let status: ResultStatus = problems.isEmpty ? (a.info.tier == .manual ? .manual : .ok)
+            : (problems.count == p.changes.count && !p.changes.isEmpty ? .failed : .warning)
+        return AdapterResult(id: a.info.id, name: a.info.name, status: status,
+                             message: problems.isEmpty ? nil : problems.joined(separator: "; "),
+                             notes: p.notes, milliseconds: Int(Date().timeIntervalSince(start) * 1000))
+    }
+
+    /// Applies the system-wide changes held back while themes were switching fast, once the
+    /// switching has stopped for `settleGap`. Returns how long to wait before calling again,
+    /// or nil when there's nothing (left) to do.
+    @discardableResult
+    public func settle() throws -> TimeInterval? {
+        try withLock {
+            var st = State.load(paths)
+            guard st.systemPending else { return nil }
+            if let at = st.appliedAt {
+                let left = settleGap - now().timeIntervalSince(at)
+                if left > 0 { return left }
+            }
+            st.systemPending = false
+            if let theme = st.current.flatMap({ library.theme($0) }) {
+                let ctx = planContext
+                let actx = ApplyContext(paths: paths, system: system, theme: theme)
+                for a in selectedAdapters(Self.systemWide) {
+                    guard case .installed = a.detect(ctx), let p = try? a.plan(theme, ctx) else { continue }
+                    let r = runChanges(a, p, &st, actx)
+                    if let i = st.results.firstIndex(where: { $0.id == r.id }) { st.results[i] = r } else { st.results.append(r) }
+                }
+                log("settled \(theme.id): system-wide changes applied")
+            }
+            try st.save(paths)
+            return nil
+        }
     }
 
     static func generationID(_ theme: Theme) -> String {
@@ -405,20 +466,24 @@ public final class Engine: @unchecked Sendable {
             } catch { return "could not set \(key) in \(paths.tildify(file)): \(error)" }
 
         case .defaults(let domain, let key, let value):
+            let read = system.run(["defaults", "read", domain, key], timeout: 3)
+            let current = read.ok ? read.stdout.trimmingCharacters(in: .whitespacesAndNewlines) : nil
             if !st.baselineContains(id, .defaults, domain, key) {
-                let read = system.run(["defaults", "read", domain, key], timeout: 3)
                 let type = system.run(["defaults", "read-type", domain, key], timeout: 3)
                 let t = type.stdout.replacingOccurrences(of: "Type is ", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
                 recordBaseline(&st, id, BaselineEntry(kind: .defaults, target: domain, key: key, format: nil,
-                                                      existed: read.ok, value: read.ok ? read.stdout.trimmingCharacters(in: .whitespacesAndNewlines) : nil,
-                                                      type: read.ok ? t : nil))
+                                                      existed: current != nil, value: current,
+                                                      type: current != nil ? t : nil))
             }
+            // Already set: writing it again would only make apps redraw.
+            let wanted: String? = { if case .delete = value { return nil }; return value.readBack }()
+            if current == wanted { st.setOurs(id, domain, key, value.readBack); return nil }
             let argv: [String]
             if case .delete = value { argv = ["defaults", "delete", domain, key] }
             else { argv = ["defaults", "write", domain, key] + value.args }
             let r = system.run(argv, timeout: 5)
             if case .delete = value, r.status == 1 { return nil } // already absent
-            if r.ok { st.setOurs(id, domain, key, value.readBack) }
+            if r.ok { st.setOurs(id, domain, key, value.readBack); changedDefaults.insert(domain + "|" + key) }
             return r.ok ? nil : "defaults failed: \(r.stderr.trimmingCharacters(in: .whitespacesAndNewlines))"
 
         case .darkMode(let dark):
@@ -428,7 +493,7 @@ public final class Engine: @unchecked Sendable {
             return MacSystem.setWallpaper(url, system)
 
         case .colorNotification:
-            MacSystem.postColorChange()
+            if !changedDefaults.isEmpty { MacSystem.postColorChange(accent: changedDefaults.contains("-g|AppleAccentColor")) }
             return nil
 
         case .custom(_, let run):
