@@ -1,55 +1,48 @@
-# What's next (handoff, 2026-10-18)
+# What's next (handoff, 2026-10-18, evening)
 
-Where utheme, ttyp and ctui stand after the live-theme, colour-style and store work, and
-what to do next, in order. CLAUDE.md has the rules; this is the to-do list.
+Where utheme, ttyp and ctui stand, and what's open. CLAUDE.md in each repo has the rules.
 
 ## Where things stand
 
 | | State |
 |---|---|
-| **ttyp** (andples/tui-type) | **v2.7.0 released** (GitHub, Homebrew, crates.io): follows utheme live on macOS. `main` also has an speed-up, **released as 2.7.1**: recolour ~15 ms instead of ~400 ms, re-follow after a reinstall ~25 ms, idle wake 1/s instead of 5/s. |
-| **ctui** (andples/ctui) | **v0.2.0 released** (GitHub, Homebrew, crates.io): same feature, plus `:theme utheme` works without the static file. `master` has the same speed-up, **released as 0.2.1**. |
-| **utheme** (private) | Client protocol settled (CLIENT-PROTOCOL.md, ca0f88b). **Colour styles** (DESIGN §12): Claude Code uses the terminal palette so Ghostty recolours its scrollback. **Theme store + share codes** (STORE.md): engine and CLI tested on Linux; **the app side has never been compiled**. |
+| **ttyp** (andples/tui-type) | **2.7.1** on GitHub, Homebrew and crates.io (ttyp-core stays 2.5.0). Follows utheme live on macOS with `theme = "utheme"`: about 15 ms to recolour, back at once after a utheme reinstall. |
+| **ctui** (andples/ctui) | **0.2.1** on GitHub, Homebrew and crates.io. Same live following; `:theme utheme` works without a static `themes/utheme.toml`. |
+| **utheme** (private) | Client protocol settled (CLIENT-PROTOCOL.md). **Colour styles** (DESIGN §12): Claude Code uses the terminal palette, so Ghostty recolours its scrollback on a switch. **Theme store and share codes** (STORE.md): engine and CLI tested; 95 tests pass on Linux. **The app side of the store has never been compiled.** |
 
 `src/utheme_client.rs` and `scripts/utheme-e2e.sh` are byte-identical in ttyp and ctui;
 change both together.
 
-## Next, in order
+## Open
 
-1. **Compile and check the app on a Mac.** `swift build` will likely need small fixes
-   in Sources/UThemeApp (the store UI was written on Linux; CLAUDE.md lists the
-   uncertain spots). Then work through TESTING.md §6b (store, + card, share codes) and the
-   claude-code row (scrollback recolours in Ghostty, light themes readable, Palette/Exact
-   picker in Settings). Use `UTHEME_HOME=/tmp/uth` unless the owner says otherwise.
-2. **Two small store decisions** (the owner's call; suggestions in brackets):
+1. **Compile and check the utheme app on a Mac.** The store UI (picker + card, Settings →
+   Store, Import code…, Copy Share Code, the maker's code) was written on Linux, so
+   `swift build` may need small fixes in Sources/UThemeApp; CLAUDE.md lists the uncertain
+   spots. Then TESTING.md §6b and the claude-code row (scrollback recolours in Ghostty,
+   light themes readable, the Palette/Exact picker in Settings).
+2. **Two store decisions for the owner** (suggestions in brackets):
    - `utheme favorite` on a theme that isn't installed. [Install it.]
-   - Removing a theme that auto mode uses as `dark_theme`/`light_theme` (auto mode
-     silently installs it again). [Refuse, and say why.]
-3. ~~Release the ttyp/ctui speed-ups.~~ **Done 2026-10-18:** ttyp 2.7.1 and ctui 0.2.1 on
-   GitHub, Homebrew and crates.io.
-4. ~~Look into the 3 SafetyTests that fail on Linux.~~ **Done 2026-10-18:** Linux
-   Foundation's `components(separatedBy: "\n")` can't split inside a `"\r\n"` grapheme
-   (macOS can), so CRLF files were one long "line" on Linux. All line handling now goes
-   through `splitLines` (scalar-level, same on both). 95 tests pass on Linux.
-5. **Extend colour styles to other tools** that leave RGB colours in the scrollback
-   (DESIGN §12): the shell integration's bat/delta when a theme names a native bat
-   theme, glow, hex-coloured prompts or `LS_COLORS`. Only when someone notices it.
+   - Removing a theme auto mode uses as `dark_theme`/`light_theme`; auto mode quietly
+     installs it again. [Refuse, and say why.]
+3. **ttyp's update notice is slow to notice releases.** It checks GitHub at most once a
+   day (`CHECK_EVERY` in `src/update.rs`), so releases close together are missed: a Mac
+   on 2.7.0 showed no notice for 2.7.1. Checking on launch when the last check is over
+   about an hour old would fix it. ctui has no update notice.
+4. **Colour styles for other tools**, when someone notices the same scrollback problem
+   (DESIGN §12): bat/delta with a native bat theme, glow, hex-coloured prompts or
+   `LS_COLORS`.
 
 ## Later, needs the owner first
 
-- **Distribution.** Not the Mac App Store (the sandbox forbids editing other apps'
-  files, signalling them and other apps' defaults). Instead: Developer ID signing +
-  notarization, a DMG on GitHub releases, a Homebrew cask, Sparkle for updates. Needs the
-  repo (or a release repo) to go public and a licensing check of the bundled themes
-  (NOTICE, each theme's `license`).
-- **Community themes** (STORE.md, "Community"): a public index of share codes, e.g.
-  `andples/utheme-community`, submissions by pull request, a Community section in the
-  Store. Needs: a public repo, moderation (reporting/removing entries), and the owner's OK
-  for the app to fetch over the network.
-- **iPhone companion.** iOS can't theme other apps or set an accent colour, but an
-  App Store-friendly companion could: browse/install themes and share codes, sync with
-  the Mac over iCloud, offer Shortcuts actions (current theme, theme wallpaper) so an
-  automation sets the wallpaper and Light/Dark, and let the owner's own apps (upomo)
-  follow the theme. Start by splitting UThemeKit into a portable core (palette, generator,
-  share codes, catalog) and the Mac-only integrations. Write a design doc first, like
-  STORE.md.
+- **Distribution:** not the Mac App Store (its sandbox forbids what utheme does).
+  Developer ID signing + notarization, a DMG on GitHub releases, a Homebrew cask, Sparkle
+  for updates. Needs a public repo (or release repo) and a licensing check of the bundled
+  themes (NOTICE, each theme's `license`).
+- **Community themes** (STORE.md, "Community"): a public index of share codes with
+  submissions by pull request and a Community section in the Store. Needs a public repo,
+  moderation, and the owner's OK for the app to go online.
+- **iPhone companion:** iOS can't theme other apps, but a companion could browse and
+  install themes, use share codes, sync with the Mac over iCloud, give Shortcuts the
+  current theme's wallpaper and light/dark for an automation, and let the owner's own
+  apps (upomo) follow the theme. Split UThemeKit into a portable core first, and write a
+  design doc like STORE.md.
