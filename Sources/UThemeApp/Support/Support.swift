@@ -116,11 +116,42 @@ final class HotKey {
             case "opt", "option", "alt", "⌥": mods |= UInt32(optionKey)
             case "cmd", "command", "⌘": mods |= UInt32(cmdKey)
             case "shift", "⇧": mods |= UInt32(shiftKey)
-            default: key = keyCodes[part]
+            default: key = layoutKeyCode(for: part) ?? keyCodes[part]
             }
         }
         guard let key, mods != 0 else { return nil }
         return (UInt32(key), mods)
+    }
+
+    /// The key that types `name` in the current keyboard layout. Carbon hotkeys match
+    /// physical keys, so on Colemak, Dvorak or AZERTY "t" isn't where kVK_ANSI_T is.
+    /// Only single characters are looked up; named keys (space, f1, arrows) don't move.
+    static func layoutKeyCode(for name: String) -> Int? {
+        guard name.count == 1, let layout = currentLayoutMap() else { return nil }
+        return layout[name]
+    }
+
+    /// Character → key code for the current layout, unmodified, read with UCKeyTranslate.
+    static func currentLayoutMap() -> [String: Int]? {
+        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let ptr = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+        let data = Unmanaged<CFData>.fromOpaque(ptr).takeUnretainedValue() as Data
+        var map: [String: Int] = [:]
+        data.withUnsafeBytes { raw in
+            guard let layout = raw.baseAddress?.assumingMemoryBound(to: UCKeyboardLayout.self) else { return }
+            for code in 0..<128 {
+                var dead: UInt32 = 0
+                var chars = [UniChar](repeating: 0, count: 4)
+                var len = 0
+                let err = UCKeyTranslate(layout, UInt16(code), UInt16(kUCKeyActionDown), 0, UInt32(LMGetKbdType()),
+                                         OptionBits(kUCKeyTranslateNoDeadKeysBit), &dead, chars.count, &len, &chars)
+                guard err == noErr, len == 1 else { continue }
+                let s = String(utf16CodeUnits: chars, count: len).lowercased()
+                // Keep the first key for a character (the main block comes before the keypad).
+                if map[s] == nil { map[s] = code }
+            }
+        }
+        return map.isEmpty ? nil : map
     }
 
     /// "ctrl+cmd+t" → "⌃⌘T"

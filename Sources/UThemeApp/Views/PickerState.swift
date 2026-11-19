@@ -86,20 +86,60 @@ final class PickerState: ObservableObject {
         return f.themes.compactMap { id in model.theme(id) }.filter { model.isInstalled($0) }
     }
 
-    /// The ids the keyboard moves through, in grid order.
-    var navigable: [String] {
-        if let open = openFolder { return contents(of: open).map(\.id) }
-        if isSearching { return searchResults.map(\.id) }
-        return folders.map { Self.folderPrefix + $0.name } + looseThemes.map(\.id) + [Self.storeCardID]
+    /// One line of the grid: a row of cards, or an open folder's drawer under the row
+    /// holding the folder, with the folder's themes in rows of their own.
+    enum Line: Identifiable {
+        case items([String])
+        case drawer(folder: String, column: Int, rows: [[String]])
+        var id: String {
+            switch self {
+            case .items(let ids): return "row:" + (ids.first ?? "")
+            case .drawer(let f, _, _): return "drawer:" + f
+            }
+        }
     }
+
+    private func chunk(_ ids: [String]) -> [[String]] {
+        stride(from: 0, to: ids.count, by: columnCount).map { Array(ids[$0..<min($0 + columnCount, ids.count)]) }
+    }
+
+    /// The grid, line by line. An open folder splits the grid after its row, so the rows
+    /// below slide down to make room and its themes join the list.
+    var lines: [Line] {
+        if isSearching { return chunk(searchResults.map(\.id)).map(Line.items) }
+        let top = folders.map { Self.folderPrefix + $0.name } + looseThemes.map(\.id) + [Self.storeCardID]
+        var out: [Line] = []
+        for row in chunk(top) {
+            out.append(.items(row))
+            if let open = openFolder, let col = row.firstIndex(of: Self.folderPrefix + open) {
+                out.append(.drawer(folder: open, column: col, rows: chunk(contents(of: open).map(\.id))))
+            }
+        }
+        return out
+    }
+
+    /// The keyboard's rows: drawer rows count as rows of the grid.
+    var navRows: [[String]] {
+        lines.flatMap { line -> [[String]] in
+            switch line {
+            case .items(let ids): return [ids]
+            case .drawer(_, _, let rows): return rows
+            }
+        }
+    }
+
+    /// The ids the keyboard moves through, in grid order.
+    var navigable: [String] { navRows.flatMap { $0 } }
 
     var selectedTheme: Theme? { model.theme(selection) }
 
     // MARK: - actions
 
     func open(folder name: String) {
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { openFolder = name }
-        selection = contents(of: name).first?.id
+        if openFolder == name { closeFolder(); return }
+        if focus == .rename { focus = nil }
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { openFolder = name }
+        selection = contents(of: name).first?.id ?? Self.folderPrefix + name
         model.hovered = nil
     }
 
@@ -130,6 +170,17 @@ final class PickerState: ObservableObject {
         if trial || NSEvent.modifierFlags.contains(.option) { model.tryTheme(t) } else { model.apply(t) }
     }
 
+    /// Up or down a row, keeping the column (clamped to a shorter row).
+    private func moveRow(_ delta: Int) {
+        let rows = navRows
+        guard !rows.isEmpty else { return }
+        guard let r = rows.firstIndex(where: { $0.contains(selection ?? "") }),
+              let c = rows[r].firstIndex(of: selection ?? "") else { selection = rows[0].first; return }
+        let nr = max(0, min(rows.count - 1, r + delta))
+        selection = rows[nr][min(c, rows[nr].count - 1)]
+        model.hovered = nil
+    }
+
     private func move(_ delta: Int) {
         let list = navigable
         guard !list.isEmpty else { return }
@@ -152,7 +203,6 @@ final class PickerState: ObservableObject {
         let code = e.keyCode
         let esc = code == 53, ret = code == 36 || code == 76, delete = code == 51
         let up = code == 126, down = code == 125, left = code == 123, right = code == 124
-        let cols = columnCount
 
         if mods == .command {
             switch chars {
@@ -171,8 +221,8 @@ final class PickerState: ObservableObject {
                 return true
             }
             if field == .rename { return false }
-            if down || (mods == .control && chars == "n") { focus = nil; move(isSearching ? 1 : cols); return true }
-            if up || (mods == .control && chars == "p") { move(isSearching ? -1 : -cols); return true }
+            if down || (mods == .control && chars == "n") { focus = nil; moveRow(1); return true }
+            if up || (mods == .control && chars == "p") { moveRow(-1); return true }
             if code == 48 { focus = nil; return true }  // tab: back to the grid
             if ret {
                 // Done typing: leave the field with the results kept, so the mouse or
@@ -194,10 +244,10 @@ final class PickerState: ObservableObject {
         if delete { if openFolder != nil { closeFolder() } else if isSearching { query.removeLast() }; return true }
         if left || chars == "h" { move(-1); return true }
         if right || chars == "l" { move(1); return true }
-        if down || chars == "j" { move(cols); return true }
-        if up || chars == "k" { move(-cols); return true }
-        if mods == .control && chars == "d" { move(cols * 3); return true }
-        if mods == .control && chars == "u" { move(-cols * 3); return true }
+        if down || chars == "j" { moveRow(1); return true }
+        if up || chars == "k" { moveRow(-1); return true }
+        if mods == .control && chars == "d" { moveRow(3); return true }
+        if mods == .control && chars == "u" { moveRow(-3); return true }
         switch chars {
         case "g": jump(toEnd: false); return true
         case "G": jump(toEnd: true); return true

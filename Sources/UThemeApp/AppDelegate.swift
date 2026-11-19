@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import Carbon.HIToolbox
 import Combine
 import ServiceManagement
 import SwiftUI
@@ -56,6 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             .sink { [weak self] _ in self?.configChanged() }
             .store(in: &cancellables)
 
+        // Hotkeys follow the keyboard layout (HotKey.layoutKeyCode), so re-register on a switch.
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(layoutChanged),
+            name: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil)
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(appearanceChanged),
             name: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil)
@@ -167,6 +172,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     @objc private func menuSettings() { showSettings() }
 
     // MARK: - hotkeys and appearance
+
+    @objc private func layoutChanged() {
+        hotKeySpec = ""
+        configChanged()
+    }
 
     func configChanged() {
         let spec = model.config.hotkey

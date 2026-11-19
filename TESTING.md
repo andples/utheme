@@ -79,9 +79,13 @@ open build/utheme.app
 - [ ] No "n themed" status dots in the footer; key hints instead.
 - [ ] Drag a theme onto another: the target swells with a folder badge; dropping makes a folder.
       Drop on a folder adds to it. Folders survive a relaunch (`[[folder]]` in config.toml).
-- [ ] Clicking a folder (or Return on it) zooms the panel out of the folder icon; Esc/click
-      outside zooms back. Rename by editing the title. Drag a theme onto the dimmed area to
-      take it out; an emptied folder disappears.
+- [ ] Clicking a folder (or Return on it) opens a drawer under its row (notch under the folder);
+      the rows below slide down and the themes spring out of the folder one by one. j/k move
+      into and out of the drawer; Esc or clicking the folder again closes it. Rename by
+      clicking the drawer's title. Drop a theme in the gaps between cards to take it out of
+      its folder; an emptied folder disappears.
+- [ ] On Colemak/Dvorak/AZERTY the hotkey uses the key that types T in that layout, and
+      follows a layout switch.
 - [ ] With Dark selected, folders stay, show "n/m", and open to only their dark themes.
 - [ ] Clicking applies. The card shows a spinner, then a checkmark. The menu bar dots take the new colours.
 - [ ] ⌥-click shows the "Keep / Revert in 10s" banner, and it reverts on its own.

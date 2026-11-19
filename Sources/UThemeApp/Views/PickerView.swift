@@ -26,19 +26,17 @@ enum ThemeSearch {
 }
 
 /// The popover: search, filter, preview, and a grid of folders and theme cards.
-/// Drop one theme on another to make a folder; a folder opens in place, zooming out of its icon.
+/// Drop one theme on another to make a folder. A folder opens inline: the grid splits under
+/// its row and its themes slide into the list in a drawer.
 @MainActor
 struct PickerView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var state: PickerState
     @FocusState private var focus: PickerState.Field?
     @State private var background: NSImage?
-    @State private var folderFrames: [String: CGRect] = [:]
     @State private var renameText = ""
-    @Namespace private var ns
 
     private var columns: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 10), count: state.columnCount) }
-    private static let space = "picker"
 
     /// What the preview shows: the hovered card, else the keyboard selection, else the current theme.
     private var shown: Theme? {
@@ -66,13 +64,7 @@ struct PickerView: View {
                 Divider()
                 footer
             }
-            .blur(radius: state.openFolder == nil ? 0 : 6)
-            .scaleEffect(state.openFolder == nil ? 1 : 0.97)
-            .allowsHitTesting(state.openFolder == nil)
-
-            if let name = state.openFolder { folderPanel(name) }
         }
-        .coordinateSpace(name: Self.space)
         .frame(width: 452, height: 640)
         .onAppear { focus = nil }
         // Mirror focus both ways so the key monitor knows when a field is being typed in.
@@ -149,35 +141,66 @@ struct PickerView: View {
                             Text("No theme matches “\(state.query)”.").foregroundStyle(.secondary).padding(.vertical, 20)
                                 .frame(maxWidth: .infinity)
                         }
+                    } else if state.filter == .all && !model.favorites.isEmpty {
+                        sectionTitle("Favourites")
                         LazyVGrid(columns: columns, spacing: 10) {
-                            ForEach(state.searchResults) { t in card(t) }
+                            ForEach(model.favorites) { t in card(t, idPrefix: "fav-", draggable: false) }
                         }
-                    } else {
-                        if state.filter == .all && !model.favorites.isEmpty {
-                            sectionTitle("Favourites")
-                            LazyVGrid(columns: columns, spacing: 10) {
-                                ForEach(model.favorites) { t in card(t, idPrefix: "fav-", draggable: false) }
+                    }
+                    if !state.isSearching {
+                        sectionTitle(state.filter == .all ? "Your themes" : "\(state.filter.rawValue) themes")
+                    }
+                    VStack(spacing: 10) {
+                        ForEach(state.lines) { line in
+                            switch line {
+                            case .items(let ids):
+                                row(ids)
+                            case .drawer(let name, let column, let rows):
+                                drawer(name, column: column, rows: rows)
+                                    .transition(.asymmetric(
+                                        insertion: .opacity.combined(with: .scale(scale: 0.92, anchor: .top)),
+                                        removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))))
                             }
                         }
-                        sectionTitle(state.filter == .all ? "Your themes" : "\(state.filter.rawValue) themes")
-                        LazyVGrid(columns: columns, spacing: 10) {
-                            ForEach(state.folders) { f in folderCard(f) }
-                            ForEach(state.looseThemes) { t in card(t) }
-                            getThemesCard
-                        }
-                        makeYourOwnCard
                     }
+                    if !state.isSearching { makeYourOwnCard }
                 }
                 .padding(12)
                 .animation(.spring(response: 0.35, dampingFraction: 0.8), value: model.config.folders)
                 .animation(.easeOut(duration: 0.2), value: state.filter)
+                .background {
+                    // Dropping a theme between the cards takes it out of its folder.
+                    Color.clear.contentShape(Rectangle())
+                        .onDrop(of: [.text], delegate: UnfileDrop(state: state, model: model))
+                }
             }
             .onChange(of: state.selection) { _, new in
-                guard let new, state.openFolder == nil else { return }
+                guard let new else { return }
                 withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(new, anchor: .center) }
             }
-            .onPreferenceChange(FolderFramesKey.self) { folderFrames = $0 }
         }
+    }
+
+    /// A row of up to three cards; empty slots keep the columns lined up.
+    private func row(_ ids: [String]) -> some View {
+        HStack(spacing: 10) {
+            ForEach(ids, id: \.self) { id in cell(id) }
+            ForEach(0..<(state.columnCount - ids.count), id: \.self) { _ in Color.clear.frame(height: 1) }
+        }
+    }
+
+    @ViewBuilder private func cell(_ id: String) -> some View {
+        Group {
+            if id == PickerState.storeCardID {
+                getThemesCard
+            } else if id.hasPrefix(PickerState.folderPrefix),
+                      let f = state.folders.first(where: { $0.name == String(id.dropFirst(PickerState.folderPrefix.count)) }) {
+                folderCard(f)
+            } else if let t = model.theme(id) {
+                card(t)
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func sectionTitle(_ s: String) -> some View {
@@ -256,71 +279,68 @@ struct PickerView: View {
                           filtered: state.filter != .all,
                           isSelected: state.selection == id,
                           isDropTarget: state.dropTarget == .folder(f.name))
-            .opacity(isOpen ? 0 : 1)
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isOpen ? 180 : 0))
+                    .padding(8)
+            }
             .id(id)
-            .background(GeometryReader { g in
-                Color.clear.preference(key: FolderFramesKey.self, value: [f.name: g.frame(in: .named(Self.space))])
-            })
             .onTapGesture { state.open(folder: f.name) }
             .onDrop(of: [.text], delegate: PickerDrop(target: .folder(f.name), state: state, model: model))
             .contextMenu {
-                Button("Open") { state.open(folder: f.name) }
+                Button(isOpen ? "Close" : "Open") { state.open(folder: f.name) }
                 Button("Ungroup") { model.deleteFolder(f.name) }
             }
             .help("\(f.name): \(f.themes.count) theme\(f.themes.count == 1 ? "" : "s")")
     }
 
-    /// The open folder: a panel that zooms out of the folder's icon, over a dimmed grid.
-    /// Drag a theme out onto the dimmed area to take it out of the folder.
-    private func folderPanel(_ name: String) -> some View {
-        let frame = folderFrames[name] ?? CGRect(x: 226, y: 320, width: 1, height: 1)
-        let anchor = UnitPoint(x: frame.midX / 452, y: frame.midY / 640)
-        let themes = state.contents(of: name)
-        return ZStack {
-            Color.black.opacity(0.28)
-                .contentShape(Rectangle())
-                .onTapGesture { state.closeFolder() }
-                .onDrop(of: [.text], delegate: UnfileDrop(state: state, model: model))
-                .transition(.opacity)
-
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    TextField("Folder name", text: $renameText)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 20, weight: .bold))
-                        .focused($focus, equals: .rename)
-                        .onSubmit { commitRename(name) }
-                        .onChange(of: focus) { old, new in if old == .rename && new != .rename { commitRename(name) } }
-                    Spacer()
-                    Button { state.closeFolder() } label: {
-                        Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Close (Esc)")
+    /// The open folder, inline under its row: a tinted drawer with a notch pointing up at
+    /// the folder, its name (click to rename) and its themes, which slide in one by one.
+    private func drawer(_ name: String, column: Int, rows: [[String]]) -> some View {
+        let all = state.allContents(of: name)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                TextField("Folder name", text: $renameText)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13, weight: .bold))
+                    .focused($focus, equals: .rename)
+                    .onSubmit { commitRename(name) }
+                    .onChange(of: focus) { old, new in if old == .rename && new != .rename { commitRename(name) } }
+                    .fixedSize()
+                Text(state.filter == .all ? "\(all.count)" : "\(rows.joined().count) of \(all.count)")
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button { state.closeFolder() } label: {
+                    Image(systemName: "chevron.up").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
                 }
-                if themes.isEmpty {
-                    Text(state.filter == .all ? "This folder is empty." : "No \(state.filter.rawValue.lowercased()) themes in this folder.")
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 120)
-                } else {
-                    ScrollView {
-                        LazyVGrid(columns: columns, spacing: 10) {
-                            ForEach(themes) { t in card(t) }
-                        }
-                        .padding(2)
+                .buttonStyle(.plain)
+                .help("Close the folder (Esc)")
+            }
+            if rows.isEmpty {
+                Text(state.filter == .all ? "This folder is empty." : "No \(state.filter.rawValue.lowercased()) themes in this folder.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+            }
+            ForEach(Array(rows.enumerated()), id: \.offset) { r, ids in
+                HStack(spacing: 10) {
+                    ForEach(Array(ids.enumerated()), id: \.element) { c, id in
+                        cell(id).modifier(SlideIn(index: r * state.columnCount + c, fromColumn: column - c))
                     }
-                    .frame(maxHeight: 380)
+                    ForEach(0..<(state.columnCount - ids.count), id: \.self) { _ in Color.clear.frame(height: 1) }
                 }
             }
-            .padding(16)
-            .frame(width: 416)
-            .fixedSize(horizontal: false, vertical: true)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.regularMaterial))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.primary.opacity(0.08)))
-            .shadow(color: .black.opacity(0.3), radius: 24, y: 10)
-            .transition(.scale(scale: 0.12, anchor: anchor).combined(with: .opacity))
-            .onAppear { renameText = name }
         }
+        .padding(10)
+        .background(DrawerShape(column: column, columns: state.columnCount)
+            .fill(Color.accentColor.opacity(0.09)))
+        .overlay(DrawerShape(column: column, columns: state.columnCount)
+            .stroke(Color.accentColor.opacity(0.22), lineWidth: 1))
+        .padding(.top, 6)
+        .onDrop(of: [.text], delegate: PickerDrop(target: .folder(name), state: state, model: model))
+        .onAppear { renameText = name }
+        .onChange(of: name) { _, n in renameText = n }
     }
 
     private func commitRename(_ old: String) {
@@ -457,13 +477,6 @@ struct KeyHint: View {
     }
 }
 
-private struct FolderFramesKey: PreferenceKey {
-    static let defaultValue: [String: CGRect] = [:]
-    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
-        value.merge(nextValue()) { $1 }
-    }
-}
-
 /// Dropping a dragged theme on a theme (makes a folder) or a folder (adds to it).
 /// Hovering highlights the target the way an iPhone icon swells before it folds.
 @MainActor
@@ -510,6 +523,52 @@ struct UnfileDrop: DropDelegate {
         model.unfile(id)
         if leavesEmpty { state.closeFolder() }
         return true
+    }
+}
+
+/// A rounded panel with a small notch on top, under column `column` (of `columns`).
+struct DrawerShape: Shape {
+    let column: Int
+    let columns: Int
+
+    func path(in rect: CGRect) -> Path {
+        let r: CGFloat = 14, notch: CGFloat = 7
+        let colWidth = (rect.width + 10) / CGFloat(columns)   // the grid's 10pt spacing
+        let x = rect.minX + colWidth * (CGFloat(column) + 0.5) - 5
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX + r, y: rect.minY))
+        p.addLine(to: CGPoint(x: x - notch, y: rect.minY))
+        p.addLine(to: CGPoint(x: x, y: rect.minY - notch))
+        p.addLine(to: CGPoint(x: x + notch, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+        p.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.minY + r), radius: r)
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+        p.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.maxY), tangent2End: CGPoint(x: rect.maxX - r, y: rect.maxY), radius: r)
+        p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+        p.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.maxY - r), radius: r)
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
+        p.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.minY), tangent2End: CGPoint(x: rect.minX + r, y: rect.minY), radius: r)
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// A folder's themes come out of the folder: each starts small, up and over toward the
+/// folder's column, and springs into its slot a beat after the one before.
+struct SlideIn: ViewModifier {
+    let index: Int
+    /// Columns between this card and the folder (positive: the folder is to the right).
+    let fromColumn: Int
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(shown ? 1 : 0.4)
+            .offset(x: shown ? 0 : CGFloat(fromColumn) * 60, y: shown ? 0 : -50)
+            .opacity(shown ? 1 : 0)
+            .onAppear {
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.78).delay(Double(min(index, 12)) * 0.03)) { shown = true }
+            }
     }
 }
 
