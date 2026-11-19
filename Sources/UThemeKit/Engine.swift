@@ -564,7 +564,12 @@ public final class Engine: @unchecked Sendable {
     func reload(_ r: Reload, timeout: Double) -> String? {
         switch r {
         case .signal(let process, let sig):
-            let res = system.run(["pkill", "-\(sig)", "-x", process], timeout: timeout)
+            // macOS pkill skips its own ancestors unless -a: run from a shell inside Ghostty
+            // (`utheme next`, `utheme pick`), it never signalled Ghostty, yet reported success.
+            // Linux pkill has no -a (and no such exclusion). The signal must be the first
+            // argument: after -a, macOS pkill reads "-USR2" as "-U SR2" (a user name).
+            let argv = system.isMac ? ["pkill", "-\(sig)", "-a", "-x", process] : ["pkill", "-\(sig)", "-x", process]
+            let res = system.run(argv, timeout: timeout)
             return res.status <= 1 ? nil : "could not signal \(process)" // 1 = not running
         case .command(let argv, let ifRunning):
             if let p = ifRunning, !system.isRunning(p) { return nil }

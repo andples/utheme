@@ -474,4 +474,14 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(e.library.theme("nord")?.palette.background.hex, "#000000")
         XCTAssertEqual(e.library.theme("mine")?.origin, .user)
     }
+
+    /// macOS pkill leaves out its ancestors; switching from a shell inside Ghostty must
+    /// still reach Ghostty, so the signal reload passes -a there.
+    func testSignalReloadIncludesAncestorsOnMac() throws {
+        let sys = FakeSystem(binaries: ["ghostty"], mac: true)
+        let e = makeEngine(sys)
+        try e.enable("ghostty", applyNow: false)
+        try e.apply("nord")
+        XCTAssertTrue(sys.commands.contains(["pkill", "-USR2", "-a", "-x", "ghostty"]))
+    }
 }
