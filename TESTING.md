@@ -111,8 +111,13 @@ open build/utheme.app
       with Hidden Bar collapsing the icon, and on a second display. Esc, ⌃⌘T, or a click on
       the dimmed area close it and give focus back to the app you were in; switching apps
       closes it. Opening Settings from it closes it without hiding Settings.
-- [ ] The right column follows hover/selection: big preview, 16 + UI colours, Apply / Try /
-      Favourite / Copy Code buttons. P hides it and the grid goes from 4 to 6 columns.
+- [ ] The right column follows hover/selection: a code preview (no line clipped) whose
+      language chip / Shift-L / Settings → General → Preview language switch Swift, Rust,
+      Python, TypeScript, Shell; the name; labelled colour rows (terminal, bright, app).
+      Apply shows the theme's colour chip; while applying it spins, then pops with a tick
+      and reads "Applied". Try / Favourite / Copy code are bare icons (grey, white on hover,
+      tooltips with keys); ⋯ has Make Your Own, Move to Folder, Slack/Ghostty, Finder.
+      P hides the column and the grid goes from 4 to 6 columns.
 - [ ] `?` in the picker shows the key sheet; every key listed does what it says. ⌘1–4 /
       ⌘[ ⌘] switch Settings tabs; ⌘W, ⌘Q, ⌘V (share-code box) work in Settings; maker ⌘S,
       ⌘D, ⌘R, ⌘O, ⇧⌘W, ⌘=, ⌘-, Esc.

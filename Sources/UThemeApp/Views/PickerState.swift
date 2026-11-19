@@ -37,6 +37,10 @@ final class PickerState: ObservableObject {
     /// Theme being dragged, and what it hovers over (drives the merge highlight).
     @Published var dragging: String?
     @Published var dropTarget: PickerTarget?
+    /// The code preview's language (L cycles it; Settings → General).
+    @Published var previewLanguage: PreviewLanguage = .saved {
+        didSet { UserDefaults.standard.set(previewLanguage.rawValue, forKey: PreviewLanguage.defaultsKey) }
+    }
     /// The `?` cheat sheet over the grid.
     @Published var showHelp = false
     @Published var showPreview: Bool {
@@ -57,6 +61,7 @@ final class PickerState: ObservableObject {
         dragging = nil
         dropTarget = nil
         selection = model.currentID
+        if previewLanguage != .saved { previewLanguage = .saved }  // Settings may have changed it
     }
 
     // MARK: - what's shown
@@ -248,7 +253,7 @@ final class PickerState: ObservableObject {
                     ("f", "favourite"), ("c  ⌘C", "copy share code"), ("u  ⌘Z", "undo"), ("]  [", "next / previous")]),
         ("Folders", [("drag onto a theme", "make a folder"), ("r", "rename in place (⏎ save, esc cancel)"), ("x", "take out of its folder"),
                      ("X", "ungroup"), ("esc  ⌫", "close")]),
-        ("App", [("p  ⌘P", "preview on / off"), ("w", "theme from wallpaper now"), ("W", "follow wallpaper on / off"),
+        ("App", [("p  ⌘P", "preview on / off"), ("L", "preview language"), ("w", "theme from wallpaper now"), ("W", "follow wallpaper on / off"),
                  ("A", "auto light / dark on / off"), (",  ⌘,", "settings"), ("⌘1–4", "settings tab"),
                  ("+  ⌘I", "get themes / import a code"), ("n  ⌘N", "make your own"), ("?", "these keys"),
                  ("esc  q  ⌘W", "close"), ("⌘Q", "quit")]),
@@ -335,6 +340,7 @@ final class PickerState: ObservableObject {
         case "t": activate(selection, trial: true); return true
         case "f": if let t = selectedTheme { model.toggleFavorite(t) }; return true
         case "o", " ": activate(selection); return true
+        case "L": previewLanguage = previewLanguage.next; return true
         case "?": withAnimation(.easeOut(duration: 0.15)) { showHelp = true }; return true
         case "u": model.undo(); return true
         case "]": model.next(1); return true

@@ -79,81 +79,104 @@ struct PickerView: View {
 
     // MARK: detail
 
-    /// The right-hand column: what the hovered or selected theme looks like, all its
-    /// colours, and what you can do with it.
+    /// The right-hand column: the hovered or selected theme as code, its name, every
+    /// colour (labelled), and Apply with the theme's own chip, then plain icons.
     private func detail(_ t: Theme) -> some View {
         let p = t.palette
-        return VStack(alignment: .leading, spacing: 12) {
-            PreviewPane(palette: p, name: t.name, background: background)
-                .frame(height: 220)
-                .onAppear { loadBackground(t) }
-                .onChange(of: t.id) { _, _ in loadBackground(t) }
+        let fav = model.config.favorites.contains(t.id)
+        return VStack(alignment: .leading, spacing: 14) {
+            CodePreview(palette: p, language: state.previewLanguage) { state.previewLanguage = state.previewLanguage.next }
+                .frame(height: 300)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(t.name).font(.system(size: 17, weight: .bold)).lineLimit(1)
+                HStack(spacing: 7) {
+                    Text(t.name).font(.system(size: 19, weight: .bold)).lineLimit(1)
                     if t.id == model.currentID {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(p.accent))
                     }
-                    if model.config.favorites.contains(t.id) {
-                        Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow)
-                    }
+                    if fav { Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow) }
                 }
                 Text(([t.isLight ? "Light" : "Dark", t.meta.author.map { "by \($0)" }, model.config.folder(of: t.id).map { "in \($0.name)" }]
                       .compactMap { $0 }).joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            // All 16 terminal colours, then the UI colours.
-            VStack(spacing: 3) {
-                ForEach(0..<2, id: \.self) { row in
-                    HStack(spacing: 3) {
-                        ForEach(0..<8, id: \.self) { i in
-                            RoundedRectangle(cornerRadius: 3).fill(Color(p.rgb("color\(row * 8 + i)")))
-                                .frame(height: 16)
+            swatches(p)
+            Spacer(minLength: 0)
+            HStack(spacing: 2) {
+                ApplyChipButton(palette: p, isApplied: t.id == model.currentID && model.applyingID == nil,
+                                isApplying: model.applyingID == t.id) { model.apply(t) }
+                Spacer()
+                iconButton("timer", "Try for 10 s · T") { model.tryTheme(t) }
+                iconButton(fav ? "star.fill" : "star", "Favourite · F", tint: fav ? .yellow : nil) { model.toggleFavorite(t) }
+                iconButton("link", "Copy share code · C") { model.copyShareCode(t) }
+                Menu {
+                    Button("Make Your Own…") { AppDelegate.shared?.showMaker() }
+                    Menu("Move to Folder") {
+                        ForEach(model.config.folders.filter { !$0.themes.contains(t.id) }) { f in
+                            Button(f.name) { model.drop(t.id, on: .folder(f.name)) }
+                        }
+                        if !model.config.folders.isEmpty { Divider() }
+                        Button("New Folder") {
+                            let id = t.id
+                            model.updateConfig { c in c.file([id], into: c.freeFolderName(t.isLight ? "Light" : "Dark")) }
                         }
                     }
+                    Divider()
+                    Button("Copy Slack Theme") { copy(Exporter.export(t, format: "slack")) }
+                    Button("Copy Ghostty Palette") { copy(Exporter.export(t, format: "ghostty")) }
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([t.directory]) }
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 15, weight: .medium))
                 }
-                HStack(spacing: 3) {
-                    ForEach(["background", "lighter_background", "selection", "muted", "foreground", "accent"], id: \.self) { k in
-                        RoundedRectangle(cornerRadius: 3).fill(Color(p.rgb(k)))
-                            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.primary.opacity(0.1)))
-                            .frame(height: 16)
-                            .help(k)
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-            VStack(spacing: 6) {
-                detailButton(t.id == model.currentID ? "Applied" : "Apply", key: "⏎", primary: true) { model.apply(t) }
-                    .disabled(t.id == model.currentID)
-                HStack(spacing: 6) {
-                    detailButton("Try 10 s", key: "t") { model.tryTheme(t) }
-                    detailButton(model.config.favorites.contains(t.id) ? "Unfavourite" : "Favourite", key: "f") { model.toggleFavorite(t) }
-                }
-                HStack(spacing: 6) {
-                    detailButton("Copy Code", key: "c") { model.copyShareCode(t) }
-                    detailButton("Make Your Own", key: "n") { AppDelegate.shared?.showMaker() }
-                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .frame(width: 32, height: 32)
+                .help("More: make your own, move to folder, copy for Slack or Ghostty, show in Finder")
             }
         }
         .padding(14)
         .animation(.easeOut(duration: 0.15), value: t.id)
     }
 
-    private func detailButton(_ title: String, key: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Text(title).font(.system(size: 12, weight: primary ? .semibold : .regular))
-                Spacer()
-                KeyHint(key)
-            }
-            .padding(.horizontal, 10).padding(.vertical, primary ? 8 : 6)
-            .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(primary ? Color.accentColor.opacity(0.85) : Color.primary.opacity(0.07)))
-            .foregroundStyle(primary ? Color.white : Color.primary)
-            .contentShape(Rectangle())
+    /// The 16 terminal colours (normal, then bright) and the app colours, each row labelled.
+    private func swatches(_ p: Palette) -> some View {
+        let ui: [(String, String)] = [("background", "bg"), ("lighter_background", "surface"), ("selection", "select"),
+                                      ("muted", "muted"), ("foreground", "text"), ("accent", "accent")]
+        func chip(_ key: String) -> some View {
+            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color(p.rgb(key)))
+                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.white.opacity(0.1)))
+                .frame(height: 18)
+                .help("\(key) \(p.rgb(key).hex)")
         }
-        .buttonStyle(.plain)
+        func label(_ s: String) -> some View {
+            Text(s).font(.system(size: 9.5)).foregroundStyle(.secondary).frame(width: 42, alignment: .leading)
+        }
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                label("terminal")
+                HStack(spacing: 4) { ForEach(0..<8, id: \.self) { chip("color\($0)") } }
+            }
+            HStack(spacing: 6) {
+                label("bright")
+                HStack(spacing: 4) { ForEach(8..<16, id: \.self) { chip("color\($0)") } }
+            }
+            HStack(alignment: .top, spacing: 6) {
+                label("app").frame(height: 18)
+                HStack(spacing: 4) {
+                    ForEach(ui, id: \.0) { key, short in
+                        VStack(spacing: 3) {
+                            chip(key)
+                            Text(short).font(.system(size: 8.5)).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// A plain icon: grey, white on hover, with a tooltip naming the action and its key.
+    private func iconButton(_ symbol: String, _ help: String, tint: Color? = nil, action: @escaping () -> Void) -> some View {
+        IconButton(symbol: symbol, tint: tint, action: action).help(help)
     }
 
     // MARK: header
@@ -597,6 +620,27 @@ struct PickerView: View {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(s, forType: .string)
         model.flash("Copied to the clipboard")
+    }
+}
+
+/// A bare icon that brightens on hover.
+struct IconButton: View {
+    let symbol: String
+    var tint: Color?
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(tint ?? (hovering ? Color.primary : Color.secondary))
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
     }
 }
 
