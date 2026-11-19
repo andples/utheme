@@ -135,11 +135,13 @@ final class PickerState: ObservableObject {
 
     // MARK: - actions
 
+    /// Opens a folder, or closes it if it's the open one (⏎, space or o on the folder).
+    /// The cursor stays on the folder; j moves down into its themes.
     func open(folder name: String) {
         if openFolder == name { closeFolder(); return }
         if focus == .rename { focus = nil }
         withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { openFolder = name }
-        selection = contents(of: name).first?.id ?? Self.folderPrefix + name
+        selection = Self.folderPrefix + name
         model.hovered = nil
     }
 

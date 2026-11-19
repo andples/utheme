@@ -80,8 +80,9 @@ open build/utheme.app
 - [ ] Drag a theme onto another: the target swells with a folder badge; dropping makes a folder.
       Drop on a folder adds to it. Folders survive a relaunch (`[[folder]]` in config.toml).
 - [ ] Clicking a folder (or Return on it) opens a drawer under its row (notch under the folder);
-      the rows below slide down and the themes spring out of the folder one by one. j/k move
-      into and out of the drawer; Esc or clicking the folder again closes it. Rename by
+      the rows below slide down and the themes spring out of the folder one by one. The cursor stays on the
+      folder; j moves into the drawer. ⏎/space/o on the open folder closes it; Esc closes it
+      from anywhere in the drawer, and the cursor lands back on the folder. Rename by
       clicking the drawer's title. Drop a theme in the gaps between cards to take it out of
       its folder; an emptied folder disappears.
 - [ ] On Colemak/Dvorak/AZERTY the hotkey uses the key that types T in that layout, and

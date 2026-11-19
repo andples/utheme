@@ -420,7 +420,7 @@ struct PickerView: View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
                 hint("hjkl", "move")
-                hint("⏎", "apply")
+                hint("⏎", returnHint)
                 hint("esc", state.openFolder == nil ? "close" : "back")
             }
             Spacer()
@@ -437,6 +437,12 @@ struct PickerView: View {
         .buttonStyle(.borderless)
         .padding(.horizontal, 12)
         .frame(height: 38)
+    }
+
+    /// What Return does on the selection: open or close a folder, else apply.
+    private var returnHint: String {
+        guard let sel = state.selection, sel.hasPrefix(PickerState.folderPrefix) else { return "apply" }
+        return state.openFolder == String(sel.dropFirst(PickerState.folderPrefix.count)) ? "close" : "open"
     }
 
     private func hint(_ key: String, _ what: String) -> some View {
