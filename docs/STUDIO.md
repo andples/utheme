@@ -1,0 +1,270 @@
+# Theme Studio: a full-screen place to make themes (plan, not built)
+
+Planned 2026-11-20 at the owner's request: "lean more into theme creation, with more
+previews and better tools, in a full-screen app; it must not be the main way people use
+utheme, but they should be able to work through it too." Nothing here is built yet.
+
+## Purpose
+
+The maker (`MakerView`: colour pad with up to three dots, mode, intensity, "All
+colours" disclosure) is good for "give me a theme in ten seconds". The Studio is
+for people who want to **shape every colour and see it everywhere** before committing:
+a full-screen window with a canvas of live previews and precise tools, producing the
+same thing the maker does: **a normal Omarchy theme folder** in `~/.config/utheme/themes`.
+
+## Non-goals
+
+- **Not the main way in.** The menu bar picker stays the front door; the Studio is
+  opened from it, never instead of it. utheme still launches as a menu bar app.
+- **No new theme format.** `colors.toml` keeps Omarchy's keys and nothing else;
+  utheme-only extras stay in `utheme.toml`; per-app overrides stay as files in the
+  theme folder (`ghostty.conf`, `neovim.lua`, …). A Studio theme works on Omarchy.
+- **No new palette rules.** The Studio edits *raw* `colors.toml` values; the resolved
+  palette always comes from `Palette.resolve`, so derived keys (`color0–15`,
+  `selection_foreground`, mixes, `_rgb`/`_strip`) stay byte-identical to Omarchy.
+- **No template editing.** Integrations' templates are read-only in the Studio.
+- **Nothing outside utheme's files changes** while editing. Only "Try on system" (the
+  existing trial) touches enabled integrations, and it reverts.
+- Not a general colour app, not an image editor, not a wallpaper generator beyond the
+  existing `WallpaperGenerator`.
+
+## Ways in
+
+| From | Opens |
+|---|---|
+| Picker footer / maker: **Open in Studio** (maker carries its current recipe over) | a new draft |
+| Picker / Store card context menu: **Edit in Studio** | that theme (built-ins open as a copy, see "Saving") |
+| Picker: **⌘E** on the selected card | same as Edit in Studio |
+| CLI: `utheme studio [<theme>]`, `utheme new --studio [--accent …]` | asks the app to open it (same path as `utheme open`: `open -b … --args --studio <id>`) |
+| Import code… / drop an image on the Studio | a draft from the code or the image |
+
+The Studio is an `NSWindow` (same `AppDelegate.show(_:…)` helper as Settings and the
+maker) that can go full screen; while it's open the app's activation policy switches to
+`.regular` so it has a Dock icon and ⌘-Tab, and back to `.accessory` when it closes.
+
+## Layout
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ ◀ Draft: "Harbour Night" · dark   [A|B compare]  [Pair: light ▸]  Try  Save ▾│  toolbar
+├───────────────┬──────────────────────────────────────────────┬───────────────┤
+│ Roles         │                                              │ Inspector     │
+│  Base         │   CANVAS (scrolls; tiles pick their size)    │  key: blue    │
+│   background  │   ┌ terminal ────┐ ┌ editor (Swift/Rust) ┐   │  #7aa2f7      │
+│   foreground  │   │ prompt, ls,  │ │ real syntax tokens  │   │  OKLCH  HSL   │
+│   …           │   │ git diff, 16 │ │ diagnostics, sel.   │   │  [picker]     │
+│  Accents      │   └──────────────┘ └─────────────────────┘   │  contrast 6.1 │
+│  ANSI 8 + br. │   ┌ btop-like TUI ┐ ┌ Zed / VS Code chrome ┐ │  used by: …   │
+│  Surfaces     │   └──────────────┘ └──────────────────────┘  │  lock ◻ derive│
+│  ANSI 16 grid │   ┌ desktop: wallpaper, menu bar, window   ┐ │  warnings     │
+│               │   │ borders (JankyBorders), Dock tint      │ │  ⚠ fix ▸      │
+│               │   └────────────────────────────────────────┘ │               │
+├───────────────┴──────────────────────────────────────────────┴───────────────┤
+│ Integrations: ghostty ✓ neovim ✓ zed ✓ btop …  [show rendered files ▾]   ⌘P │  tray
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Left: Roles.** Every `colors.toml` key grouped by role, matching the Omarchy
+  schema: *Base* (`background`, `foreground`, `dark_/darker_/lighter_background`,
+  `dark_/light_/bright_foreground`, `muted`, `selection`, `cursor`), *Accent*
+  (`accent`), *ANSI* (`red…magenta`, `brown`, `orange` and `bright_` variants), and the
+  resolved **ANSI 16 grid** (`color0–15`, read-only unless overridden in the file, as
+  Omarchy allows). Each row: swatch, key, hex, a lock and a "derived" badge.
+- **Centre: Canvas.** Tiles drawn from the *resolved* palette, every one a SwiftUI view
+  in the style of today's `PreviewPane` (which becomes the first tile and stays shared
+  with the picker):
+  - **Terminal**: prompt, `ls` colours, a `git diff`, a test run, the 16-colour bar.
+  - **Editor**: a real snippet tokenised per language (Swift, Rust, TS, Markdown) with
+    the token→key mapping the neovim/zed/vscode templates use, plus diagnostics,
+    selection, cursor line, gutter.
+  - **TUI**: a btop-like panel (graphs, meters) using the btop template's keys.
+  - **App chrome**: Zed and VS Code sidebars/tabs/status bar, coloured by the same
+    keys their templates read (so the tile is honest).
+  - **Desktop**: the wallpaper (theme's `backgrounds/` or `WallpaperGenerator`), a
+    menu bar mock with SketchyBar colours, a window with JankyBorders colours, and the
+    macOS accent utheme would pick (`[macos] accent`).
+  - **Light/dark pair**: when a partner exists, the same tiles for both side by side.
+  Clicking any coloured element selects its key in the Roles list and Inspector
+  ("what is this?"); hovering a key highlights everywhere it's used.
+- **Right: Inspector** for the selected key: hex field, OKLCH and HSL sliders, a 2D
+  pad (the maker's `ColorPad`, reused), contrast against `background` and against what
+  it usually sits on, "used by" (integrations and canvas tiles), lock/derive, and that
+  key's warnings with one-click fixes.
+- **Bottom: Integrations tray.** One chip per integration (enabled first) with its
+  status for this draft; "show rendered files" opens the read-only renders (below).
+- **⌘P** hides the canvas's secondary tiles and keeps the terminal + editor (same key
+  as the picker's preview toggle).
+
+## Tools
+
+- **Start from**: blank recipe (maker defaults), an existing theme (copy), a share
+  code (`ShareCode.decode`), an image (`ThemeGenerator.dominantColors` →
+  `recipe(fromDominant:)`), or the maker's current recipe.
+- **Generator as a tool, not a mode.** "Regenerate from recipe" re-runs
+  `ThemeGenerator.colors(_:)` with the dots/mode/intensity in a small recipe panel,
+  but **only for unlocked keys**. Locked keys survive; so you can hand-tune
+  `background` and `accent`, lock them, and regenerate the rest.
+- **Harmonies**: from the accent, propose analogous / complementary / triadic sets for
+  the secondary and tertiary dots (pure OKLCH hue maths next to `blendHue`).
+- **Derive**: a key marked *derived* has no line in `colors.toml`; `Palette.resolve`
+  fills it the Omarchy way (e.g. `bright_*`, `color*`, `selection_foreground`). Toggling
+  derive on deletes the line; off writes the current resolved value. This is how the
+  Studio stays honest about Omarchy parity.
+- **Contrast and checks inline**: `ThemeCheck.warnings` runs on every edit; each warning
+  is attached to its key(s) and offers a **fix** that moves only OKLCH lightness until
+  the target is met (the generator's `solve(_:against:minContrast:)`, made public).
+- **ANSI grid**: the 16 colours as a 2×8 grid, each with contrast against background;
+  drag between cells to swap; shows which are derived.
+- **Undo/redo** for every edit (one `UndoManager` over the draft's raw values), plus a
+  **history strip** of snapshots you can jump back to.
+- **Compare A/B**: pick another theme (or the saved version of this one) and flip the
+  whole canvas between A and B with **Space**, or split it down the middle.
+- **Wallpaper**: choose from the theme's backgrounds, add images (copied into the draft's
+  `backgrounds/`), or generate; "extract palette" from the chosen image.
+- **Meta**: name, family, author, license, tags, `[macos] appearance/accent`,
+  `variant_of`: the `utheme.toml` fields, edited in a sheet.
+
+## Per-integration preview ("what will my apps get?")
+
+For each integration, show the **files it would write** for this draft and the
+**reloads** it would run, read-only, from the real templates:
+
+- Built on the existing dry run: `Engine.apply(id, dryRun: true)` already returns
+  `ApplyReport.preview` with each adapter's rendered files and diffs. The Studio needs
+  the same for a **draft that isn't in the library yet** (see engine changes).
+- Show three views per file: rendered text, diff against what's live now
+  (`current/`), and, where the theme folder has an override (`ghostty.conf` …), which
+  one wins and why (override files are used verbatim; DESIGN Tier 2b).
+- Styles: for integrations with `[[style]]`s (Claude Code: `palette` | `exact`), render
+  the configured style and offer a toggle to preview the other.
+- **Override files**: the Studio can create or edit a theme's per-app override file
+  (e.g. `ghostty.conf`) in a plain text editor with the rendered template as the
+  starting point. The adapter's `override_deny` patterns are checked on save, exactly as
+  on import (DESIGN §4.4); denied lines are refused with the reason.
+
+## Try on system
+
+**Try** applies the draft to everything enabled using the existing trial
+(`AppModel.tryTheme`, 10 s countdown, Keep/Revert), extended so a draft can be tried
+before it's saved: the draft is written to a scratch theme folder (below) and applied
+with `recordHistory: false`. **Keep** saves the draft first, then records history.
+Rapid edits while trying are debounced (≥ 1 s) and ride on `Engine.settle`, so Sol and
+friends don't get hammered (NEXT.md item 2).
+
+## Saving
+
+- **Save** writes a theme folder to `~/.config/utheme/themes/<slug>/`:
+  `colors.toml` (only non-derived keys, Omarchy key order, as `ThemeGenerator.files`
+  does today), `utheme.toml`, `backgrounds/`, and any override files.
+- Editing a **built-in** saves a copy ("Tokyo Night (mine)", `family` kept, `source`
+  pointing at the original). User themes save in place, with the previous files in
+  `~/.local/state/utheme/backups/` first (same backup rule as integrations).
+- After saving: share code (`ShareCode.encode`), **Copy**, and exports (`Exporter`:
+  Slack, Ghostty palette, base16). The theme appears in the picker (user themes are
+  always installed, STORE.md).
+- **Save as…** and **Revert to saved** in the toolbar menu. Unsaved drafts survive a
+  quit (autosaved to the scratch folder, restored next open).
+
+## Pairing flow (light partner for auto mode)
+
+**Pair: make light ▸** (or dark) creates the opposite-mode partner:
+
+1. Seed it with the generator in the other mode from the same dots (accent hue and
+   chroma kept, lightness re-solved), plus each locked key mapped by OKLCH lightness
+   flip so hand-tuned choices carry over.
+2. Show both side by side on the canvas; edits stay per theme, with a "link" toggle per
+   key that mirrors hue/chroma changes to the partner.
+3. Save writes both folders, sets the same `family`, and `variant_of` on each, so
+   `ThemeLibrary.partner(of:)` finds them and auto mode switches between them. Offer to
+   set them as `dark_theme` / `light_theme`.
+
+## Keyboard model (same as the picker)
+
+- **hjkl / arrows** move through the Roles list; **⏎** focuses the Inspector's hex field;
+  **esc** leaves a field, then closes the Studio (asking about unsaved changes).
+- **/** searches keys and canvas elements; **Tab** cycles Roles → Canvas → Inspector.
+- **[ / ]** lightness −/+ for the selected key (⇧ for bigger steps); **{ / }** chroma;
+  **, / .** hue. **L** lock, **D** derive, **F** apply the suggested fix.
+- **Space** flips A/B; **⌘P** canvas tiles; **⌘T** try; **⌘S** save; **⌘Z / ⇧⌘Z** undo/redo.
+
+## Engine and API changes
+
+Keep UThemeKit portable (no AppKit/SwiftUI); everything new gets Linux tests.
+
+**Reuse as-is:** `Palette.parseRaw` / `Palette.resolve(raw:)`, `ThemeCheck.warnings`,
+`ShareCode.encode/decode`, `Exporter.export`, `ThemeGenerator.colors/palette/files/
+save/slug/dominantColors/recipe(fromDominant:)`, `WallpaperGenerator.png`,
+`ThemeLibrary.partner(of:)`, `Engine.apply(_:dryRun:)`, `TemplateRenderer.render`,
+`AppModel.tryTheme/keepTrial/revertTrial`, `ColorPad`, `PreviewPane`.
+
+**Add:**
+- `ThemeDraft` (UThemeKit): raw `colors.toml` values as an ordered list, the set of
+  locked keys, `ThemeMeta`, backgrounds and override files. `palette` =
+  `Palette.resolve(raw:)`; `warnings` keyed by colour key (a structured
+  `ThemeCheck.issues(_:) -> [Issue(keys:, message:, fix:)]` beside the string API,
+  which keeps working for the CLI and picker).
+- `ThemeDraft.write(to:)` / `ThemeDraft(theme:)`: round-trips a theme folder; colours
+  written in Omarchy key order; derived keys omitted. Golden test: loading a built-in
+  and writing it back is byte-identical for every bundled theme.
+- `ThemeGenerator.regenerate(_ draft:, recipe:)`: generator output for unlocked keys only.
+- `ThemeGenerator.solve` made public (it's the "fix contrast" tool), and
+  `harmonies(for:)`.
+- `ThemeGenerator.partner(of draft:)` for the pairing seed.
+- `Engine.plan(draft:)`: the dry run for a theme folder that isn't in the library
+  (load from the scratch folder with `Theme.load(from:origin:)`, origin `.user`), no
+  state written. `Engine.apply(draftAt:recordHistory: false)` for Try.
+- Scratch folder: `~/.local/state/utheme/studio/<draft-id>/`, ignored by the library
+  (not under a theme dir), cleaned on save/discard. Paths gets `studioDir`.
+- `ManifestAdapter` exposes which palette keys each template reads (scan the template
+  for `{{ key }}` tokens) for "used by" and the canvas highlight. Cached per adapter.
+- CLI: `utheme studio [<theme>]` and `utheme new --studio`; both just open the app.
+
+**App:** `StudioView` (+ `StudioModel` holding the draft and `UndoManager`), canvas tile
+views, `AppDelegate.showStudio(theme:recipe:)`, activation-policy switching, URL/args
+handling for `--studio`.
+
+## Phases
+
+1. **MVP (the Studio exists and is honest).** Window + Roles list + Inspector (hex,
+   OKLCH sliders, contrast), canvas with terminal + editor tiles (reusing
+   `PreviewPane`), inline `ThemeCheck` warnings with lightness fix, lock + regenerate
+   unlocked, undo/redo, save as user theme (copy for built-ins), share code. Entry
+   from picker context menu, maker, and `utheme studio`. `ThemeDraft` + round-trip
+   golden tests.
+2. **Everywhere previews.** TUI, Zed/VS Code chrome, desktop tiles; click-to-select
+   key; "used by"; per-integration rendered files and diffs (`Engine.plan(draft:)`);
+   style toggle.
+3. **Try and compare.** Try-on-system for unsaved drafts, A/B compare and split,
+   history strip, wallpaper management and extraction.
+4. **Pairs and overrides.** Pairing flow with linked keys and auto-mode wiring;
+   override-file editor with `override_deny` checks; harmonies; full keyboard model.
+
+## Open questions for the owner
+
+1. Editing a built-in: save a copy (proposed) or allow "edit in place" by shadowing it
+   in `~/.config/utheme/themes` with the same id?
+2. Should the Studio write `color0–15` explicitly when a user edits them, given Omarchy
+   derives them from the named colours? (Proposed: only when changed, flagged
+   "overridden".)
+3. Dock icon while the Studio is open (proposed yes), or stay a pure accessory app?
+4. Should the maker eventually become a mode of the Studio, or stay a separate small
+   window? (Proposed: stay separate; it's the quick path.)
+5. Editable override files in phase 4: worth it, or keep overrides import-only?
+6. Is the editor tile's syntax mapping per integration (show "as Zed sees it" vs "as
+   Neovim sees it"), or one shared approximation?
+
+## Risks
+
+- **Parity drift.** Any Studio-side derivation would fork from Omarchy. Mitigation:
+  the Studio only edits raw keys; resolution is always `Palette.resolve`; round-trip
+  golden tests over every bundled theme; ParityTests unchanged.
+- **Preview honesty.** Mock tiles can lie about what an app shows. Mitigation: tiles read
+  the same keys the templates read (scanned, not hand-listed), and the rendered-files
+  view is the ground truth.
+- **System churn while trying.** Live edits during Try could re-apply constantly.
+  Mitigation: debounce + `Engine.settle`; Try is explicit, never automatic.
+- **Scope.** This can grow into a design tool. Phases keep the MVP to what the maker's
+  "All colours" disclosure can't do well; later phases need the owner's go-ahead.
+- **Safety.** Override files are user-authored text fed to apps. They go through the
+  same `override_deny` checks as imports, and nothing leaves utheme's folders until an
+  integration that's already enabled applies them.
