@@ -492,7 +492,7 @@ struct PickerView: View {
             .frame(height: 78)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(selected ? Color.accentColor : .secondary.opacity(0.4),
+                    .strokeBorder(selected ? Color.primary.opacity(0.7) : .secondary.opacity(0.4),
                                   style: StrokeStyle(lineWidth: selected ? 2.5 : 1, dash: [4]))
             )
             .contentShape(RoundedRectangle(cornerRadius: 12))
@@ -641,6 +641,44 @@ struct IconButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
+    }
+}
+
+/// The ring around the card under the cursor. It sits outside the card, separated by a
+/// sliver of the panel, so it only has to stand out against the panel (which never
+/// changes), not against the card (which can be any colour). Theme cards ring in their
+/// own accent, moved in lightness until it clearly contrasts with the panel.
+enum SelectionRing {
+    /// The picker's panel colour in each appearance (the popover material, roughly).
+    static func panel(dark: Bool) -> RGB { dark ? RGB(0x26, 0x26, 0x28) : RGB(0xEC, 0xEC, 0xEE) }
+
+    static let neutral = Color.primary.opacity(0.7)
+
+    static func color(for p: Palette, darkPanel: Bool) -> Color {
+        let panel = panel(dark: darkPanel)
+        var c = p.accent.oklch
+        // A grey accent (e.g. Vantablack) still rings clearly: no chroma needed, just lightness.
+        for _ in 0..<40 where RGB(oklch: c).contrast(with: panel) < 3.2 {
+            c.L += darkPanel ? 0.02 : -0.02
+            if c.L <= 0.05 || c.L >= 0.97 { break }
+        }
+        // Not glaring: cap how far from the panel it goes.
+        if darkPanel { c.L = min(c.L, 0.86) } else { c.L = max(c.L, 0.38) }
+        return Color(RGB(oklch: c))
+    }
+}
+
+extension View {
+    func selectionRing(_ on: Bool, color: Color) -> some View {
+        overlay {
+            if on {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .strokeBorder(color, lineWidth: 2)
+                    .padding(-4)
+                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
+            }
+        }
+        .animation(.easeOut(duration: 0.12), value: on)
     }
 }
 
@@ -799,9 +837,9 @@ struct FolderCard: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isSelected ? Color.accentColor : .white.opacity(0.14), lineWidth: isSelected ? 2.5 : 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1)
         )
+        .selectionRing(isSelected, color: SelectionRing.neutral)
         .opacity(filtered && matching == 0 ? 0.5 : 1)
         .scaleEffect(isDropTarget ? 1.1 : hovering ? 1.035 : 1)
         .shadow(color: .black.opacity(hovering || isDropTarget ? 0.3 : 0.12), radius: isDropTarget ? 14 : hovering ? 8 : 3,
@@ -885,6 +923,7 @@ struct ThemeCard: View {
     var isDropTarget = false
     @State private var hovering = false
     @State private var thumb: NSImage?
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let p = theme.palette
@@ -914,9 +953,9 @@ struct ThemeCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isSelected ? Color.accentColor : Color(p.foreground).opacity(0.14),
-                              lineWidth: isSelected ? 2.5 : 1)
+                .strokeBorder(Color(p.foreground).opacity(0.14), lineWidth: 1)
         )
+        .selectionRing(isSelected, color: SelectionRing.color(for: p, darkPanel: colorScheme == .dark))
         .overlay {
             if isDropTarget {
                 Image(systemName: "folder.fill.badge.plus")
