@@ -20,6 +20,11 @@ summary = "The terminal's 16 colours: a switch recolours the whole session, scro
 id = "exact"
 summary = "The theme's exact colours and blends (Omarchy's theme). Text already in the scrollback keeps the old theme's colours."
 
+# The palette style always uses Claude Code's `dark-ansi` base, light themes included:
+# utheme's terminal slots are semantic (0 background, 7 text, 8 muted, 15 bright text)
+# in both modes, which is what dark-ansi assumes. `light-ansi` draws plain code in diffs
+# with slot 0 (its highlighter: foreground = dark ? 7 : 0), the background here, so
+# identifiers vanished on light themes. Syntax colours are the same in both bases.
 [[file]]
 template = "claude-palette.json.tpl"
 output = "claude.json"

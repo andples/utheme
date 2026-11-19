@@ -484,4 +484,39 @@ final class EngineTests: XCTestCase {
         try e.apply("nord")
         XCTAssertTrue(sys.commands.contains(["pkill", "-USR2", "-a", "-x", "ghostty"]))
     }
+
+    /// A switch shows everywhere at once: files first, then reloads and the app's own
+    /// update (onCommitted) together, and only then the slow system-wide steps.
+    func testCommitComesAfterFilesAndBeforeSlowSystemChanges() throws {
+        let sys = FakeSystem(binaries: ["ghostty"], mac: true)
+        let e = makeEngine(sys)
+        try e.enable("ghostty", applyNow: false)
+        try e.enable("macos-appearance", applyNow: false)
+        try e.apply("catppuccin-latte")  // light, so the next dark theme changes appearance
+        let before = sys.commands.count
+        let seen = CommitProbe()
+        let conf = paths.current.appendingPathComponent("ghostty.conf")
+        e.onCommitted = { theme in
+            seen.record(theme.id,
+                        fileReady: (try? String(contentsOf: conf, encoding: .utf8))?.contains("#1e1e2e") ?? false,
+                        slowBefore: sys.commands.dropFirst(before).contains { $0.first == "osascript" })
+        }
+        try e.apply("catppuccin")
+        XCTAssertEqual(seen.ids, ["catppuccin"], "told once, about the new theme")
+        XCTAssertTrue(seen.fileReady, "files are written before anyone is told")
+        XCTAssertFalse(seen.slowBefore, "light/dark (AppleScript) runs after the commit, not before")
+        XCTAssertTrue(sys.commands.dropFirst(before).contains { $0.first == "osascript" }, "and it still runs")
+        XCTAssertTrue(sys.commands.contains(["pkill", "-USR2", "-a", "-x", "ghostty"]))
+    }
+}
+
+final class CommitProbe: @unchecked Sendable {
+    private let lock = NSLock()
+    private(set) var ids: [String] = []
+    private(set) var fileReady = false
+    private(set) var slowBefore = false
+    func record(_ id: String, fileReady: Bool, slowBefore: Bool) {
+        lock.lock(); defer { lock.unlock() }
+        ids.append(id); self.fileReady = fileReady; self.slowBefore = slowBefore
+    }
 }

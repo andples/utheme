@@ -547,11 +547,13 @@ publishing need an explicit go-ahead.
   limited to one style (`style = "palette"`), and templates see `{{ style }}` and
   `{{#if style.<id>}}`. Vendored Omarchy templates stay untouched as the `exact` style,
   so parity holds.
-  - **Claude Code** is the first: `palette` is the default (base `dark-ansi`/`light-ansi`
-    plus overrides that use utheme's slot meanings: 0 background, 7 foreground,
-    8 muted, 15 bright foreground, so light themes keep readable text; the stock
-    `light-ansi` would put text on slot 0, which utheme makes the background). Still
-    RGB in either style: Claude Code's syntax highlighting in code and diffs.
+  - **Claude Code** is the first: `palette` is the default (base `dark-ansi` for every
+    theme, light ones too, plus overrides that use utheme's slot meanings: 0 background,
+    7 foreground, 8 muted, 15 bright foreground). `light-ansi` assumes slot 0 is dark
+    text: its code/diff highlighter draws plain code with `foreground = dark ? 7 : 0`,
+    which on utheme's light themes is the background, so identifiers vanished
+    (fixed 2026-11-20). With an ANSI base the highlighter is ANSI too (bright 9–14 and
+    8 for comments), the same in both bases.
   - **May need the same treatment later** (any tool whose output stays in the
     scrollback with RGB colours): the shell integration's bat and delta when a theme
     names a native bat theme (`BAT_THEME=ansi` already follows the palette), glow,

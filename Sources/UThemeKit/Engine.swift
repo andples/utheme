@@ -64,6 +64,10 @@ public final class Engine: @unchecked Sendable {
     /// apart these wait and apply once, for the theme the switching stops on.
     public static let systemWide: Set<String> = ["macos-appearance", "macos-accent"]
     public var settleGap: TimeInterval = 3
+    /// Called (on the applying thread) the moment a switch becomes visible: files are
+    /// written and reloads are firing. The app updates its own UI here, so it changes
+    /// together with the terminal instead of after the slow system-wide steps.
+    public var onCommitted: (@Sendable (Theme) -> Void)?
     /// Arranges for `settle()` to be called later. Without one (tests, Linux) nothing is held back.
     public var scheduleSettle: (@Sendable (TimeInterval) -> Void)?
     var now: () -> Date = Date.init
@@ -277,9 +281,14 @@ public final class Engine: @unchecked Sendable {
         // 3. Commit: atomically point `current` at the new generation.
         try swapCurrent(to: genDir)
 
-        // 4. Side effects, adapter by adapter. One failure never stops the others.
+        // 4–5. Side effects, timed so everything visible changes together. Writing files
+        // takes milliseconds, so those go first, back to back; then every reload (Ghostty's
+        // signal, tmux, …) fires at once, at the same moment the app is told (onCommitted).
+        // Changes that are slow by nature (AppleScript, defaults, the wallpaper, light/dark)
+        // run after that, while the reloads are in flight. One failure never stops the others.
         let actx = ApplyContext(paths: paths, system: system, theme: theme)
-        var reloads: [(String, [Reload])] = []
+        var quick: [(Adapter, AdapterPlan)] = []
+        var slow: [(Adapter, AdapterPlan)] = []
         for (a, p) in planned {
             if Self.systemWide.contains(a.info.id) {
                 if hold && !p.changes.isEmpty {
@@ -290,16 +299,28 @@ public final class Engine: @unchecked Sendable {
                 }
                 ranSystemWide = true
             }
-            results[a.info.id] = runChanges(a, p, &st, actx)
-            reloads.append((a.info.id, p.reloads))
+            if p.changes.allSatisfy(\.isFileWrite) { quick.append((a, p)) } else { slow.append((a, p)) }
         }
+        for (a, p) in quick { results[a.info.id] = runChanges(a, p, &st, actx) }
 
-        // 5. Reloads in parallel, each with a timeout, so one hung app can't stall the switch.
         let timeout = config.reloadTimeout
-        let reloadErrors = ConcurrentMap.run(reloads) { (id, rs) -> (String, [String]) in
+        let fastReloads: [(String, [Reload])] = quick.map { ($0.0.info.id, $0.1.reloads) }
+        let inFlight = ReloadBatch()
+        let group = DispatchGroup()
+        DispatchQueue.global(qos: .userInteractive).async(group: group) {
+            inFlight.set(ConcurrentMap.run(fastReloads) { (id, rs) -> (String, [String]) in
+                (id, rs.compactMap { self.reload($0, timeout: timeout) })
+            })
+        }
+        onCommitted?(theme)
+
+        for (a, p) in slow { results[a.info.id] = runChanges(a, p, &st, actx) }
+        let slowReloads: [(String, [Reload])] = slow.map { ($0.0.info.id, $0.1.reloads) }
+        let slowErrors = ConcurrentMap.run(slowReloads) { (id, rs) -> (String, [String]) in
             (id, rs.compactMap { self.reload($0, timeout: timeout) })
         }
-        for (id, errs) in reloadErrors where !errs.isEmpty {
+        group.wait()
+        for (id, errs) in inFlight.get() + slowErrors where !errs.isEmpty {
             guard var r = results[id] else { continue }
             if r.status == .ok { r.status = .warning }
             r.message = ([r.message].compactMap { $0 } + errs).joined(separator: "; ")
@@ -1159,6 +1180,14 @@ public enum OSC {
         }
         return s
     }
+}
+
+/// The fast reloads' errors, handed back from the background batch.
+final class ReloadBatch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: [(String, [String])] = []
+    func set(_ v: [(String, [String])]) { lock.lock(); value = v; lock.unlock() }
+    func get() -> [(String, [String])] { lock.lock(); defer { lock.unlock() }; return value }
 }
 
 enum ConcurrentMap {
