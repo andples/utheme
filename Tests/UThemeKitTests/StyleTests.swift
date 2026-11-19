@@ -42,12 +42,14 @@ final class StyleTests: XCTestCase {
         XCTAssertEqual(o["inverseText"], "ansi:black") // and slot 0 the background
         XCTAssertTrue(o["claude"]!.hasPrefix("ansi:"))
 
-        // A light theme picks Claude Code's light ANSI base; text stays on the foreground slot.
+        // A light theme keeps the dark ANSI base: utheme's slots mean the same in both
+        // modes, and light-ansi would draw plain code on slot 0 (the background).
         try e.apply("catppuccin-latte")
         t = try claudeTheme()
-        XCTAssertEqual(t["base"] as? String, "light-ansi")
+        XCTAssertEqual(t["base"] as? String, "dark-ansi")
         o = try XCTUnwrap(t["overrides"] as? [String: String])
         XCTAssertEqual(o["text"], "ansi:white")
+        XCTAssertNotEqual(o["selectionBg"], "ansi:black", "never the background slot")
 
         // Exact: Omarchy's theme with the palette's own colours; applied at once.
         try e.setStyle("claude-code", "exact")

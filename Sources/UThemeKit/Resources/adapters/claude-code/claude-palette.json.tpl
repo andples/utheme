@@ -1,6 +1,6 @@
 {
   "name": "utheme",
-  "base": "{{ theme_type }}-ansi",
+  "base": "dark-ansi",
   "overrides": {
     "claude": "{{ ansi accent }}",
     "clawd_body": "{{ ansi accent }}",
@@ -30,7 +30,7 @@
     "composerSidebarBackground": "ansi:blackBright",
     "bashMessageBackgroundColor": "ansi:blackBright",
     "memoryBackgroundColor": "ansi:blackBright",
-    "selectionBg": "ansi:blue",
+    "selectionBg": "ansi:blackBright",
     "rate_limit_fill": "{{ ansi accent }}",
     "rate_limit_empty": "ansi:blackBright",
     "briefLabelYou": "ansi:yellow",

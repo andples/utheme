@@ -137,6 +137,16 @@ public enum Change: Sendable, Equatable {
     /// Custom work for hardcoded adapters; must be idempotent.
     case custom(name: String, run: @Sendable (ApplyContext) -> String?)
 
+    /// Plain file work (links, copies, writes, one-key edits): milliseconds, done first so
+    /// everything visible changes together. The rest (defaults, AppleScript, wallpaper,
+    /// light/dark, custom work) is slow by nature and runs after the reloads fire.
+    public var isFileWrite: Bool {
+        switch self {
+        case .link, .copy, .write, .setKey: return true
+        default: return false
+        }
+    }
+
     public static func == (a: Change, b: Change) -> Bool {
         switch (a, b) {
         case let (.link(x, y), .link(p, q)): return x == p && y == q
