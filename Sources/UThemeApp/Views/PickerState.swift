@@ -125,6 +125,7 @@ final class PickerState: ObservableObject {
         if id == Self.storeCardID { AppDelegate.shared?.showSettings(tab: .store); return }
         if id.hasPrefix(Self.folderPrefix) { open(folder: String(id.dropFirst(Self.folderPrefix.count))); return }
         guard let t = model.theme(id) else { return }
+        if focus == .search { focus = nil }
         selection = id
         if trial || NSEvent.modifierFlags.contains(.option) { model.tryTheme(t) } else { model.apply(t) }
     }
@@ -174,8 +175,10 @@ final class PickerState: ObservableObject {
             if up || (mods == .control && chars == "p") { move(isSearching ? -1 : -cols); return true }
             if code == 48 { focus = nil; return true }  // tab: back to the grid
             if ret {
-                if isSearching, !navigable.contains(selection ?? "") { selection = navigable.first }
-                activate(selection)
+                // Done typing: leave the field with the results kept, so the mouse or
+                // hjkl pick from them. A second ⏎ applies the selection.
+                if !navigable.contains(selection ?? "") { selection = navigable.first }
+                focus = nil
                 return true
             }
             return false

@@ -74,7 +74,7 @@ open build/utheme.app
 - [ ] Clicking another app, or the desktop, closes the popover.
 - [ ] Hovering a card updates the preview pane instantly and changes nothing on the system.
 - [ ] ↑↓←→ and hjkl move the selection ring, g/G jump, Return applies, Esc closes. / focuses
-      search; Esc in search clears it, then closes. Tab cycles All/Dark/Light (also the filter menu).
+      search; Return in search keeps the results and hands back to mouse/hjkl; Esc clears, then closes. Tab cycles All/Dark/Light (also the filter menu).
 - [ ] P or ⌘P hides and shows the preview, animated; the choice is remembered (default on).
 - [ ] No "n themed" status dots in the footer; key hints instead.
 - [ ] Drag a theme onto another: the target swells with a folder badge; dropping makes a folder.

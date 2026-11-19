@@ -311,8 +311,6 @@ struct PickerView: View {
                     }
                     .frame(maxHeight: 380)
                 }
-                Text("Drag a theme out of the panel to take it out of the folder.")
-                    .font(.caption).foregroundStyle(.tertiary)
             }
             .padding(16)
             .frame(width: 416)
@@ -554,12 +552,14 @@ struct FolderCard: View {
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.quaternary))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isSelected || isDropTarget ? Color.accentColor : .primary.opacity(0.1),
-                              lineWidth: isSelected || isDropTarget ? 2.5 : 1)
+                .strokeBorder(isSelected ? Color.accentColor : .primary.opacity(0.1),
+                              lineWidth: isSelected ? 2.5 : 1)
         )
         .opacity(filtered && matching == 0 ? 0.5 : 1)
         .scaleEffect(isDropTarget ? 1.1 : hovering ? 1.035 : 1)
-        .shadow(color: .black.opacity(hovering || isDropTarget ? 0.25 : 0.1), radius: hovering ? 8 : 3, y: hovering ? 4 : 1)
+        .shadow(color: .black.opacity(hovering || isDropTarget ? 0.3 : 0.1), radius: isDropTarget ? 14 : hovering ? 8 : 3,
+                y: isDropTarget ? 6 : hovering ? 4 : 1)
+        .contentShape(.dragPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
         .animation(.spring(response: 0.25, dampingFraction: 0.7), value: hovering)
         .animation(.spring(response: 0.28, dampingFraction: 0.65), value: isDropTarget)
         .onHover { hovering = $0 }
@@ -611,22 +611,27 @@ struct ThemeCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isSelected || isDropTarget ? Color.accentColor : Color(p.foreground).opacity(0.14),
-                              lineWidth: isSelected || isDropTarget ? 2.5 : 1)
+                .strokeBorder(isSelected ? Color.accentColor : Color(p.foreground).opacity(0.14),
+                              lineWidth: isSelected ? 2.5 : 1)
         )
         .overlay {
             if isDropTarget {
-                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.25))
-                    .overlay(Image(systemName: "folder.badge.plus").font(.title2).foregroundStyle(.white))
-                    .transition(.opacity)
+                Image(systemName: "folder.fill.badge.plus")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(9)
+                    .background(Circle().fill(.black.opacity(0.45)))
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
             }
         }
-        .shadow(color: .black.opacity(hovering ? 0.28 : 0.12), radius: hovering ? 8 : 3, y: hovering ? 4 : 1)
+        .shadow(color: .black.opacity(hovering || isDropTarget ? 0.3 : 0.12), radius: isDropTarget ? 14 : hovering ? 8 : 3,
+                y: isDropTarget ? 6 : hovering ? 4 : 1)
         .scaleEffect(isDropTarget ? 1.1 : hovering ? 1.035 : 1)
         .animation(.spring(response: 0.25, dampingFraction: 0.75), value: hovering)
         .animation(.spring(response: 0.28, dampingFraction: 0.65), value: isDropTarget)
         .onHover { hovering = $0 }
         .contentShape(RoundedRectangle(cornerRadius: 12))
+        .contentShape(.dragPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onAppear(perform: loadThumb)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(theme.name)\(isCurrent ? ", current" : "")")
