@@ -45,30 +45,29 @@ struct PickerView: View {
 
     var body: some View {
         ZStack {
-            VStack(spacing: 0) {
-                header
-                if state.showPreview, let t = shown {
-                    PreviewPane(palette: t.palette, name: t.name, background: background)
-                        .frame(height: 128)
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 8)
-                        .onAppear { loadBackground(t) }
-                        .onChange(of: t.id) { _, _ in loadBackground(t) }
-                        .transition(.asymmetric(insertion: .push(from: .top), removal: .push(from: .bottom))
-                            .combined(with: .opacity))
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    header
+                    if let trial = model.trial { trialBanner(trial) }
+                    if let msg = model.message { messageBanner(msg) }
+                    Divider()
+                    grid
+                    Divider()
+                    footer
                 }
-                if let trial = model.trial { trialBanner(trial) }
-                if let msg = model.message { messageBanner(msg) }
-                Divider()
-                grid
-                Divider()
-                footer
+                .frame(maxWidth: .infinity)
+                if state.showPreview, let t = shown {
+                    Divider()
+                    detail(t)
+                        .frame(width: 330)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
             }
             if state.showHelp {
                 keySheet.transition(.opacity.combined(with: .scale(scale: 0.97)))
             }
         }
-        .frame(width: 452, height: 640)
+        .frame(width: PickerWindow.size.width, height: PickerWindow.size.height)
         .onAppear { focus = nil }
         // Mirror focus both ways so the key monitor knows when a field is being typed in.
         .onChange(of: focus) { _, f in if state.focus != f { state.focus = f } }
@@ -76,6 +75,85 @@ struct PickerView: View {
         .onChange(of: state.query) { _, _ in
             if state.isSearching { state.selection = state.searchResults.first?.id }
         }
+    }
+
+    // MARK: detail
+
+    /// The right-hand column: what the hovered or selected theme looks like, all its
+    /// colours, and what you can do with it.
+    private func detail(_ t: Theme) -> some View {
+        let p = t.palette
+        return VStack(alignment: .leading, spacing: 12) {
+            PreviewPane(palette: p, name: t.name, background: background)
+                .frame(height: 220)
+                .onAppear { loadBackground(t) }
+                .onChange(of: t.id) { _, _ in loadBackground(t) }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(t.name).font(.system(size: 17, weight: .bold)).lineLimit(1)
+                    if t.id == model.currentID {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(p.accent))
+                    }
+                    if model.config.favorites.contains(t.id) {
+                        Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow)
+                    }
+                }
+                Text(([t.isLight ? "Light" : "Dark", t.meta.author.map { "by \($0)" }, model.config.folder(of: t.id).map { "in \($0.name)" }]
+                      .compactMap { $0 }).joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            // All 16 terminal colours, then the UI colours.
+            VStack(spacing: 3) {
+                ForEach(0..<2, id: \.self) { row in
+                    HStack(spacing: 3) {
+                        ForEach(0..<8, id: \.self) { i in
+                            RoundedRectangle(cornerRadius: 3).fill(Color(p.rgb("color\(row * 8 + i)")))
+                                .frame(height: 16)
+                        }
+                    }
+                }
+                HStack(spacing: 3) {
+                    ForEach(["background", "lighter_background", "selection", "muted", "foreground", "accent"], id: \.self) { k in
+                        RoundedRectangle(cornerRadius: 3).fill(Color(p.rgb(k)))
+                            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.primary.opacity(0.1)))
+                            .frame(height: 16)
+                            .help(k)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            VStack(spacing: 6) {
+                detailButton(t.id == model.currentID ? "Applied" : "Apply", key: "⏎", primary: true) { model.apply(t) }
+                    .disabled(t.id == model.currentID)
+                HStack(spacing: 6) {
+                    detailButton("Try 10 s", key: "t") { model.tryTheme(t) }
+                    detailButton(model.config.favorites.contains(t.id) ? "Unfavourite" : "Favourite", key: "f") { model.toggleFavorite(t) }
+                }
+                HStack(spacing: 6) {
+                    detailButton("Copy Code", key: "c") { model.copyShareCode(t) }
+                    detailButton("Make Your Own", key: "n") { AppDelegate.shared?.showMaker() }
+                }
+            }
+        }
+        .padding(14)
+        .animation(.easeOut(duration: 0.15), value: t.id)
+    }
+
+    private func detailButton(_ title: String, key: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title).font(.system(size: 12, weight: primary ? .semibold : .regular))
+                Spacer()
+                KeyHint(key)
+            }
+            .padding(.horizontal, 10).padding(.vertical, primary ? 8 : 6)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(primary ? Color.accentColor.opacity(0.85) : Color.primary.opacity(0.07)))
+            .foregroundStyle(primary ? Color.white : Color.primary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: header
@@ -101,7 +179,7 @@ struct PickerView: View {
             filterMenu
 
             Button { state.togglePreview() } label: {
-                Image(systemName: state.showPreview ? "rectangle.topthird.inset.filled" : "rectangle")
+                Image(systemName: state.showPreview ? "sidebar.right" : "rectangle")
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 22, height: 22)
             }

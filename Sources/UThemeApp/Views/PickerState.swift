@@ -23,7 +23,8 @@ final class PickerState: ObservableObject {
 
     static let storeCardID = "+get-themes"
     static let folderPrefix = "folder:"
-    let columnCount = 3
+    /// 4 columns beside the detail column, 6 when the preview is hidden (more themes).
+    var columnCount: Int { showPreview ? 4 : 6 }
 
     let model: AppModel
     @Published var query = ""
@@ -282,7 +283,7 @@ final class PickerState: ObservableObject {
                 let tabs = SettingsView.Tab.allCases
                 AppDelegate.shared?.showSettings(tab: tabs[min(tabs.count - 1, Int(chars)! - 1)])
             case "q": NSApp.terminate(nil)
-            case "w": AppDelegate.shared?.closePopover()
+            case "w": AppDelegate.shared?.closePicker()
             default: return false
             }
             return true
@@ -293,7 +294,7 @@ final class PickerState: ObservableObject {
             if esc {
                 if field == .rename { renameCancelled = true }
                 if field == .search && !query.isEmpty { query = "" }
-                else if field == .search { AppDelegate.shared?.closePopover() }
+                else if field == .search { AppDelegate.shared?.closePicker() }
                 focus = nil
                 return true
             }
@@ -315,7 +316,7 @@ final class PickerState: ObservableObject {
         if esc || chars == "q" {
             if openFolder != nil { closeFolder() }
             else if isSearching { query = "" }
-            else { AppDelegate.shared?.closePopover() }
+            else { AppDelegate.shared?.closePicker() }
             return true
         }
         if delete { if openFolder != nil { closeFolder() } else if isSearching { query.removeLast() }; return true }

@@ -7,27 +7,16 @@ import SwiftUI
 import UThemeKit
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     static weak var shared: AppDelegate?
 
     private var statusItem: NSStatusItem!
-    private let popover = NSPopover()
+    /// The picker: a centred "peek" panel (PickerWindow), from the hotkey or the icon.
+    private var pickerWindow: PickerWindow!
     private var model: AppModel!
     private var picker: PickerState!
-    /// While the picker is open: its keys, and clicks in other apps (which close it).
+    /// While the picker is open: its keys.
     private var keyMonitor: Any?
-    private var clickMonitor: Any?
-    /// Whether the picker should be open. `popover.isShown` stays true while it animates
-    /// closed, so toggling on it dropped fast presses (open, close, open: the third did nothing).
-    private var pickerWanted = false
-    /// The picker as a floating panel, for when the menu bar icon can't be seen (a full-screen
-    /// app hides the menu bar, Hidden Bar or the notch hides the icon): the popover has
-    /// nothing to hang from then, and used to just not appear.
-    private var panel: NSPanel?
-    private var pickerWindow: NSWindow? {
-        if let panel, panel.isVisible { return panel }
-        return popover.isShown ? popover.contentViewController?.view.window : nil
-    }
     private var cancellables = Set<AnyCancellable>()
     private var hotKey: HotKey?
     private var nextKey: HotKey?
@@ -50,15 +39,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             button.toolTip = "utheme"
         }
 
-        popover.behavior = .transient
-        popover.animates = true
-        popover.delegate = self
         picker = PickerState(model: model)
-        popover.contentViewController = NSHostingController(rootView: PickerView(model: model, state: picker))
-
-        // Switching to another app closes the picker, like Spotlight.
-        NotificationCenter.default.addObserver(self, selector: #selector(appResigned),
-                                               name: NSApplication.didResignActiveNotification, object: nil)
+        pickerWindow = PickerWindow(root: PickerView(model: model, state: picker))
+        pickerWindow.onClose = { [weak self] in
+            self?.model.hovered = nil
+            self?.stopMonitors()
+        }
 
         model.$currentID.combineLatest(model.$themes)
             .receive(on: RunLoop.main)
@@ -82,12 +68,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             guard let self else { return }
             if self.model.needsOnboarding { self.showOnboarding() }
             // `utheme open` launches the app with --picker.
-            else if CommandLine.arguments.contains("--picker") { self.showPopover() }
+            else if CommandLine.arguments.contains("--picker") { self.showPicker() }
         }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showPopover()
+        showPicker()
         return false
     }
 
@@ -140,137 +126,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         if NSApp.currentEvent?.type == .rightMouseUp {
             showMenu()
         } else {
-            togglePopover()
+            togglePicker()
         }
     }
 
-    func togglePopover() {
-        // Close only if it's really on screen; a failed open must not eat the next press.
-        if pickerWanted, pickerWindow?.isVisible == true { closePopover() } else { showPopover() }
+    func togglePicker() {
+        if pickerWindow.isVisible { closePicker(returnFocus: true) } else { showPicker() }
     }
 
-    func showPopover() {
-        // Still animating closed: cut that short so this open takes effect at once.
-        if popover.isShown { popover.close() }
-        panel?.orderOut(nil)
-        pickerWanted = true
-        model.reload()
-        picker.reset()
-        NSApp.activate(ignoringOtherApps: true)
-        if let button = statusItem.button, iconVisible(button) {
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    func showPicker() {
+        let wasOpen = pickerWindow.isVisible
+        if !wasOpen {
+            model.reload()
+            picker.reset()
         }
-        // The popover can still fail to appear (its anchor went away); check, then fall back.
-        if let window = popover.contentViewController?.view.window, popover.isShown, window.isVisible {
-            focus(window)
-        } else {
-            if popover.isShown { popover.close() }
-            pickerWanted = true
-            showPanel()
-        }
+        pickerWindow.show()
         startMonitors()
     }
 
-    /// Whether the menu bar icon is actually on screen where the user is looking.
-    private func iconVisible(_ button: NSStatusBarButton) -> Bool {
-        guard let w = button.window, w.isVisible, w.occlusionState.contains(.visible),
-              let screen = w.screen else { return false }
-        // The icon is on another display than the mouse: show the picker where the user is.
-        let mouse = NSEvent.mouseLocation
-        let mouseScreen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) }
-        if let mouseScreen, mouseScreen != screen { return false }
-        // Off the top of the screen (menu bar hidden) or squeezed to nothing (notch, Hidden Bar).
-        let frame = w.convertToScreen(button.convert(button.bounds, to: nil))
-        return frame.width > 1 && screen.frame.intersects(frame)
-    }
-
-    private func focus(_ window: NSWindow) {
-        window.makeKey()
-        // Start on the grid, not in the search field, so hjkl move (/ searches).
-        DispatchQueue.main.async { window.makeFirstResponder(nil) }
-    }
-
-    /// The picker in a floating panel near the top of the screen under the mouse, over
-    /// full-screen apps too.
-    private func showPanel() {
-        let p: NSPanel
-        if let existing = panel {
-            p = existing
-        } else {
-            p = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 452, height: 640),
-                         styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
-            p.titleVisibility = .hidden
-            p.titlebarAppearsTransparent = true
-            p.standardWindowButton(.closeButton)?.isHidden = true
-            p.standardWindowButton(.miniaturizeButton)?.isHidden = true
-            p.standardWindowButton(.zoomButton)?.isHidden = true
-            p.isMovableByWindowBackground = true
-            p.level = .popUpMenu
-            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-            p.hidesOnDeactivate = false
-            p.isReleasedWhenClosed = false
-            p.backgroundColor = .windowBackgroundColor
-            p.contentViewController = NSHostingController(rootView: PickerView(model: model, state: picker))
-            p.setContentSize(NSSize(width: 452, height: 640))
-            panel = p
-        }
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-        if let vf = screen?.visibleFrame {
-            p.setFrameOrigin(NSPoint(x: vf.midX - 226, y: vf.maxY - 640 - 40))
-        }
-        p.alphaValue = 0
-        p.makeKeyAndOrderFront(nil)
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.12
-            p.animator().alphaValue = 1
-        }
-        focus(p)
-    }
-
-    func closePopover() {
-        pickerWanted = false
-        if let panel, panel.isVisible {
-            panel.orderOut(nil)
-            model.hovered = nil
-            stopMonitors()
-        }
-        guard popover.isShown else { return }
-        popover.performClose(nil)
-    }
-
-    func popoverWillClose(_ notification: Notification) {
-        // Closed by macOS (transient click-away) as well as by us.
-        pickerWanted = false
-    }
-
-    func popoverDidClose(_ notification: Notification) {
-        // A close that a quick reopen already superseded keeps the new session's monitors.
-        guard !pickerWanted else { return }
-        model.hovered = nil
-        stopMonitors()
+    /// `returnFocus`: give focus back to the app you came from (esc, hotkey, clicking outside).
+    func closePicker(returnFocus: Bool = true) {
+        pickerWindow.close(returnFocus: returnFocus)
     }
 
     private func startMonitors() {
         stopMonitors()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
-            guard let self, let w = self.pickerWindow, e.window === w else { return e }
+            guard let self, e.window === self.pickerWindow.panel, self.pickerWindow.isVisible else { return e }
             return self.picker.handle(e) ? nil : e
-        }
-        // A click in another app; needs no permission (only global key monitors do).
-        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
-            MainActor.assumeIsolated { self?.closePopover() }
         }
     }
 
     private func stopMonitors() {
         if let m = keyMonitor { NSEvent.removeMonitor(m) }
-        if let m = clickMonitor { NSEvent.removeMonitor(m) }
         keyMonitor = nil
-        clickMonitor = nil
     }
-
-    @objc private func appResigned() { closePopover() }
 
     private func showMenu() {
         let menu = NSMenu()
@@ -295,7 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         statusItem.menu = nil
     }
 
-    @objc private func menuShowPicker() { showPopover() }
+    @objc private func menuShowPicker() { showPicker() }
     @objc private func menuUndo() { model.undo() }
     @objc private func menuNext() { model.next(1) }
     @objc private func menuMaker() { showMaker() }
@@ -316,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         nextKey = nil
         prevKey = nil
         guard !spec.isEmpty else { return }
-        hotKey = HotKey(spec) { [weak self] in self?.togglePopover() }
+        hotKey = HotKey(spec) { [weak self] in self?.togglePicker() }
         if hotKey == nil { model.flash("Couldn't register the hotkey \(spec); it may be taken by another app.") }
         // Next/previous: the same chord with ] and [.
         let base = spec.split(separator: "+").dropLast().joined(separator: "+")
@@ -336,7 +226,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     // MARK: - windows
 
     private func show<V: View>(_ id: String, title: String, size: NSSize, resizable: Bool = false, _ view: () -> V) {
-        closePopover()
+        closePicker(returnFocus: false)
         if let w = windows[id] {
             NSApp.activate(ignoringOtherApps: true)
             w.makeKeyAndOrderFront(nil)
@@ -419,8 +309,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 }
 
-/// A borderless-looking panel that can still become key, so the picker's keys work.
-final class KeyPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
-}
 #endif

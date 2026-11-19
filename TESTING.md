@@ -106,9 +106,13 @@ open build/utheme.app
 - [ ] Maker → Use My Wallpaper fills the dots; saving keeps the picture as the background
       (the ✕ drops it). The maker's "Keep following my wallpaper" mirrors the setting.
 - [ ] ⌃⌘T pressed three times fast: open, closed, open (no dropped press).
-- [ ] ⌃⌘T with a full-screen app in front (menu bar hidden), with the icon collapsed by
-      Hidden Bar, and with the mouse on a second display: the picker opens as a floating
-      panel near the top of that screen, keys work, click-away and Esc close it.
+- [ ] (branch center-picker) ⌃⌘T and clicking the icon open the picker centred on the
+      screen under the mouse, the rest dimmed, popping in. Works over a full-screen app,
+      with Hidden Bar collapsing the icon, and on a second display. Esc, ⌃⌘T, or a click on
+      the dimmed area close it and give focus back to the app you were in; switching apps
+      closes it. Opening Settings from it closes it without hiding Settings.
+- [ ] The right column follows hover/selection: big preview, 16 + UI colours, Apply / Try /
+      Favourite / Copy Code buttons. P hides it and the grid goes from 4 to 6 columns.
 - [ ] `?` in the picker shows the key sheet; every key listed does what it says. ⌘1–4 /
       ⌘[ ⌘] switch Settings tabs; ⌘W, ⌘Q, ⌘V (share-code box) work in Settings; maker ⌘S,
       ⌘D, ⌘R, ⌘O, ⇧⌘W, ⌘=, ⌘-, Esc.
