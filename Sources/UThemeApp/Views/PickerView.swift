@@ -280,11 +280,16 @@ struct PickerView: View {
                           isSelected: state.selection == id,
                           isDropTarget: state.dropTarget == .folder(f.name))
             .overlay(alignment: .topTrailing) {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(isOpen ? 180 : 0))
-                    .padding(8)
+                // Only while open: points back up to close.
+                if isOpen {
+                    Image(systemName: "chevron.up")
+                        .font(.system(size: 8, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .padding(4)
+                        .background(Circle().fill(.black.opacity(0.45)))
+                        .padding(5)
+                        .transition(.scale.combined(with: .opacity))
+                }
             }
             .id(id)
             .onTapGesture { state.open(folder: f.name) }
@@ -578,7 +583,8 @@ struct SlideIn: ViewModifier {
     }
 }
 
-/// A folder in the grid: a little grid of its themes' colours, its name and count.
+/// A folder in the grid: a 2×2 mosaic of the themes inside (their wallpapers, or their
+/// colours), over a soft gradient of their key colours, with the name and count.
 @MainActor
 struct FolderCard: View {
     let name: String
@@ -590,39 +596,44 @@ struct FolderCard: View {
     let isDropTarget: Bool
     @State private var hovering = false
 
+    /// Backgrounds and accents of the first few themes, for the folder's own gradient.
+    private var wash: [Color] {
+        let ps = themes.prefix(4).map(\.palette)
+        guard !ps.isEmpty else { return [Color.secondary.opacity(0.2)] }
+        return ps.flatMap { [Color($0.background), Color($0.accent).opacity(0.85)] }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 4), count: 4), alignment: .leading, spacing: 4) {
-                ForEach(themes.prefix(8)) { t in
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(Color(t.palette.background))
-                        .overlay(alignment: .bottomTrailing) {
-                            Circle().fill(Color(t.palette.accent)).frame(width: 6, height: 6).padding(2)
-                        }
-                        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.primary.opacity(0.12)))
-                        .frame(width: 22, height: 15)
-                }
-            }
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 5) {
+            mosaic
             HStack(spacing: 4) {
-                Image(systemName: "folder.fill").font(.system(size: 10)).foregroundStyle(.secondary)
-                Text(name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Text(name).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
                 Spacer(minLength: 0)
                 Text(filtered ? "\(matching)/\(themes.count)" : "\(themes.count)")
-                    .font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(Capsule().fill(.black.opacity(0.28)))
             }
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.6), radius: 2)
         }
-        .padding(10)
+        .padding(7)
         .frame(height: 78)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.quaternary))
+        .background {
+            ZStack {
+                LinearGradient(colors: wash, startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .center, endPoint: .bottom)
+            }
+            .saturation(0.9)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isSelected ? Color.accentColor : .primary.opacity(0.1),
-                              lineWidth: isSelected ? 2.5 : 1)
+                .strokeBorder(isSelected ? Color.accentColor : .white.opacity(0.14), lineWidth: isSelected ? 2.5 : 1)
         )
         .opacity(filtered && matching == 0 ? 0.5 : 1)
         .scaleEffect(isDropTarget ? 1.1 : hovering ? 1.035 : 1)
-        .shadow(color: .black.opacity(hovering || isDropTarget ? 0.3 : 0.1), radius: isDropTarget ? 14 : hovering ? 8 : 3,
+        .shadow(color: .black.opacity(hovering || isDropTarget ? 0.3 : 0.12), radius: isDropTarget ? 14 : hovering ? 8 : 3,
                 y: isDropTarget ? 6 : hovering ? 4 : 1)
         .contentShape(.dragPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
         .animation(.spring(response: 0.25, dampingFraction: 0.7), value: hovering)
@@ -632,6 +643,62 @@ struct FolderCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Folder \(name), \(themes.count) themes")
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// Up to four mini themes; a fifth+ shows as "+n" in the last slot.
+    private var mosaic: some View {
+        let shown = Array(themes.prefix(themes.count > 4 ? 3 : 4))
+        let extra = themes.count - shown.count
+        return Grid(horizontalSpacing: 3, verticalSpacing: 3) {
+            ForEach(0..<2, id: \.self) { r in
+                GridRow {
+                    ForEach(0..<2, id: \.self) { c in
+                        let i = r * 2 + c
+                        if i < shown.count {
+                            MiniTheme(theme: shown[i])
+                        } else if i == 3 && extra > 0 {
+                            RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.black.opacity(0.3))
+                                .overlay(Text("+\(extra)").font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white))
+                        } else {
+                            RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.white.opacity(0.08))
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxHeight: .infinity)
+    }
+}
+
+/// A theme at icon size: its wallpaper (or background with an accent glow) and a strip
+/// of its colours along the bottom.
+@MainActor
+struct MiniTheme: View {
+    let theme: Theme
+    @State private var thumb: NSImage?
+
+    var body: some View {
+        let p = theme.palette
+        ZStack(alignment: .bottomLeading) {
+            Color(p.background)
+            if let thumb {
+                Image(nsImage: thumb).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                RadialGradient(colors: [Color(p.accent).opacity(0.7), .clear], center: .topTrailing, startRadius: 1, endRadius: 40)
+            }
+            HStack(spacing: 0) {
+                ForEach(Array(p.swatches.prefix(5).enumerated()), id: \.offset) { _, c in Color(c) }
+            }
+            .frame(height: 4)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 0.5))
+        .onAppear {
+            guard thumb == nil, let url = theme.preferredBackground else { return }
+            Thumbnails.shared.load(url) { thumb = $0 }
+        }
     }
 }
 
