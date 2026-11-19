@@ -106,6 +106,14 @@ open build/utheme.app
 - [ ] Maker → Use My Wallpaper fills the dots; saving keeps the picture as the background
       (the ✕ drops it). The maker's "Keep following my wallpaper" mirrors the setting.
 - [ ] ⌃⌘T pressed three times fast: open, closed, open (no dropped press).
+- [ ] A switch lands everywhere together: Ghostty (with Claude Code in it), ttyp/ctui and
+      the menu bar icon / picker tick change at the same moment; light/dark, accent and
+      wallpaper may follow a beat later (they're slow by nature and run after).
+- [ ] Claude Code on a light theme (palette style): plain code in diffs is readable (it was
+      drawn in slot 0, the background); selecting text in Claude Code uses the muted band.
+- [ ] Hovering or selecting a folder shows the folder in the right column (its themes in
+      their own colours, a strip of their key colours, counts, Open / Rename / Ungroup),
+      never the current theme. Clicking a tile there opens the folder on that theme.
 - [ ] (branch center-picker) ⌃⌘T and clicking the icon open the picker centred on the
       screen under the mouse, the rest dimmed, popping in. Works over a full-screen app,
       with Hidden Bar collapsing the icon, and on a second display. Esc, ⌃⌘T, or a click on

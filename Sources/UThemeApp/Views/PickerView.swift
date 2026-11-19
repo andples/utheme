@@ -40,7 +40,8 @@ struct PickerView: View {
 
     /// What the preview shows: the hovered card, else the keyboard selection, else the current theme.
     private var shown: Theme? {
-        model.hovered ?? state.selectedTheme ?? model.currentTheme ?? model.themes.first
+        if case .theme(let t)? = state.subject { return t }
+        return nil
     }
 
     var body: some View {
@@ -56,11 +57,16 @@ struct PickerView: View {
                     footer
                 }
                 .frame(maxWidth: .infinity)
-                if state.showPreview, let t = shown {
+                if state.showPreview, let subject = state.subject {
                     Divider()
-                    detail(t)
-                        .frame(width: 330)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                    Group {
+                        switch subject {
+                        case .theme(let t): detail(t)
+                        case .folder(let f): folderDetail(f)
+                        }
+                    }
+                    .frame(width: 330)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
             if state.showHelp {
@@ -102,8 +108,8 @@ struct PickerView: View {
             swatches(p)
             Spacer(minLength: 0)
             HStack(spacing: 2) {
-                ApplyChipButton(palette: p, isApplied: t.id == model.currentID && model.applyingID == nil,
-                                isApplying: model.applyingID == t.id) { model.apply(t) }
+                ApplyChipButton(palette: p, isApplied: t.id == model.currentID,
+                                isApplying: model.applyingID == t.id && t.id != model.currentID) { model.apply(t) }
                 Spacer()
                 iconButton("timer", "Try for 10 s · T") { model.tryTheme(t) }
                 iconButton(fav ? "star.fill" : "star", "Favourite · F", tint: fav ? .yellow : nil) { model.toggleFavorite(t) }
@@ -136,6 +142,93 @@ struct PickerView: View {
         }
         .padding(14)
         .animation(.easeOut(duration: 0.15), value: t.id)
+    }
+
+    /// The detail column for a folder: what's inside (each theme in its own colours), a
+    /// strip of their key colours, and what you can do with the folder.
+    private func folderDetail(_ f: ThemeFolder) -> some View {
+        let all = state.allContents(of: f.name)
+        let shown = state.contents(of: f.name)
+        let dark = all.filter { !$0.isLight }.count
+        let isOpen = state.openFolder == f.name
+        let columns = [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)]
+        let visible = Array(shown.prefix(shown.count > 10 ? 9 : 10))
+        return VStack(alignment: .leading, spacing: 14) {
+            VStack(spacing: 0) {
+                if shown.isEmpty {
+                    Text(all.isEmpty ? "This folder is empty." : "No \(state.filter.rawValue.lowercased()) themes in this folder.")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    LazyVGrid(columns: columns, spacing: 6) {
+                        ForEach(visible) { t in
+                            FolderMemberTile(theme: t, isCurrent: t.id == model.currentID)
+                                .onTapGesture {
+                                    if state.openFolder != f.name { state.open(folder: f.name) }
+                                    state.selection = t.id
+                                }
+                                .help("\(t.name): open the folder on it")
+                        }
+                        if shown.count > visible.count {
+                            Text("+\(shown.count - visible.count) more")
+                                .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.primary.opacity(0.05)))
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            .padding(8)
+            .frame(height: 300)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.primary.opacity(0.04)))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.08)))
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 7) {
+                    Image(systemName: "folder.fill").foregroundStyle(.secondary)
+                    Text(f.name).font(.system(size: 19, weight: .bold)).lineLimit(1)
+                }
+                Text(["\(all.count) theme\(all.count == 1 ? "" : "s")",
+                      dark > 0 ? "\(dark) dark" : nil,
+                      all.count - dark > 0 ? "\(all.count - dark) light" : nil,
+                      state.filter == .all ? nil : "\(shown.count) shown"]
+                     .compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            // The folder's key colours: each theme's background into its accent, side by side.
+            VStack(alignment: .leading, spacing: 4) {
+                Text("colours").font(.system(size: 9.5)).foregroundStyle(.secondary)
+                LinearGradient(colors: all.isEmpty ? [Color.secondary.opacity(0.2)]
+                               : all.flatMap { [Color($0.palette.background), Color($0.palette.accent)] },
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(height: 18)
+                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.white.opacity(0.1)))
+            }
+
+            Spacer(minLength: 0)
+            HStack(spacing: 2) {
+                Button { state.open(folder: f.name) } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: isOpen ? "folder" : "folder.fill").font(.system(size: 13))
+                        Text(isOpen ? "Close" : "Open").font(.system(size: 13, weight: .semibold))
+                        KeyHint("⏎")
+                    }
+                    .padding(.leading, 10).padding(.trailing, 12)
+                    .frame(height: 34)
+                    .background(Capsule().fill(.white.opacity(0.1)))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                Spacer()
+                iconButton("pencil", "Rename · R") { state.renameFolderNamed(f.name) }
+                iconButton("folder.badge.minus", "Ungroup: themes back to the grid · Shift-X") { state.ungroupFolder(f.name) }
+            }
+        }
+        .padding(14)
+        .animation(.easeOut(duration: 0.15), value: f.name)
     }
 
     /// The 16 terminal colours (normal, then bright) and the app colours, each row labelled.
@@ -316,12 +409,13 @@ struct PickerView: View {
                              isCurrent: t.id == model.currentID,
                              isSelected: idPrefix.isEmpty && t.id == state.selection,
                              isFavorite: model.config.favorites.contains(t.id),
-                             isApplying: model.applyingID == t.id,
+                             isApplying: model.applyingID == t.id && t.id != model.currentID,
                              isDropTarget: state.dropTarget == .theme(t.id) && state.dragging != t.id)
             .id(idPrefix + t.id)
             .opacity(state.dragging == t.id ? 0.4 : 1)
             .onHover { inside in
-                if inside { model.hovered = t } else if model.hovered?.id == t.id { model.hovered = nil }
+                if inside { model.hovered = t; state.hoveredFolder = nil }
+                else if model.hovered?.id == t.id { model.hovered = nil }
             }
             .onTapGesture { state.activate(t.id) }
             .contextMenu { cardMenu(t) }
@@ -414,6 +508,10 @@ struct PickerView: View {
                 }
             }
             .id(id)
+            .onHover { inside in
+                if inside { state.hoveredFolder = f.name; model.hovered = nil }
+                else if state.hoveredFolder == f.name { state.hoveredFolder = nil }
+            }
             .onTapGesture { state.open(folder: f.name) }
             .onDrop(of: [.text], delegate: PickerDrop(target: .folder(f.name), state: state, model: model))
             .contextMenu {
@@ -620,6 +718,32 @@ struct PickerView: View {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(s, forType: .string)
         model.flash("Copied to the clipboard")
+    }
+}
+
+/// One theme inside a folder's preview: its background, name in its own text colour,
+/// and a strip of its colours.
+struct FolderMemberTile: View {
+    let theme: Theme
+    let isCurrent: Bool
+
+    var body: some View {
+        let p = theme.palette
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 4) {
+                Text(theme.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(p.foreground)).lineLimit(1)
+                Spacer(minLength: 0)
+                if isCurrent { Image(systemName: "checkmark.circle.fill").font(.system(size: 10)).foregroundStyle(Color(p.accent)) }
+            }
+            HStack(spacing: 0) { ForEach(Array(p.swatches.enumerated()), id: \.offset) { _, c in Color(c) } }
+                .frame(height: 5)
+                .clipShape(Capsule())
+        }
+        .padding(.horizontal, 8).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(p.background)))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color(p.foreground).opacity(0.12)))
+        .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 

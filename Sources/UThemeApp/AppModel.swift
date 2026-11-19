@@ -45,6 +45,12 @@ final class AppModel: ObservableObject {
         engine = Engine()
         let (engine, worker) = (engine, worker)
         engine.scheduleSettle = { delay in Self.settle(engine, on: worker, after: delay) }
+        // Show the new theme the moment it goes live, with the terminal, not after the
+        // slow system-wide steps finish.
+        engine.onCommitted = { [weak self] theme in
+            let id = theme.id
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.currentID = id } }
+        }
         reload()
     }
 

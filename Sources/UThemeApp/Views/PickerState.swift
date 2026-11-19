@@ -41,6 +41,31 @@ final class PickerState: ObservableObject {
     @Published var previewLanguage: PreviewLanguage = .saved {
         didSet { UserDefaults.standard.set(previewLanguage.rawValue, forKey: PreviewLanguage.defaultsKey) }
     }
+    /// The folder under the mouse, for the detail column (themes use model.hovered).
+    @Published var hoveredFolder: String?
+
+    /// Keyboard movement wins over the mouse: forget what's hovered.
+    func clearHover() {
+        model.hovered = nil
+        hoveredFolder = nil
+    }
+
+    /// What the detail column shows: what's hovered, else the selection, else the
+    /// current theme. A folder shows itself, not the current theme.
+    enum Subject: Equatable {
+        case theme(Theme)
+        case folder(ThemeFolder)
+    }
+
+    var subject: Subject? {
+        if let t = model.hovered { return .theme(t) }
+        if let name = hoveredFolder, let f = folders.first(where: { $0.name == name }) { return .folder(f) }
+        if let sel = selection, sel.hasPrefix(Self.folderPrefix),
+           let f = folders.first(where: { $0.name == String(sel.dropFirst(Self.folderPrefix.count)) }) { return .folder(f) }
+        if let t = selectedTheme ?? model.currentTheme ?? model.themes.first { return .theme(t) }
+        return nil
+    }
+
     /// The `?` cheat sheet over the grid.
     @Published var showHelp = false
     @Published var showPreview: Bool {
@@ -60,6 +85,7 @@ final class PickerState: ObservableObject {
         focus = nil
         dragging = nil
         dropTarget = nil
+        hoveredFolder = nil
         selection = model.currentID
         if previewLanguage != .saved { previewLanguage = .saved }  // Settings may have changed it
     }
@@ -155,7 +181,7 @@ final class PickerState: ObservableObject {
         if focus == .rename { focus = nil }
         withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { openFolder = name }
         selection = Self.folderPrefix + name
-        model.hovered = nil
+        clearHover()
     }
 
     func closeFolder() {
@@ -193,7 +219,7 @@ final class PickerState: ObservableObject {
               let c = rows[r].firstIndex(of: selection ?? "") else { selection = rows[0].first; return }
         let nr = max(0, min(rows.count - 1, r + delta))
         selection = rows[nr][min(c, rows[nr].count - 1)]
-        model.hovered = nil
+        clearHover()
     }
 
     private func move(_ delta: Int) {
@@ -201,12 +227,12 @@ final class PickerState: ObservableObject {
         guard !list.isEmpty else { return }
         let idx = list.firstIndex { $0 == selection } ?? -1
         selection = list[max(0, min(list.count - 1, idx < 0 ? 0 : idx + delta))]
-        model.hovered = nil
+        clearHover()
     }
 
     private func jump(toEnd: Bool) {
         selection = toEnd ? navigable.last : navigable.first
-        model.hovered = nil
+        clearHover()
     }
 
     // MARK: - key actions
@@ -224,6 +250,10 @@ final class PickerState: ObservableObject {
     /// open one in its drawer. ⏎ saves, esc cancels.
     private func renameFolder() {
         guard let name = selectedFolder ?? openFolder else { return }
+        renameFolderNamed(name)
+    }
+
+    func renameFolderNamed(_ name: String) {
         renameCancelled = false
         renamingCard = openFolder == name ? nil : name
         focus = .rename
@@ -240,6 +270,11 @@ final class PickerState: ObservableObject {
     /// X: dissolve the folder under the cursor (or the open one); its themes go back to the grid.
     private func ungroup() {
         guard let name = selectedFolder ?? openFolder else { return }
+        ungroupFolder(name)
+    }
+
+    func ungroupFolder(_ name: String) {
+        if hoveredFolder == name { hoveredFolder = nil }
         if openFolder == name { withAnimation { openFolder = nil } }
         model.deleteFolder(name)
         selection = nil
