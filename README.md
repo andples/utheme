@@ -24,7 +24,7 @@ Free. Optional donations; nothing is forced on you.
 | macOS | light/dark, accent + highlight colour, wallpaper (the theme's own or a generated gradient) |
 | Terminals | Ghostty, kitty, Alacritty, iTerm2, Warp, WezTerm (one manual step), Terminal.app (experimental) |
 | Editors | Neovim (live), VS Code, Cursor, VSCodium, Windsurf, Zed, Helix, Xcode (experimental) |
-| Shell & CLI | zsh/bash (bat and delta with a generated syntax theme, eza, fzf, glow, zsh-autosuggestions, plus live recolouring of open terminal windows), tmux, btop, Claude Code, ctui, ttyp |
+| Shell & CLI | zsh/bash (bat and delta with a generated syntax theme, eza, fzf, glow, zsh-autosuggestions, man pages, LS_COLORS, plus live recolouring of open terminal windows), git (optional: off until you turn it on), tmux, btop, Claude Code, ctui, ttyp |
 | Browsers | Zen Browser (every profile; applies when Zen next starts) |
 | Desktop & apps | JankyBorders, SketchyBar, Obsidian, Peek |
 | Paste-in | Slack and others: right-click a theme → Copy Slack Theme |
@@ -53,6 +53,10 @@ Install `utheme` Command.
 - **⌥-click** a theme (or press **T**) to try it for ten seconds.
 - **⌃⌘]** / **⌃⌘[** switch to the next or previous theme (favourites first).
 - **Auto mode** (Settings → General) follows macOS light/dark.
+- **Follow my wallpaper** (Settings → General, or the maker) makes a theme from the
+  desktop picture whenever it changes and switches to it, with the picture as its
+  background. Light for a bright picture, dark otherwise (or as macOS is, with Auto mode).
+  Once: "Use My Wallpaper" in the maker, or `utheme new --from-wallpaper --apply`.
 
 ```sh
 utheme list                    # installed themes (--all: every theme)

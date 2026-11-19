@@ -277,7 +277,7 @@ func run() throws -> Int32 {
         if a.has("json") {
             printJSON(statuses.map { s -> [String: Any] in
                 ["id": s.id, "name": s.info.name, "category": s.info.category.rawValue, "tier": s.info.tier.rawValue,
-                 "enabled": s.enabled, "installed": s.installed, "experimental": s.info.experimental,
+                 "enabled": s.enabled, "installed": s.installed, "experimental": s.info.experimental, "optional": s.info.optional,
                  "last": s.lastResult?.status.rawValue ?? "", "message": s.lastResult?.message ?? "",
                  "style": engine.config.style(for: s.info) ?? ""]
             })
@@ -291,7 +291,7 @@ func run() throws -> Int32 {
             }
             let state = s.enabled ? paint("on ", "32") : dim("off")
             let inst = s.installed ? "" : dim(" (not installed)")
-            let exp = s.info.experimental ? paint(" experimental", "35") : ""
+            let exp = s.info.experimental ? paint(" experimental", "35") : s.info.optional ? paint(" optional", "36") : ""
             let last = s.lastResult.map { " " + statusMark($0.status) } ?? ""
             let style = engine.config.style(for: s.info).map { dim(" (style: \($0))") } ?? ""
             print("  \(state) \(s.id.padding(toLength: 18, withPad: " ", startingAt: 0)) \(s.info.name)\(style)\(inst)\(exp)\(last)")
@@ -524,7 +524,7 @@ func setup(_ engine: Engine, yes: Bool) throws {
     print(bold("utheme can theme \(statuses.count) things on this machine.\n"))
     for s in statuses {
         if s.enabled { print("  \(statusMark(.ok)) \(s.info.name) (already on)"); continue }
-        if s.info.experimental && yes { continue }
+        if (s.info.experimental || s.info.optional) && yes { continue }
         try enableOne(engine, s.id, yes: yes)
         print("")
     }

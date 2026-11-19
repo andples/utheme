@@ -30,6 +30,18 @@ case $_UTHEME_AS_USER in
   ''|fg=8) ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg={{ muted }}' ;;
 esac
 export GLAMOUR_STYLE='{{ mode }}'
+# man pages (through less): headings and bold text in the accent, underlined text (options,
+# arguments) in green, the status and search line in the selection colours.
+export LESS_TERMCAP_md=$'\e[1;{{ accent_sgr }}m' LESS_TERMCAP_me=$'\e[0m'
+export LESS_TERMCAP_us=$'\e[4;{{ green_sgr }}m' LESS_TERMCAP_ue=$'\e[0m'
+export LESS_TERMCAP_so=$'\e[{{ selection_foreground_sgr }};{{ selection_background_sgrbg }}m' LESS_TERMCAP_se=$'\e[0m'
+export GROFF_NO_SGR=1  # Linux man: let less colour it as above
+# LS_COLORS: file kinds for tree and other tools that read it, in the same colours as
+# eza's theme (eza reads LS_COLORS too, so they must agree). One you set yourself is kept.
+case ${LS_COLORS-} in
+  ''|*utheme-generated*)
+    export LS_COLORS="rs=0:di=1;{{ blue_sgr }}:ln={{ cyan_sgr }}:ex=1;{{ green_sgr }}:pi={{ yellow_sgr }}:so=1;{{ magenta_sgr }}:bd=1;{{ yellow_sgr }}:cd=1;{{ yellow_sgr }}:or={{ red_sgr }}:mi={{ red_sgr }}:su=1;{{ magenta_sgr }}:sg=1;{{ magenta_sgr }}:tw=1;{{ blue_sgr }}:ow=1;{{ blue_sgr }}:st=1;{{ blue_sgr }}:*.utheme-generated=0" ;;
+esac
 # fzf: your own FZF_DEFAULT_OPTS are kept; theme colours are appended.
 : "${_UTHEME_FZF_BASE=${FZF_DEFAULT_OPTS-}}"
 export FZF_DEFAULT_OPTS="$_UTHEME_FZF_BASE --color=bg+:{{ selection_background }},fg+:{{ bright_foreground }},hl:{{ accent }},hl+:{{ accent }},info:{{ cyan }},prompt:{{ accent }},pointer:{{ accent }},marker:{{ green }},spinner:{{ accent }},header:{{ muted }},border:{{ muted }},gutter:-1"

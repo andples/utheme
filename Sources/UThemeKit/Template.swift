@@ -10,6 +10,8 @@ import Foundation
 /// utheme extensions (never used by vendored Omarchy templates, so parity holds):
 /// - `{{ key_float }}` ("0.117647 0.117647 0.180392"), `{{ key_argb }}` ("ff1e1e2e")
 /// - `{{ key_hex }}` (`#rrggbb` normalised), `{{ key_json }}` (a JSON string literal)
+/// - `{{ key_sgr }}` ("38;2;30;30;46") and `{{ key_sgrbg }}` ("48;2;…"): a terminal
+///   foreground/background escape's parameters, for LS_COLORS, LESS_TERMCAP_* and the like
 /// - dotted context keys: `{{ native.vscode.theme }}`, `{{ theme.name }}`, `{{ paths.current }}`
 /// - `{{#if key}} … {{else}} … {{/if}}` (nestable; true when the key is non-empty)
 /// - `{{ ansi key }}` ("ansi:blue"): the terminal palette slot nearest the colour, among
@@ -112,6 +114,8 @@ public struct TemplateRenderer: Sendable {
         ("_g01", { v in RGB(hex: v).map { String(format: "%.6f", $0.unit.1) } }),
         ("_b01", { v in RGB(hex: v).map { String(format: "%.6f", $0.unit.2) } }),
         ("_hex", { v in RGB(hex: v)?.hex }),
+        ("_sgr", { v in RGB(hex: v).map { "38;2;\($0.r);\($0.g);\($0.b)" } }),
+        ("_sgrbg", { v in RGB(hex: v).map { "48;2;\($0.r);\($0.g);\($0.b)" } }),
         ("_json", { v in jsonString(v) }),
     ]
 

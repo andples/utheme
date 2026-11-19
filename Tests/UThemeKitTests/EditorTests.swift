@@ -202,6 +202,8 @@ final class TemplateTests: XCTestCase {
         let p = Palette.resolve(colorsToml: "background = \"#1e1e2e\"\nforeground = \"#cdd6f4\"\naccent = \"#89b4fa\"\nred = \"#f38ba8\"\n")
         let r = TemplateRenderer(palette: p, context: ["native.vscode.theme": "Catppuccin \"Mocha\"", "theme.name": "X"])
         XCTAssertEqual(r.render("{{ accent_argb }}"), "ff89b4fa")
+        XCTAssertEqual(r.render("{{ accent_sgr }}"), "38;2;137;180;250")
+        XCTAssertEqual(r.render("{{ accent_sgrbg }}"), "48;2;137;180;250")
         XCTAssertEqual(r.render("{{ background_float }}"), "0.117647 0.117647 0.180392")
         XCTAssertEqual(r.render("{{ native.vscode.theme_json }}"), "\"Catppuccin \\\"Mocha\\\"\"")
         XCTAssertEqual(r.render("{{#if native.vscode.theme}}yes{{else}}no{{/if}}"), "yes")

@@ -64,7 +64,8 @@ public struct ManifestAdapter: Adapter {
             platforms: t["platforms"]?.stringArray ?? ["macos", "linux"],
             manualSteps: t["manual"]?.string,
             experimental: t["experimental"]?.bool ?? false,
-            styles: Self.styles((t["style"]?.array ?? []).compactMap(\.table))
+            styles: Self.styles((t["style"]?.array ?? []).compactMap(\.table)),
+            optional: t["optional"]?.bool ?? false
         )
         raw = t
         dir = directory

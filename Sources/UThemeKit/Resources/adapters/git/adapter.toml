@@ -1,0 +1,22 @@
+id = "git"
+name = "git"
+category = "cli"
+tier = "generated"
+summary = "git's colours (diff, status, log, branches, grep) from the palette, through an include at the top of your git config, so colours you set yourself still win."
+optional = true
+
+[detect]
+binaries = ["git"]
+
+[[file]]
+template = "git.conf.tpl"
+output = "git.conf"
+
+# Read first, so any colours in the rest of your config (or ~/.gitconfig, which git reads
+# after ~/.config/git/config) override these.
+[[hook]]
+files = ["~/.config/git/config", "~/.gitconfig"]
+create = true
+comment = "#"
+position = "start"
+lines = ["[include]", "\tpath = {{ paths.current }}/git.conf"]

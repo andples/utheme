@@ -38,7 +38,7 @@ struct OnboardingView: View {
 
     private func preselect() {
         guard selected.isEmpty else { return }
-        selected = Set(installed.filter { !$0.info.experimental && $0.info.tier != .manual }.map(\.id))
+        selected = Set(installed.filter { !$0.info.experimental && !$0.info.optional && $0.info.tier != .manual }.map(\.id))
     }
 
     private var found: some View {
@@ -54,6 +54,7 @@ struct OnboardingView: View {
                             HStack {
                                 Text(s.info.name)
                                 if s.info.experimental { Text("experimental").font(.caption2).foregroundStyle(.purple) }
+                                if s.info.optional { Text("optional").font(.caption2).foregroundStyle(.secondary) }
                                 if s.info.tier == .manual { Text("needs a manual step").font(.caption2).foregroundStyle(.teal) }
                             }
                             Text(s.info.summary).font(.caption).foregroundStyle(.secondary)

@@ -43,6 +43,10 @@ public struct AdapterInfo: Sendable, Identifiable, Equatable {
     /// Colour styles the integration offers (`[[style]]` in its manifest), the default
     /// first. Empty for most. See DESIGN §12, "Scrollback keeps old colours".
     public var styles: [AdapterStyle] = []
+    /// Optional adapters work fine but change something people may want to decide on
+    /// themselves (e.g. git's colours): offered, never pre-selected, and skipped by
+    /// `utheme setup -y`. `optional = true` in a manifest.
+    public var optional: Bool = false
 }
 
 /// One way an integration can colour its app, e.g. `palette` (refer to the terminal's

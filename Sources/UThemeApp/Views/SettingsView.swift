@@ -392,6 +392,7 @@ struct IntegrationsPane: View {
                         Text(s.info.name).font(.body.weight(.medium))
                         badge(s.info.tier.rawValue, .secondary)
                         if s.info.experimental { badge("experimental", .purple) }
+                        if s.info.optional { badge("optional", .gray) }
                         if !s.installed { badge("not installed", .gray) }
                     }
                     Text(s.info.summary).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
