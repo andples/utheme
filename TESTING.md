@@ -105,7 +105,7 @@ open.
 | iterm2 | A "utheme" profile appears in Settings → Profiles and updates live | Dynamic Profiles copy |
 | warp | A "utheme" theme appears in Appearance → Themes | `~/.warp/themes/utheme.yaml`; **VERIFY** that Warp reloads it |
 | terminal-app (experimental) | A "utheme" profile is created and set as default; new windows use it | writes Terminal prefs via `UserDefaults(suiteName:)`. **VERIFY** it doesn't break other profiles |
-| shell | In an open zsh in *any* terminal: switch, press Enter, and the colours change (OSC) | precmd hook + OSC 4/10/11. `echo $BAT_THEME $UTHEME_THEME` |
+| shell | In an open zsh in *any* terminal: switch, press Enter, and the colours change (OSC) | precmd hook + OSC 4/10/11. `echo $BAT_THEME $UTHEME_THEME`. bat/eza: `bat` on a source file and `ls` show the palette's colours (BAT_THEME=utheme, a cache in current/bat-cache built in the background; EZA_CONFIG_DIR=current/eza), unless you keep your own bat cache or eza theme.yml |
 | neovim | Running `nvim` recolours within about a second of a switch. The native colorscheme is used if the plugin is installed. | fs_event watcher on `~/.local/share/utheme` |
 | vscode / cursor | Theme "utheme" (generated) or the official one is selected; live | **VERIFY**: VS Code accepts the local extension registered in `~/.vscode/extensions/extensions.json` |
 | zed | Theme switches live | `~/.config/zed/themes/utheme.json` + `"theme"` key |
@@ -117,6 +117,7 @@ open.
 | ctui / ttyp | Theme "utheme" in their configs | **VERIFY**: on macOS their config dir is `~/Library/Application Support/<name>`. Check it picks the right one |
 | jankyborders / sketchybar | Colours update if installed | command reloads |
 | obsidian | Each vault gets a "utheme" theme, selected | `obsidian.json` vault discovery on macOS |
+| peek | Peek follows switches live; `theme = "utheme"` in ~/.config/peek/config.toml, restored on disable | Peek's default is already utheme; the key matters only if it was set to `system` |
 | zen | After quitting and reopening Zen, its sidebar, toolbar and accent follow the theme, in every profile | `~/Library/Application Support/zen/profiles.ini` discovery. **VERIFY** that the CSS variables in `adapters/zen/zen.css.tpl` cover Zen's current UI; adjust the template if parts stay unthemed |
 | vscodium | Same as VS Code, using `~/Library/Application Support/VSCodium` and `~/.vscode-oss/extensions` | |
 | zed | Also try a `"theme": { "mode": "system", "light": …, "dark": … }` object: enabling replaces it, and disabling puts the object back exactly | |

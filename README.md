@@ -24,9 +24,9 @@ Free. Optional donations; nothing is forced on you.
 | macOS | light/dark, accent + highlight colour, wallpaper (the theme's own or a generated gradient) |
 | Terminals | Ghostty, kitty, Alacritty, iTerm2, Warp, WezTerm (one manual step), Terminal.app (experimental) |
 | Editors | Neovim (live), VS Code, Cursor, VSCodium, Windsurf, Zed, Helix, Xcode (experimental) |
-| Shell & CLI | zsh/bash (bat, delta, fzf, glow, plus live recolouring of open terminal windows), tmux, btop, Claude Code, ctui, ttyp |
+| Shell & CLI | zsh/bash (bat and delta with a generated syntax theme, eza, fzf, glow, zsh-autosuggestions, plus live recolouring of open terminal windows), tmux, btop, Claude Code, ctui, ttyp |
 | Browsers | Zen Browser (every profile; applies when Zen next starts) |
-| Desktop & apps | JankyBorders, SketchyBar, Obsidian |
+| Desktop & apps | JankyBorders, SketchyBar, Obsidian, Peek |
 | Paste-in | Slack and others: right-click a theme → Copy Slack Theme |
 
 Tools that use the terminal's 16 colours (lazygit, eza, ls, starship's

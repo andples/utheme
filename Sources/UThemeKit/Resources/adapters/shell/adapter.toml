@@ -2,7 +2,7 @@ id = "shell"
 name = "Shell (zsh / bash)"
 category = "shell"
 tier = "generated"
-summary = "Themes bat, delta, fzf and glow, and recolours open terminal windows of any terminal (OSC sequences) at the next prompt."
+summary = "Themes bat and delta (a generated syntax theme), eza (ls), fzf, glow and zsh-autosuggestions, and recolours open terminal windows of any terminal (OSC sequences) at the next prompt."
 
 [detect]
 binaries = ["zsh", "bash"]
@@ -10,6 +10,19 @@ binaries = ["zsh", "bash"]
 [[file]]
 template = "shell.sh.tpl"
 output = "shell.sh"
+
+# bat (and delta, which uses bat's themes): a "utheme" syntax theme from the palette, built
+# into a bat cache inside current/ (BAT_CACHE_PATH in shell.sh), so ~/.config/bat and bat's
+# own cache are never touched
+[[file]]
+template = "bat.tmTheme.tpl"
+output = "bat/themes/utheme.tmTheme"
+
+# eza (ls): colours for file kinds, permissions, sizes, git status and dates; shell.sh points
+# EZA_CONFIG_DIR here unless you have a ~/.config/eza/theme.yml of your own
+[[file]]
+template = "eza.theme.yml.tpl"
+output = "eza/theme.yml"
 
 [[hook]]
 files = ["~/.zshrc"]
@@ -24,3 +37,9 @@ create = false
 comment = "#"
 position = "end"
 lines = ['[ -r "{{ paths.current }}/shell.sh" ] && . "{{ paths.current }}/shell.sh"']
+
+# Build bat's theme cache in the background (it takes about a third of a second, and a
+# switch waits for its slowest reload). Without bat, nothing to do.
+[[reload]]
+kind = "command"
+argv = ["/bin/sh", "-c", 'command -v bat >/dev/null 2>&1 || exit 0; (bat cache --build --source "$1/bat" --target "$1/bat-cache" >/dev/null 2>&1 &)', "sh", "{{ paths.current }}"]
