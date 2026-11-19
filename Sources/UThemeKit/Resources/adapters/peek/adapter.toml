@@ -1,0 +1,19 @@
+id = "peek"
+name = "Peek"
+category = "app"
+tier = "generated"
+summary = "Peek (Markdown viewer) follows utheme live through the client protocol; this sets theme = \"utheme\" in its config.toml."
+platforms = ["macos"]
+
+[detect]
+apps = ["Peek.app"]
+
+# "utheme" is already Peek's default; the key makes sure, and `disable` puts back whatever
+# was there (or removes the file if utheme made it). Peek reads it at launch, then follows
+# every switch by itself, so there's nothing to reload.
+[[key]]
+file = "~/.config/peek/config.toml"
+format = "toml"
+key = "theme"
+value = '"utheme"'
+create = true
