@@ -1,5 +1,17 @@
 import Foundation
 
+/// A folder of themes in the picker, made by dropping one theme on another
+/// (like iPhone folders). A theme is in at most one folder.
+public struct ThemeFolder: Sendable, Equatable, Identifiable {
+    public var name: String
+    public var themes: [String]
+    public var id: String { name }
+    public init(name: String, themes: [String]) {
+        self.name = name
+        self.themes = themes
+    }
+}
+
 /// `~/.config/utheme/config.toml`. utheme owns this file and rewrites it whole.
 public struct Config: Sendable, Equatable {
     /// Extra theme folders, e.g. "~/.config/omarchy/themes" or "~/dotfiles/themes".
@@ -16,8 +28,11 @@ public struct Config: Sendable, Equatable {
     public var darkTheme: String?
     public var lightTheme: String?
     public var favorites: [String] = []
-    /// Global hotkey for the picker, e.g. "ctrl+opt+cmd+t". Empty disables it.
-    public var hotkey = "ctrl+opt+cmd+t"
+    /// Global hotkey for the picker, e.g. "ctrl+cmd+t". Empty disables it.
+    public var hotkey = Config.defaultHotkey
+    public static let defaultHotkey = "ctrl+cmd+t"
+    /// Folders in the picker, in order. Themes in a folder show only inside it.
+    public var folders: [ThemeFolder] = []
     /// Per-adapter reload timeout in seconds.
     public var reloadTimeout = 3.0
     /// Adapter id → colour style, for integrations that offer more than one
@@ -50,7 +65,15 @@ public struct Config: Sendable, Equatable {
         c.lightTheme = t["light_theme"]?.string
         c.favorites = t["favorites"]?.stringArray ?? []
         c.installed = t["installed"]?.stringArray
-        c.hotkey = t["hotkey"]?.string ?? "ctrl+opt+cmd+t"
+        c.hotkey = t["hotkey"]?.string ?? defaultHotkey
+        // The first default; nobody chose it, so move it to the new one.
+        if c.hotkey == "ctrl+opt+cmd+t" { c.hotkey = defaultHotkey }
+        var seen = Set<String>()
+        for f in t["folder"]?.array ?? [] {
+            guard let name = f["name"]?.string, !name.isEmpty, !c.folders.contains(where: { $0.name == name }) else { continue }
+            let ids = (f["themes"]?.stringArray ?? []).filter { seen.insert($0).inserted }
+            c.folders.append(ThemeFolder(name: name, themes: ids))
+        }
         c.reloadTimeout = t["reload_timeout"]?.double ?? 3.0
         if let st = t["styles"]?.table {
             for (k, v) in st { if let s = v.string { c.styles[k] = s } }
@@ -89,11 +112,54 @@ public struct Config: Sendable, Equatable {
             s += "\n# Colour style per integration, for those that offer a choice. `utheme style <id>` lists them.\n[styles]\n"
             for k in styles.keys.sorted() { s += "\(k) = \(TOML.quote(styles[k]!))\n" }
         }
+        if !folders.isEmpty {
+            s += "\n# Picker folders, in order. Drop one theme on another in the picker to make one.\n"
+            for f in folders {
+                s += "[[folder]]\nname = \(TOML.quote(f.name))\nthemes = \(arr(f.themes))\n"
+            }
+        }
         return s
     }
 
     public func save(_ paths: Paths) throws {
         try atomicWrite(serialized(), to: paths.configFile)
+    }
+
+    /// The folder holding theme `id`, if any.
+    public func folder(of id: String) -> ThemeFolder? { folders.first { $0.themes.contains(id) } }
+
+    /// Takes `id` out of whatever folder holds it; a folder left empty goes away.
+    public mutating func unfile(_ id: String) {
+        for i in folders.indices { folders[i].themes.removeAll { $0 == id } }
+        folders.removeAll { $0.themes.isEmpty }
+    }
+
+    /// Puts `ids` in folder `name` (made if missing, at the end), out of any other folder.
+    public mutating func file(_ ids: [String], into name: String) {
+        for id in ids { unfile(id) }
+        if let i = folders.firstIndex(where: { $0.name == name }) {
+            folders[i].themes += ids.filter { !folders[i].themes.contains($0) }
+        } else if !ids.isEmpty {
+            folders.append(ThemeFolder(name: name, themes: ids))
+        }
+    }
+
+    /// Renames a folder; a name already taken is refused (returns false).
+    @discardableResult
+    public mutating func renameFolder(_ old: String, to new: String) -> Bool {
+        let n = new.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty, let i = folders.firstIndex(where: { $0.name == old }) else { return false }
+        if n == old { return true }
+        guard !folders.contains(where: { $0.name == n }) else { return false }
+        folders[i].name = n
+        return true
+    }
+
+    /// A folder name not yet used: `base`, else "base 2", "base 3"…
+    public func freeFolderName(_ base: String) -> String {
+        var n = base, k = 2
+        while folders.contains(where: { $0.name == n }) { n = "\(base) \(k)"; k += 1 }
+        return n
     }
 
     public func isEnabled(_ id: String) -> Bool { adapters[id] ?? false }

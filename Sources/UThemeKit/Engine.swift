@@ -648,6 +648,7 @@ public final class Engine: @unchecked Sendable {
             let list = c.installed ?? Self.defaultInstalled(c, current: State.load(paths).current)
             c.installed = list.filter { !gone.contains($0) }
             c.favorites.removeAll { gone.contains($0) }
+            for id in gone { c.unfile(id) }
             try saveConfig(&c)
             config = c
         }
