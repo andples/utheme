@@ -281,7 +281,25 @@ struct PickerView: View {
                           matching: state.contents(of: f.name).count,
                           filtered: state.filter != .all,
                           isSelected: state.selection == id,
-                          isDropTarget: state.dropTarget == .folder(f.name))
+                          isDropTarget: state.dropTarget == .folder(f.name),
+                          hidesName: state.renamingCard == f.name)
+            .overlay(alignment: .bottomLeading) {
+                if state.renamingCard == f.name {
+                    TextField("Folder name", text: $renameText)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .focused($focus, equals: .rename)
+                        .onSubmit { state.focus = nil }  // saved by the focus change below
+                        .padding(.horizontal, 5).padding(.vertical, 2)
+                        .background(RoundedRectangle(cornerRadius: 5).fill(.black.opacity(0.45)))
+                        .padding(5)
+                        .onAppear { renameText = f.name }
+                        .onChange(of: focus) { old, new in
+                            if old == .rename && new != .rename { commitRename(f.name); state.renamingCard = nil }
+                        }
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 // Only while open: points back up to close.
                 if isOpen {
@@ -314,7 +332,7 @@ struct PickerView: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 13, weight: .bold))
                     .focused($focus, equals: .rename)
-                    .onSubmit { commitRename(name) }
+                    .onSubmit { state.focus = nil }  // saved by the focus change below
                     .onChange(of: focus) { old, new in if old == .rename && new != .rename { commitRename(name) } }
                     .fixedSize()
                 Text(state.filter == .all ? "\(all.count)" : "\(rows.joined().count) of \(all.count)")
@@ -352,9 +370,11 @@ struct PickerView: View {
     }
 
     private func commitRename(_ old: String) {
+        if state.renameCancelled { state.renameCancelled = false; renameText = old; return }
         let n = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !n.isEmpty, n != old else { renameText = old; return }
         if state.openFolder == old { state.openFolder = n }
+        if state.selection == PickerState.folderPrefix + old { state.selection = PickerState.folderPrefix + n }
         model.renameFolder(old, to: n)
     }
 
@@ -621,6 +641,7 @@ struct FolderCard: View {
     let filtered: Bool
     let isSelected: Bool
     let isDropTarget: Bool
+    var hidesName = false
     @State private var hovering = false
 
     /// Backgrounds and accents of the first few themes, for the folder's own gradient.
@@ -643,6 +664,7 @@ struct FolderCard: View {
             }
             .foregroundStyle(.white)
             .shadow(color: .black.opacity(0.6), radius: 2)
+            .opacity(hidesName ? 0 : 1)
         }
         .padding(7)
         .frame(height: 78)

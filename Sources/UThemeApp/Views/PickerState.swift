@@ -16,6 +16,11 @@ enum PickerTarget: Equatable {
 final class PickerState: ObservableObject {
     enum Field: Hashable { case search, rename }
 
+    /// A closed folder being renamed in place on its card (r), by name.
+    @Published var renamingCard: String?
+    /// Set by esc while renaming: drop the typed name instead of saving it.
+    @Published var renameCancelled = false
+
     static let storeCardID = "+get-themes"
     static let folderPrefix = "folder:"
     let columnCount = 3
@@ -209,10 +214,12 @@ final class PickerState: ObservableObject {
         if let t = selectedTheme { model.copyShareCode(t) }
     }
 
-    /// r: rename the folder under the cursor (opening it) or the open one.
+    /// r: rename the folder under the cursor right on its card (it stays closed), or the
+    /// open one in its drawer. ⏎ saves, esc cancels.
     private func renameFolder() {
         guard let name = selectedFolder ?? openFolder else { return }
-        if openFolder != name { open(folder: name) }
+        renameCancelled = false
+        renamingCard = openFolder == name ? nil : name
         focus = .rename
     }
 
@@ -238,7 +245,7 @@ final class PickerState: ObservableObject {
                   ("/  ⌘F", "search (⏎ back to the grid)"), ("Tab", "all / dark / light")]),
         ("Themes", [("⏎  space  o", "apply · open or close a folder"), ("t", "try for 10 seconds"),
                     ("f", "favourite"), ("c  ⌘C", "copy share code"), ("u  ⌘Z", "undo"), ("]  [", "next / previous")]),
-        ("Folders", [("drag onto a theme", "make a folder"), ("r", "rename"), ("x", "take out of its folder"),
+        ("Folders", [("drag onto a theme", "make a folder"), ("r", "rename in place (⏎ save, esc cancel)"), ("x", "take out of its folder"),
                      ("X", "ungroup"), ("esc  ⌫", "close")]),
         ("App", [("p  ⌘P", "preview on / off"), ("w", "theme from wallpaper now"), ("W", "follow wallpaper on / off"),
                  ("A", "auto light / dark on / off"), (",  ⌘,", "settings"), ("⌘1–4", "settings tab"),
@@ -284,6 +291,7 @@ final class PickerState: ObservableObject {
         // Typing in a text field: only the keys that leave it, or that move the grid.
         if let field = focus {
             if esc {
+                if field == .rename { renameCancelled = true }
                 if field == .search && !query.isEmpty { query = "" }
                 else if field == .search { AppDelegate.shared?.closePopover() }
                 focus = nil
