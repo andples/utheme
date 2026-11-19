@@ -46,7 +46,12 @@ Install `utheme` Command.
 
 - Click the dots in the menu bar, or press **⌃⌘T** anywhere. Move with the arrow keys
   or **h j k l**, Return applies, **/** searches, **Tab** cycles All / Dark / Light,
-  **P** (or ⌘P) hides the preview, **Esc** closes. Clicking another app closes it too.
+  **P** (or ⌘P) hides the preview, **Esc** closes, **?** lists every key (undo, settings,
+  next/previous, wallpaper, folder rename/ungroup…). Clicking another app closes it too.
+  If the menu bar icon is hidden (full-screen app, Hidden Bar, the notch), the picker
+  opens as a floating panel near the top of the screen instead.
+- Settings: **⌘1–⌘4** switch tabs. Maker: **⌘S** save, **⏎** save & apply, **⌘D** dark/light,
+  **⌘R** shuffle, **⌘O** image, **⇧⌘W** wallpaper. **⌘W** / **Esc** close windows.
 - **Folders:** drag a theme onto another to make a folder, onto a folder to add it,
   and out of an open folder to take it out. Click the folder name to rename it.
   The Dark / Light filter keeps folders and shows only what matches inside them.

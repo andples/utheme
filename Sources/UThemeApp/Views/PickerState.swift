@@ -31,6 +31,8 @@ final class PickerState: ObservableObject {
     /// Theme being dragged, and what it hovers over (drives the merge highlight).
     @Published var dragging: String?
     @Published var dropTarget: PickerTarget?
+    /// The `?` cheat sheet over the grid.
+    @Published var showHelp = false
     @Published var showPreview: Bool {
         didSet { UserDefaults.standard.set(showPreview, forKey: "pickerShowPreview") }
     }
@@ -196,6 +198,54 @@ final class PickerState: ObservableObject {
         model.hovered = nil
     }
 
+    // MARK: - key actions
+
+    private var selectedFolder: String? {
+        guard let s = selection, s.hasPrefix(Self.folderPrefix) else { return nil }
+        return String(s.dropFirst(Self.folderPrefix.count))
+    }
+
+    private func copyCode() {
+        if let t = selectedTheme { model.copyShareCode(t) }
+    }
+
+    /// r: rename the folder under the cursor (opening it) or the open one.
+    private func renameFolder() {
+        guard let name = selectedFolder ?? openFolder else { return }
+        if openFolder != name { open(folder: name) }
+        focus = .rename
+    }
+
+    /// x: take the theme under the cursor out of its folder.
+    private func removeFromFolder() {
+        guard let t = selectedTheme, let f = model.config.folder(of: t.id) else { return }
+        let last = f.themes.count <= 1
+        model.unfile(t.id)
+        if last, openFolder == f.name { withAnimation { openFolder = nil } }
+    }
+
+    /// X: dissolve the folder under the cursor (or the open one); its themes go back to the grid.
+    private func ungroup() {
+        guard let name = selectedFolder ?? openFolder else { return }
+        if openFolder == name { withAnimation { openFolder = nil } }
+        model.deleteFolder(name)
+        selection = nil
+    }
+
+    /// Everything the picker's keys do, for the `?` sheet.
+    static let keyHelp: [(String, [(String, String)])] = [
+        ("Move", [("h j k l  ← ↓ ↑ →", "move"), ("g  G", "first / last"), ("⌃d  ⌃u", "down / up 3 rows"),
+                  ("/  ⌘F", "search (⏎ back to the grid)"), ("Tab", "all / dark / light")]),
+        ("Themes", [("⏎  space  o", "apply · open or close a folder"), ("t", "try for 10 seconds"),
+                    ("f", "favourite"), ("c  ⌘C", "copy share code"), ("u  ⌘Z", "undo"), ("]  [", "next / previous")]),
+        ("Folders", [("drag onto a theme", "make a folder"), ("r", "rename"), ("x", "take out of its folder"),
+                     ("X", "ungroup"), ("esc  ⌫", "close")]),
+        ("App", [("p  ⌘P", "preview on / off"), ("w", "theme from wallpaper now"), ("W", "follow wallpaper on / off"),
+                 ("A", "auto light / dark on / off"), (",  ⌘,", "settings"), ("⌘1–4", "settings tab"),
+                 ("+  ⌘I", "get themes / import a code"), ("n  ⌘N", "make your own"), ("?", "these keys"),
+                 ("esc  q  ⌘W", "close"), ("⌘Q", "quit")]),
+    ]
+
     // MARK: - keys
 
     /// Handles a key-down while the picker is open; false lets it through (typing in a field).
@@ -206,12 +256,29 @@ final class PickerState: ObservableObject {
         let esc = code == 53, ret = code == 36 || code == 76, delete = code == 51
         let up = code == 126, down = code == 125, left = code == 123, right = code == 124
 
+        // The cheat sheet: any key closes it (and ? or esc do nothing else).
+        if showHelp {
+            withAnimation(.easeOut(duration: 0.15)) { showHelp = false }
+            if esc || chars == "?" { return true }
+        }
+
         if mods == .command {
             switch chars {
-            case "p": togglePreview(); return true
-            case "f": focus = .search; return true
-            default: return false  // ⌘Z, ⌘, and friends belong to their buttons
+            case "p": togglePreview()
+            case "f": focus = .search
+            case "z": model.undo()
+            case ",": AppDelegate.shared?.showSettings()
+            case "n": AppDelegate.shared?.showMaker()
+            case "c": copyCode()
+            case "i": AppDelegate.shared?.showSettings(tab: .store)
+            case "1", "2", "3", "4":
+                let tabs = SettingsView.Tab.allCases
+                AppDelegate.shared?.showSettings(tab: tabs[min(tabs.count - 1, Int(chars)! - 1)])
+            case "q": NSApp.terminate(nil)
+            case "w": AppDelegate.shared?.closePopover()
+            default: return false
             }
+            return true
         }
 
         // Typing in a text field: only the keys that leave it, or that move the grid.
@@ -259,6 +326,28 @@ final class PickerState: ObservableObject {
         case "t": activate(selection, trial: true); return true
         case "f": if let t = selectedTheme { model.toggleFavorite(t) }; return true
         case "o", " ": activate(selection); return true
+        case "?": withAnimation(.easeOut(duration: 0.15)) { showHelp = true }; return true
+        case "u": model.undo(); return true
+        case "]": model.next(1); return true
+        case "[": model.next(-1); return true
+        case ",": AppDelegate.shared?.showSettings(); return true
+        case "n": AppDelegate.shared?.showMaker(); return true
+        case "+", "=": AppDelegate.shared?.showSettings(tab: .store); return true
+        case "c": copyCode(); return true
+        case "w": model.themeFromWallpaperNow(); return true
+        case "W":
+            let on = !model.config.followWallpaper
+            model.updateConfig { $0.followWallpaper = on }
+            model.flash(on ? "Following your wallpaper" : "Stopped following your wallpaper")
+            return true
+        case "A":
+            let on = !model.config.auto
+            model.updateConfig { $0.auto = on }
+            model.flash(on ? "Auto mode on: following macOS light / dark" : "Auto mode off")
+            return true
+        case "r": renameFolder(); return true
+        case "x": removeFromFolder(); return true
+        case "X": ungroup(); return true
         default: break
         }
         if ret { activate(selection); return true }

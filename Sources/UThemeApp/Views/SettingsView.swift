@@ -22,10 +22,21 @@ struct SettingsView: View {
     @State var initialTab: Tab
     @State private var tab: Tab? = .integrations
 
+    private func step(_ d: Int) {
+        let all = Tab.allCases
+        let i = all.firstIndex(of: tab ?? .integrations) ?? 0
+        tab = all[(i + d + all.count) % all.count]
+    }
+
     var body: some View {
         NavigationSplitView {
             List(Tab.allCases, selection: $tab) { t in
-                Label(t.rawValue, systemImage: t.icon).tag(t)
+                HStack {
+                    Label(t.rawValue, systemImage: t.icon)
+                    Spacer()
+                    Text("⌘\((Tab.allCases.firstIndex(of: t) ?? 0) + 1)").font(.caption).foregroundStyle(.tertiary)
+                }
+                .tag(t)
             }
             .navigationSplitViewColumnWidth(170)
         } detail: {
@@ -39,6 +50,15 @@ struct SettingsView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        // ⌘1–⌘4 switch tabs; ⌘[ / ⌘] step through them; esc closes the window.
+        .background {
+            ForEach(Array(Tab.allCases.enumerated()), id: \.offset) { i, t in
+                Button("") { tab = t }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
+            }
+            Button("") { step(-1) }.keyboardShortcut("[", modifiers: .command)
+            Button("") { step(1) }.keyboardShortcut("]", modifiers: .command)
+        }
+        .onExitCommand { NSApp.keyWindow?.performClose(nil) }
         .onAppear {
             tab = initialTab
             model.settingsTabRequest = nil

@@ -64,6 +64,9 @@ struct PickerView: View {
                 Divider()
                 footer
             }
+            if state.showHelp {
+                keySheet.transition(.opacity.combined(with: .scale(scale: 0.97)))
+            }
         }
         .frame(width: 452, height: 640)
         .onAppear { focus = nil }
@@ -427,17 +430,16 @@ struct PickerView: View {
                 hint("hjkl", "move")
                 hint("⏎", returnHint)
                 hint("esc", state.openFolder == nil ? "close" : "back")
+                hint("?", "keys")
             }
             Spacer()
             Button { model.undo() } label: { Image(systemName: "arrow.uturn.backward") }
-                .help("Undo theme change (⌘Z)")
-                .keyboardShortcut("z", modifiers: .command)
+                .help("Undo theme change (u or ⌘Z)")
                 .disabled(!model.canUndo || model.busy)
             Button { AppDelegate.shared?.showSettings() } label: { Image(systemName: "gearshape") }
-                .help("Settings (⌘,)")
-                .keyboardShortcut(",", modifiers: .command)
+                .help("Settings (, or ⌘,)")
             Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }
-                .help("Quit utheme")
+                .help("Quit utheme (⌘Q)")
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 12)
@@ -448,6 +450,31 @@ struct PickerView: View {
     private var returnHint: String {
         guard let sel = state.selection, sel.hasPrefix(PickerState.folderPrefix) else { return "apply" }
         return state.openFolder == String(sel.dropFirst(PickerState.folderPrefix.count)) ? "close" : "open"
+    }
+
+    /// `?`: every key, over the picker. Any key or a click closes it.
+    private var keySheet: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial)
+                .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { state.showHelp = false } }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Keys").font(.headline)
+                ForEach(PickerState.keyHelp, id: \.0) { section, rows in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(section.uppercased()).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.secondary)
+                        ForEach(rows, id: \.0) { key, what in
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(key).font(.system(size: 11, design: .monospaced)).frame(width: 150, alignment: .leading)
+                                Text(what).font(.system(size: 11)).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                Text("Anywhere: ⌃⌘T opens this, ⌃⌘] / ⌃⌘[ next / previous theme.")
+                    .font(.caption).foregroundStyle(.tertiary)
+            }
+            .padding(18)
+        }
     }
 
     private func hint(_ key: String, _ what: String) -> some View {

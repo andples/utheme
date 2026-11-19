@@ -28,25 +28,38 @@ struct MakerView: View {
     }
 
     var body: some View {
+        content
+            // ⌘D flips dark/light, ⌘= / ⌘- add or remove a colour, esc closes.
+            .background {
+                Button("") { mode = mode == .dark ? .light : .dark }.keyboardShortcut("d", modifiers: .command)
+                Button("") { if dots.count < 3 { dots.append(nextDot()) } }.keyboardShortcut("=", modifiers: .command)
+                Button("") { if dots.count > 1 { dots.removeLast() } }.keyboardShortcut("-", modifiers: .command)
+            }
+            .onExitCommand { NSApp.keyWindow?.performClose(nil) }
+    }
+
+    private var content: some View {
         let palette = ThemeGenerator.palette(recipe)
-        HStack(alignment: .top, spacing: 20) {
+        return HStack(alignment: .top, spacing: 20) {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Pick colours").font(.headline)
                 ColorPad(dots: $dots, lightness: mode == .dark ? 0.72 : 0.62)
                     .frame(height: 210)
                 HStack {
-                    Button { if dots.count < 3 { dots.append(nextDot()) } } label: { Label("Add colour", systemImage: "plus.circle") }
+                    Button { if dots.count < 3 { dots.append(nextDot()) } } label: { Label("Add colour", systemImage: "plus.circle") }.help("Add a colour (⌘=)")
                         .disabled(dots.count >= 3)
                     Button { if dots.count > 1 { dots.removeLast() } } label: { Label("Remove", systemImage: "minus.circle") }
                         .disabled(dots.count <= 1)
                     Spacer()
                     Button("Shuffle") { shuffle() }
+                        .keyboardShortcut("r", modifiers: .command)
+                        .help("Shuffle (⌘R)")
                 }
                 .buttonStyle(.borderless)
                 Text("Drag the big dot for the accent. Extra dots tint the background and pull nearby colours their way.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
-                Picker("Mode", selection: $mode) {
+                Picker("Mode (⌘D)", selection: $mode) {
                     Text("Dark").tag(ThemeRecipe.Mode.dark)
                     Text("Light").tag(ThemeRecipe.Mode.light)
                 }
@@ -90,8 +103,11 @@ struct MakerView: View {
                         .buttonStyle(.link)
                     Spacer()
                     Button("Save") { save(apply: false) }
+                        .keyboardShortcut("s", modifiers: .command)
+                        .help("Save (⌘S)")
                     Button("Save & Apply") { save(apply: true) }
                         .keyboardShortcut(.defaultAction)
+                        .help("Save and apply (⏎)")
                 }
                 if let saved { savedCode(saved.name, saved.code) }
                 if let m = model.message { Text(m).font(.caption).foregroundStyle(.secondary) }
@@ -145,7 +161,11 @@ struct MakerView: View {
             Text("Drop an image to build a theme from it").font(.callout)
             HStack {
                 Button("Choose Image…") { chooseImage() }
+                    .keyboardShortcut("o", modifiers: .command)
+                    .help("Choose an image (⌘O)")
                 Button("Use My Wallpaper") { useWallpaper() }
+                    .keyboardShortcut("w", modifiers: [.command, .shift])
+                    .help("Use the desktop picture (⇧⌘W)")
             }
             .controlSize(.small)
             if let image {
