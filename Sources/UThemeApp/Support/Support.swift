@@ -61,7 +61,7 @@ final class HotKey {
     private static var nextID: UInt32 = 1
     private let id: UInt32
 
-    /// `spec` is like "ctrl+opt+cmd+t". Returns nil if it can't be parsed or registered.
+    /// `spec` is like "ctrl+cmd+t". Returns nil if it can't be parsed or registered.
     init?(_ spec: String, action: @escaping () -> Void) {
         guard let (code, mods) = HotKey.parse(spec) else { return nil }
         HotKey.installHandler()
@@ -123,7 +123,7 @@ final class HotKey {
         return (UInt32(key), mods)
     }
 
-    /// "ctrl+opt+cmd+t" → "⌃⌥⌘T"
+    /// "ctrl+cmd+t" → "⌃⌘T"
     static func display(_ spec: String) -> String {
         var out = ""
         let parts = spec.lowercased().split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }

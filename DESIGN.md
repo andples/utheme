@@ -358,7 +358,7 @@ never installs a client mod.
   countdown, like the macOS display settings.
 - Fully keyboard-driven: arrow keys move between cards, Return applies, ⌘F
   searches, ⌘Z undoes. A **global hotkey** opens the picker from anywhere
-  (default ⌃⌥⌘T, rebindable), plus a "next/previous theme" hotkey pair.
+  (default ⌃⌘T, rebindable), plus a "next/previous theme" hotkey pair.
 - Light/dark toggle: **Light / Dark / Auto**. Auto follows macOS appearance
   (or sunrise/sunset) and switches between a theme and its `variant_of` partner.
 

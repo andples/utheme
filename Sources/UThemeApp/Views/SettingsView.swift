@@ -668,7 +668,7 @@ struct GeneralPane: View {
             }
             Section("Keyboard") {
                 HStack {
-                    TextField("ctrl+opt+cmd+t", text: $hotkey)
+                    TextField(Config.defaultHotkey, text: $hotkey)
                         .onSubmit(saveHotkey)
                         .frame(width: 180)
                     Text(HotKey.display(hotkey)).font(.title3).foregroundStyle(.secondary)
@@ -740,7 +740,7 @@ struct GeneralPane: View {
     private func saveHotkey() {
         let spec = hotkey.trimmingCharacters(in: .whitespaces)
         if !spec.isEmpty && HotKey.parse(spec) == nil {
-            model.flash("“\(spec)” isn't a shortcut I understand. Try ctrl+opt+cmd+t.")
+            model.flash("“\(spec)” isn't a shortcut I understand. Try ctrl+cmd+t.")
             return
         }
         model.updateConfig { $0.hotkey = spec }

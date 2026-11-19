@@ -25,59 +25,62 @@ enum ThemeSearch {
     }
 }
 
-/// The popover: search, preview, a grid of theme cards, and status.
+/// The popover: search, filter, preview, and a grid of folders and theme cards.
+/// Drop one theme on another to make a folder; a folder opens in place, zooming out of its icon.
 @MainActor
 struct PickerView: View {
     @ObservedObject var model: AppModel
-    @State private var query = ""
-    @State private var filter: ModeFilter = .all
-    @State private var selection: String?
-    @FocusState private var searchFocused: Bool
+    @ObservedObject var state: PickerState
+    @FocusState private var focus: PickerState.Field?
     @State private var background: NSImage?
+    @State private var folderFrames: [String: CGRect] = [:]
+    @State private var renameText = ""
+    @Namespace private var ns
 
-    private let columnCount = 3
-    /// The selection id of the last tile, the + card that opens the Store.
-    private static let storeCardID = "+get-themes"
-    private var columns: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 10), count: columnCount) }
-
-    /// Installed themes only (docs/STORE.md); the rest are in the Store.
-    private var filtered: [Theme] {
-        ThemeSearch.filter(model.installedThemes, query: query, mode: filter)
-    }
+    private var columns: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 10), count: state.columnCount) }
+    private static let space = "picker"
 
     /// What the preview shows: the hovered card, else the keyboard selection, else the current theme.
     private var shown: Theme? {
-        model.hovered ?? model.theme(selection) ?? model.currentTheme ?? model.themes.first
+        model.hovered ?? state.selectedTheme ?? model.currentTheme ?? model.themes.first
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            if let t = shown {
-                PreviewPane(palette: t.palette, name: t.name, background: background)
-                    .frame(height: 128)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 8)
-                    .onAppear { loadBackground(t) }
-                    .onChange(of: t.id) { _, _ in loadBackground(t) }
+        ZStack {
+            VStack(spacing: 0) {
+                header
+                if state.showPreview, let t = shown {
+                    PreviewPane(palette: t.palette, name: t.name, background: background)
+                        .frame(height: 128)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 8)
+                        .onAppear { loadBackground(t) }
+                        .onChange(of: t.id) { _, _ in loadBackground(t) }
+                        .transition(.asymmetric(insertion: .push(from: .top), removal: .push(from: .bottom))
+                            .combined(with: .opacity))
+                }
+                if let trial = model.trial { trialBanner(trial) }
+                if let msg = model.message { messageBanner(msg) }
+                Divider()
+                grid
+                Divider()
+                footer
             }
-            if let trial = model.trial { trialBanner(trial) }
-            if let msg = model.message { messageBanner(msg) }
-            Divider()
-            grid
-            Divider()
-            footer
+            .blur(radius: state.openFolder == nil ? 0 : 6)
+            .scaleEffect(state.openFolder == nil ? 1 : 0.97)
+            .allowsHitTesting(state.openFolder == nil)
+
+            if let name = state.openFolder { folderPanel(name) }
         }
+        .coordinateSpace(name: Self.space)
         .frame(width: 452, height: 640)
-        .onAppear {
-            selection = model.currentID
-            searchFocused = true
+        .onAppear { focus = nil }
+        // Mirror focus both ways so the key monitor knows when a field is being typed in.
+        .onChange(of: focus) { _, f in if state.focus != f { state.focus = f } }
+        .onChange(of: state.focus) { _, f in if focus != f { focus = f } }
+        .onChange(of: state.query) { _, _ in
+            if state.isSearching { state.selection = state.searchResults.first?.id }
         }
-        .onKeyPress(.downArrow) { move(columnCount) }
-        .onKeyPress(.upArrow) { move(-columnCount) }
-        .onKeyPress(.rightArrow) { query.isEmpty ? move(1) : .ignored }
-        .onKeyPress(.leftArrow) { query.isEmpty ? move(-1) : .ignored }
-        .onExitCommand { AppDelegate.shared?.closePopover() }
     }
 
     // MARK: header
@@ -86,13 +89,13 @@ struct PickerView: View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search themes", text: $query)
+                TextField("Search themes", text: $state.query)
                     .textFieldStyle(.plain)
-                    .focused($searchFocused)
-                    .onSubmit { applySelection() }
-                    .onChange(of: query) { _, _ in selection = filtered.first?.id }
-                if !query.isEmpty {
-                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                    .focused($focus, equals: .search)
+                if state.query.isEmpty && focus != .search {
+                    KeyHint("/")
+                } else if !state.query.isEmpty {
+                    Button { state.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                         .buttonStyle(.plain)
                 }
             }
@@ -100,14 +103,38 @@ struct PickerView: View {
             .padding(.vertical, 6)
             .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary))
 
-            Picker("", selection: $filter) {
-                ForEach(ModeFilter.allCases) { Text($0.rawValue).tag($0) }
+            filterMenu
+
+            Button { state.togglePreview() } label: {
+                Image(systemName: state.showPreview ? "rectangle.topthird.inset.filled" : "rectangle")
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 22, height: 22)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 150)
+            .buttonStyle(.borderless)
+            .help(state.showPreview ? "Hide the preview (P or ⌘P)" : "Show the preview (P or ⌘P)")
         }
         .padding(12)
+    }
+
+    /// Show all, dark or light themes. Folders stay; they show only what matches inside.
+    private var filterMenu: some View {
+        Menu {
+            Picker("Show", selection: $state.filter) {
+                Label("All Themes", systemImage: "circle.lefthalf.filled").tag(ModeFilter.all)
+                Label("Dark Themes", systemImage: "moon.fill").tag(ModeFilter.dark)
+                Label("Light Themes", systemImage: "sun.max.fill").tag(ModeFilter.light)
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: state.filter == .all ? "line.3.horizontal.decrease.circle"
+                      : "line.3.horizontal.decrease.circle.fill")
+                Text(state.filter.rawValue)
+            }
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Show all, dark or light themes (Tab cycles)")
     }
 
     // MARK: grid
@@ -116,29 +143,40 @@ struct PickerView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    if query.isEmpty && filter == .all && !model.favorites.isEmpty {
-                        sectionTitle("Favourites")
-                        LazyVGrid(columns: columns, spacing: 10) {
-                            ForEach(model.favorites) { t in card(t, idPrefix: "fav-") }
+                    if state.isSearching {
+                        sectionTitle("\(state.searchResults.count) found")
+                        if state.searchResults.isEmpty {
+                            Text("No theme matches “\(state.query)”.").foregroundStyle(.secondary).padding(.vertical, 20)
+                                .frame(maxWidth: .infinity)
                         }
+                        LazyVGrid(columns: columns, spacing: 10) {
+                            ForEach(state.searchResults) { t in card(t) }
+                        }
+                    } else {
+                        if state.filter == .all && !model.favorites.isEmpty {
+                            sectionTitle("Favourites")
+                            LazyVGrid(columns: columns, spacing: 10) {
+                                ForEach(model.favorites) { t in card(t, idPrefix: "fav-", draggable: false) }
+                            }
+                        }
+                        sectionTitle(state.filter == .all ? "Your themes" : "\(state.filter.rawValue) themes")
+                        LazyVGrid(columns: columns, spacing: 10) {
+                            ForEach(state.folders) { f in folderCard(f) }
+                            ForEach(state.looseThemes) { t in card(t) }
+                            getThemesCard
+                        }
+                        makeYourOwnCard
                     }
-                    sectionTitle(query.isEmpty ? "Your themes" : "\(filtered.count) found")
-                    if filtered.isEmpty {
-                        Text("No theme matches “\(query)”.").foregroundStyle(.secondary).padding(.vertical, 20)
-                            .frame(maxWidth: .infinity)
-                    }
-                    LazyVGrid(columns: columns, spacing: 10) {
-                        ForEach(filtered) { t in card(t, idPrefix: "") }
-                        getThemesCard
-                    }
-                    makeYourOwnCard
                 }
                 .padding(12)
+                .animation(.spring(response: 0.35, dampingFraction: 0.8), value: model.config.folders)
+                .animation(.easeOut(duration: 0.2), value: state.filter)
             }
-            .onChange(of: selection) { _, new in
-                guard let new else { return }
+            .onChange(of: state.selection) { _, new in
+                guard let new, state.openFolder == nil else { return }
                 withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(new, anchor: .center) }
             }
+            .onPreferenceChange(FolderFramesKey.self) { folderFrames = $0 }
         }
     }
 
@@ -146,22 +184,36 @@ struct PickerView: View {
         Text(s.uppercased()).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).tracking(0.6)
     }
 
-    private func card(_ t: Theme, idPrefix: String) -> some View {
-        ThemeCard(theme: t,
-                  isCurrent: t.id == model.currentID,
-                  isSelected: idPrefix.isEmpty && t.id == selection,
-                  isFavorite: model.config.favorites.contains(t.id),
-                  isApplying: model.applyingID == t.id)
+    private func card(_ t: Theme, idPrefix: String = "", draggable: Bool = true) -> some View {
+        let base = ThemeCard(theme: t,
+                             isCurrent: t.id == model.currentID,
+                             isSelected: idPrefix.isEmpty && t.id == state.selection,
+                             isFavorite: model.config.favorites.contains(t.id),
+                             isApplying: model.applyingID == t.id,
+                             isDropTarget: state.dropTarget == .theme(t.id) && state.dragging != t.id)
             .id(idPrefix + t.id)
+            .opacity(state.dragging == t.id ? 0.4 : 1)
             .onHover { inside in
                 if inside { model.hovered = t } else if model.hovered?.id == t.id { model.hovered = nil }
             }
-            .onTapGesture {
-                selection = t.id
-                if NSEvent.modifierFlags.contains(.option) { model.tryTheme(t) } else { model.apply(t) }
-            }
+            .onTapGesture { state.activate(t.id) }
             .contextMenu { cardMenu(t) }
             .help(t.isLight ? "\(t.name) · light" : "\(t.name) · dark")
+        return Group {
+            if draggable {
+                base
+                    .onDrag { startDrag(t.id) }
+                    .onDrop(of: [.text], delegate: PickerDrop(target: .theme(t.id), state: state, model: model))
+            } else {
+                base
+            }
+        }
+    }
+
+    private func startDrag(_ id: String) -> NSItemProvider {
+        state.dragging = id
+        model.hovered = nil
+        return NSItemProvider(object: id as NSString)
     }
 
     @ViewBuilder private func cardMenu(_ t: Theme) -> some View {
@@ -169,6 +221,19 @@ struct PickerView: View {
         Button("Try for 10 Seconds") { model.tryTheme(t) }
         Divider()
         Button(model.config.favorites.contains(t.id) ? "Remove from Favourites" : "Add to Favourites") { model.toggleFavorite(t) }
+        Menu("Move to Folder") {
+            ForEach(model.config.folders.filter { !$0.themes.contains(t.id) }) { f in
+                Button(f.name) { model.drop(t.id, on: .folder(f.name)) }
+            }
+            if !model.config.folders.isEmpty { Divider() }
+            Button("New Folder") {
+                let id = t.id
+                model.updateConfig { c in c.file([id], into: c.freeFolderName(t.isLight ? "Light" : "Dark")) }
+            }
+        }
+        if model.config.folder(of: t.id) != nil {
+            Button("Remove from Folder") { model.unfile(t.id) }
+        }
         Button("Use as \(t.isLight ? "Light" : "Dark") Theme in Auto Mode") {
             let id = t.id, light = t.isLight
             model.updateConfig { c in if light { c.lightTheme = id } else { c.darkTheme = id } }
@@ -180,10 +245,97 @@ struct PickerView: View {
         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([t.directory]) }
     }
 
+    // MARK: folders
+
+    private func folderCard(_ f: ThemeFolder) -> some View {
+        let id = PickerState.folderPrefix + f.name
+        let isOpen = state.openFolder == f.name
+        return FolderCard(name: f.name,
+                          themes: state.allContents(of: f.name),
+                          matching: state.contents(of: f.name).count,
+                          filtered: state.filter != .all,
+                          isSelected: state.selection == id,
+                          isDropTarget: state.dropTarget == .folder(f.name))
+            .opacity(isOpen ? 0 : 1)
+            .id(id)
+            .background(GeometryReader { g in
+                Color.clear.preference(key: FolderFramesKey.self, value: [f.name: g.frame(in: .named(Self.space))])
+            })
+            .onTapGesture { state.open(folder: f.name) }
+            .onDrop(of: [.text], delegate: PickerDrop(target: .folder(f.name), state: state, model: model))
+            .contextMenu {
+                Button("Open") { state.open(folder: f.name) }
+                Button("Ungroup") { model.deleteFolder(f.name) }
+            }
+            .help("\(f.name): \(f.themes.count) theme\(f.themes.count == 1 ? "" : "s")")
+    }
+
+    /// The open folder: a panel that zooms out of the folder's icon, over a dimmed grid.
+    /// Drag a theme out onto the dimmed area to take it out of the folder.
+    private func folderPanel(_ name: String) -> some View {
+        let frame = folderFrames[name] ?? CGRect(x: 226, y: 320, width: 1, height: 1)
+        let anchor = UnitPoint(x: frame.midX / 452, y: frame.midY / 640)
+        let themes = state.contents(of: name)
+        return ZStack {
+            Color.black.opacity(0.28)
+                .contentShape(Rectangle())
+                .onTapGesture { state.closeFolder() }
+                .onDrop(of: [.text], delegate: UnfileDrop(state: state, model: model))
+                .transition(.opacity)
+
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    TextField("Folder name", text: $renameText)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 20, weight: .bold))
+                        .focused($focus, equals: .rename)
+                        .onSubmit { commitRename(name) }
+                        .onChange(of: focus) { old, new in if old == .rename && new != .rename { commitRename(name) } }
+                    Spacer()
+                    Button { state.closeFolder() } label: {
+                        Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Close (Esc)")
+                }
+                if themes.isEmpty {
+                    Text(state.filter == .all ? "This folder is empty." : "No \(state.filter.rawValue.lowercased()) themes in this folder.")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 120)
+                } else {
+                    ScrollView {
+                        LazyVGrid(columns: columns, spacing: 10) {
+                            ForEach(themes) { t in card(t) }
+                        }
+                        .padding(2)
+                    }
+                    .frame(maxHeight: 380)
+                }
+                Text("Drag a theme out of the panel to take it out of the folder.")
+                    .font(.caption).foregroundStyle(.tertiary)
+            }
+            .padding(16)
+            .frame(width: 416)
+            .fixedSize(horizontal: false, vertical: true)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.regularMaterial))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.primary.opacity(0.08)))
+            .shadow(color: .black.opacity(0.3), radius: 24, y: 10)
+            .transition(.scale(scale: 0.12, anchor: anchor).combined(with: .opacity))
+            .onAppear { renameText = name }
+        }
+    }
+
+    private func commitRename(_ old: String) {
+        let n = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty, n != old else { renameText = old; return }
+        if state.openFolder == old { state.openFolder = n }
+        model.renameFolder(old, to: n)
+    }
+
     /// The last tile: opens the Store. Same size and shape as a ThemeCard; arrow keys reach it.
     private var getThemesCard: some View {
-        let selected = selection == Self.storeCardID
-        return Button { openStore() } label: {
+        let selected = state.selection == PickerState.storeCardID
+        return Button { state.activate(PickerState.storeCardID) } label: {
             VStack(spacing: 6) {
                 Image(systemName: "plus").font(.system(size: 20, weight: .semibold))
                 Text("Get themes").font(.system(size: 12, weight: .semibold))
@@ -199,7 +351,7 @@ struct PickerView: View {
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
-        .id(Self.storeCardID)
+        .id(PickerState.storeCardID)
         .help("Get themes: every theme utheme knows, in the Store")
         .accessibilityLabel("Get themes")
     }
@@ -248,7 +400,11 @@ struct PickerView: View {
 
     private var footer: some View {
         HStack(spacing: 10) {
-            statusDots
+            HStack(spacing: 8) {
+                hint("hjkl", "move")
+                hint("⏎", "apply")
+                hint("esc", state.openFolder == nil ? "close" : "back")
+            }
             Spacer()
             Button { model.undo() } label: { Image(systemName: "arrow.uturn.backward") }
                 .help("Undo theme change (⌘Z)")
@@ -265,70 +421,14 @@ struct PickerView: View {
         .frame(height: 38)
     }
 
-    private var statusDots: some View {
-        let enabled = model.enabledStatuses
-        return Button { AppDelegate.shared?.showSettings(tab: .integrations) } label: {
-            HStack(spacing: 6) {
-                if enabled.isEmpty {
-                    Text("No integrations on. Set up…").font(.caption).foregroundStyle(.secondary)
-                } else {
-                    HStack(spacing: 3) {
-                        ForEach(enabled) { s in
-                            Circle().fill(color(for: s)).frame(width: 7, height: 7).help("\(s.info.name): \(label(for: s))")
-                        }
-                    }
-                    Text(summary(enabled)).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func result(_ s: AdapterStatus) -> AdapterResult? { model.results.first { $0.id == s.id } ?? s.lastResult }
-
-    private func color(for s: AdapterStatus) -> Color {
-        guard s.installed else { return .gray.opacity(0.5) }
-        switch result(s)?.status {
-        case .ok?: return .green
-        case .warning?: return .orange
-        case .failed?: return .red
-        case .manual?: return .teal
-        case .skipped?, nil: return .gray
+    private func hint(_ key: String, _ what: String) -> some View {
+        HStack(spacing: 3) {
+            KeyHint(key)
+            Text(what).font(.caption2).foregroundStyle(.tertiary)
         }
     }
 
-    private func label(for s: AdapterStatus) -> String {
-        guard s.installed else { return "not installed" }
-        guard let r = result(s) else { return "not applied yet" }
-        return r.message ?? r.status.rawValue
-    }
-
-    private func summary(_ enabled: [AdapterStatus]) -> String {
-        let bad = enabled.filter { [.failed, .warning].contains(result($0)?.status) }.count
-        return bad == 0 ? "\(enabled.count) themed" : "\(enabled.count) themed · \(bad) need attention"
-    }
-
-    // MARK: actions
-
-    private func move(_ delta: Int) -> KeyPress.Result {
-        // The + card is the last tile, after the installed themes.
-        let list = filtered.map(\.id) + [Self.storeCardID]
-        let idx = list.firstIndex { $0 == selection } ?? -1
-        let next = max(0, min(list.count - 1, idx < 0 ? 0 : idx + delta))
-        selection = list[next]
-        model.hovered = nil
-        return .handled
-    }
-
-    private func openStore() {
-        AppDelegate.shared?.showSettings(tab: .store)
-    }
-
-    private func applySelection() {
-        if selection == Self.storeCardID { openStore(); return }
-        guard let t = model.theme(selection) ?? filtered.first else { return }
-        if NSEvent.modifierFlags.contains(.option) { model.tryTheme(t) } else { model.apply(t) }
-    }
+    // MARK: helpers
 
     private func loadBackground(_ t: Theme) {
         guard let url = t.preferredBackground else { background = nil; return }
@@ -346,6 +446,130 @@ struct PickerView: View {
     }
 }
 
+/// A small key cap, for hints.
+struct KeyHint: View {
+    let key: String
+    init(_ key: String) { self.key = key }
+    var body: some View {
+        Text(key)
+            .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 4).padding(.vertical, 1)
+            .background(RoundedRectangle(cornerRadius: 4).strokeBorder(.secondary.opacity(0.35)))
+    }
+}
+
+private struct FolderFramesKey: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
+/// Dropping a dragged theme on a theme (makes a folder) or a folder (adds to it).
+/// Hovering highlights the target the way an iPhone icon swells before it folds.
+@MainActor
+struct PickerDrop: DropDelegate {
+    let target: PickerTarget
+    let state: PickerState
+    let model: AppModel
+
+    func dropEntered(info: DropInfo) {
+        guard state.dragging != nil, target != .theme(state.dragging ?? "") else { return }
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.7)) { state.dropTarget = target }
+    }
+
+    func dropExited(info: DropInfo) {
+        if state.dropTarget == target { withAnimation(.easeOut(duration: 0.15)) { state.dropTarget = nil } }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func validateDrop(info: DropInfo) -> Bool { state.dragging != nil }
+
+    func performDrop(info: DropInfo) -> Bool {
+        defer { state.dragging = nil; state.dropTarget = nil }
+        guard let id = state.dragging, target != .theme(id) else { return false }
+        if case .folder(let name) = target, model.config.folder(of: id)?.name == name { return false }
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) { model.drop(id, on: target) }
+        return true
+    }
+}
+
+/// The dimmed area around an open folder: dropping a theme there takes it out of the folder.
+@MainActor
+struct UnfileDrop: DropDelegate {
+    let state: PickerState
+    let model: AppModel
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+    func validateDrop(info: DropInfo) -> Bool { state.dragging != nil }
+
+    func performDrop(info: DropInfo) -> Bool {
+        defer { state.dragging = nil; state.dropTarget = nil }
+        guard let id = state.dragging else { return false }
+        let leavesEmpty = state.openFolder.map { state.allContents(of: $0).count <= 1 } ?? false
+        model.unfile(id)
+        if leavesEmpty { state.closeFolder() }
+        return true
+    }
+}
+
+/// A folder in the grid: a little grid of its themes' colours, its name and count.
+@MainActor
+struct FolderCard: View {
+    let name: String
+    let themes: [Theme]
+    /// How many match the light/dark filter.
+    let matching: Int
+    let filtered: Bool
+    let isSelected: Bool
+    let isDropTarget: Bool
+    @State private var hovering = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 4), count: 4), alignment: .leading, spacing: 4) {
+                ForEach(themes.prefix(8)) { t in
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(Color(t.palette.background))
+                        .overlay(alignment: .bottomTrailing) {
+                            Circle().fill(Color(t.palette.accent)).frame(width: 6, height: 6).padding(2)
+                        }
+                        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.primary.opacity(0.12)))
+                        .frame(width: 22, height: 15)
+                }
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 4) {
+                Image(systemName: "folder.fill").font(.system(size: 10)).foregroundStyle(.secondary)
+                Text(name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Spacer(minLength: 0)
+                Text(filtered ? "\(matching)/\(themes.count)" : "\(themes.count)")
+                    .font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+            }
+        }
+        .padding(10)
+        .frame(height: 78)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.quaternary))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isSelected || isDropTarget ? Color.accentColor : .primary.opacity(0.1),
+                              lineWidth: isSelected || isDropTarget ? 2.5 : 1)
+        )
+        .opacity(filtered && matching == 0 ? 0.5 : 1)
+        .scaleEffect(isDropTarget ? 1.1 : hovering ? 1.035 : 1)
+        .shadow(color: .black.opacity(hovering || isDropTarget ? 0.25 : 0.1), radius: hovering ? 8 : 3, y: hovering ? 4 : 1)
+        .animation(.spring(response: 0.25, dampingFraction: 0.7), value: hovering)
+        .animation(.spring(response: 0.28, dampingFraction: 0.65), value: isDropTarget)
+        .onHover { hovering = $0 }
+        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Folder \(name), \(themes.count) themes")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
 /// One theme in the grid.
 @MainActor
 struct ThemeCard: View {
@@ -354,6 +578,8 @@ struct ThemeCard: View {
     let isSelected: Bool
     let isFavorite: Bool
     let isApplying: Bool
+    /// A dragged theme hovers over this one: it swells, ready to fold into a folder.
+    var isDropTarget = false
     @State private var hovering = false
     @State private var thumb: NSImage?
 
@@ -385,12 +611,20 @@ struct ThemeCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isSelected ? Color.accentColor : Color(p.foreground).opacity(0.14),
-                              lineWidth: isSelected ? 2.5 : 1)
+                .strokeBorder(isSelected || isDropTarget ? Color.accentColor : Color(p.foreground).opacity(0.14),
+                              lineWidth: isSelected || isDropTarget ? 2.5 : 1)
         )
+        .overlay {
+            if isDropTarget {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.25))
+                    .overlay(Image(systemName: "folder.badge.plus").font(.title2).foregroundStyle(.white))
+                    .transition(.opacity)
+            }
+        }
         .shadow(color: .black.opacity(hovering ? 0.28 : 0.12), radius: hovering ? 8 : 3, y: hovering ? 4 : 1)
-        .scaleEffect(hovering ? 1.035 : 1)
+        .scaleEffect(isDropTarget ? 1.1 : hovering ? 1.035 : 1)
         .animation(.spring(response: 0.25, dampingFraction: 0.75), value: hovering)
+        .animation(.spring(response: 0.28, dampingFraction: 0.65), value: isDropTarget)
         .onHover { hovering = $0 }
         .contentShape(RoundedRectangle(cornerRadius: 12))
         .onAppear(perform: loadThumb)

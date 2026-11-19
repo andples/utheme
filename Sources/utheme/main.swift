@@ -127,6 +127,9 @@ USAGE
   utheme current [--json]                 the current theme
   utheme next | prev                      cycle installed themes (favourites, if 2 or more)
   utheme undo                             back to the previous theme
+  utheme pick                             choose a theme in the terminal (j/k, / search,
+                                          tab all/dark/light, ⏎ apply, q quit)
+  utheme open                             open the menu bar app's picker
   utheme auto                             pick the light or dark theme for the current appearance
   utheme show <theme>                     palette and a preview
 
@@ -234,6 +237,25 @@ func run() throws -> Int32 {
 
     case "undo":
         printReport(try engine.undo())
+
+    case "pick", "ui", "tui":
+        guard let t = try TerminalPicker(engine: engine).run() else { return 0 }
+        let r = try engine.apply(t.id)
+        printReport(r)
+        return r.failures.isEmpty ? 0 : 2
+
+    case "open":
+        #if os(macOS)
+        // Launches the app with --picker; if it's running, the reopen event shows the picker.
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        p.arguments = ["-b", "com.andples.utheme", "--args", "--picker"]
+        try p.run()
+        p.waitUntilExit()
+        if p.terminationStatus != 0 { throw CLIError("couldn't open utheme.app; is it installed? (scripts/build-app.sh --install)") }
+        #else
+        throw CLIError("the picker app is macOS-only; try `utheme pick`")
+        #endif
 
     case "auto":
         let dark: Bool

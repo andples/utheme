@@ -12,6 +12,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     private var statusItem: NSStatusItem!
     private let popover = NSPopover()
     private var model: AppModel!
+    private var picker: PickerState!
+    /// While the picker is open: its keys, and clicks in other apps (which close it).
+    private var keyMonitor: Any?
+    private var clickMonitor: Any?
     private var cancellables = Set<AnyCancellable>()
     private var hotKey: HotKey?
     private var nextKey: HotKey?
@@ -36,7 +40,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         popover.behavior = .transient
         popover.animates = true
         popover.delegate = self
-        popover.contentViewController = NSHostingController(rootView: PickerView(model: model))
+        picker = PickerState(model: model)
+        popover.contentViewController = NSHostingController(rootView: PickerView(model: model, state: picker))
+
+        // Switching to another app closes the picker, like Spotlight.
+        NotificationCenter.default.addObserver(self, selector: #selector(appResigned),
+                                               name: NSApplication.didResignActiveNotification, object: nil)
 
         model.$currentID.combineLatest(model.$themes)
             .receive(on: RunLoop.main)
@@ -55,6 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
             guard let self else { return }
             if self.model.needsOnboarding { self.showOnboarding() }
+            // `utheme open` launches the app with --picker.
+            else if CommandLine.arguments.contains("--picker") { self.showPopover() }
         }
     }
 
@@ -85,16 +96,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     func showPopover() {
         guard let button = statusItem.button else { return }
         model.reload()
+        picker.reset()
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
+        let window = popover.contentViewController?.view.window
+        window?.makeKey()
+        // Start on the grid, not in the search field, so hjkl move (/ searches).
+        DispatchQueue.main.async { window?.makeFirstResponder(nil) }
+        startMonitors()
     }
 
-    func closePopover() { popover.performClose(nil) }
+    func closePopover() {
+        guard popover.isShown else { return }
+        popover.performClose(nil)
+    }
 
     func popoverDidClose(_ notification: Notification) {
         model.hovered = nil
+        stopMonitors()
     }
+
+    private func startMonitors() {
+        stopMonitors()
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            guard let self, self.popover.isShown, e.window === self.popover.contentViewController?.view.window else { return e }
+            return self.picker.handle(e) ? nil : e
+        }
+        // A click in another app; needs no permission (only global key monitors do).
+        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+            MainActor.assumeIsolated { self?.closePopover() }
+        }
+    }
+
+    private func stopMonitors() {
+        if let m = keyMonitor { NSEvent.removeMonitor(m) }
+        if let m = clickMonitor { NSEvent.removeMonitor(m) }
+        keyMonitor = nil
+        clickMonitor = nil
+    }
+
+    @objc private func appResigned() { closePopover() }
 
     private func showMenu() {
         let menu = NSMenu()

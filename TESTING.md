@@ -70,9 +70,19 @@ open build/utheme.app
 ## 4. The picker (popover)
 
 - [ ] Click the menu bar icon to open the popover. Right-click it for the menu (Undo / Next / Settings / Quit).
-- [ ] **⌃⌥⌘T** toggles the popover from any app; **⌃⌥⌘]** / **⌃⌥⌘[** cycle themes.
+- [ ] **⌃⌘T** toggles the popover from any app; **⌃⌘]** / **⌃⌘[** cycle themes. `utheme open` shows it too.
+- [ ] Clicking another app, or the desktop, closes the popover.
 - [ ] Hovering a card updates the preview pane instantly and changes nothing on the system.
-- [ ] Typing filters the grid. ↑↓←→ move the selection ring, Return applies, Esc closes.
+- [ ] ↑↓←→ and hjkl move the selection ring, g/G jump, Return applies, Esc closes. / focuses
+      search; Esc in search clears it, then closes. Tab cycles All/Dark/Light (also the filter menu).
+- [ ] P or ⌘P hides and shows the preview, animated; the choice is remembered (default on).
+- [ ] No "n themed" status dots in the footer; key hints instead.
+- [ ] Drag a theme onto another: the target swells with a folder badge; dropping makes a folder.
+      Drop on a folder adds to it. Folders survive a relaunch (`[[folder]]` in config.toml).
+- [ ] Clicking a folder (or Return on it) zooms the panel out of the folder icon; Esc/click
+      outside zooms back. Rename by editing the title. Drag a theme onto the dimmed area to
+      take it out; an emptied folder disappears.
+- [ ] With Dark selected, folders stay, show "n/m", and open to only their dark themes.
 - [ ] Clicking applies. The card shows a spinner, then a checkmark. The menu bar dots take the new colours.
 - [ ] ⌥-click shows the "Keep / Revert in 10s" banner, and it reverts on its own.
 - [ ] ⌘Z undoes. Right-click a card → Favourites / Copy Share Code / Copy Slack Theme / Show in Finder.

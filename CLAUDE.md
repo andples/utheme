@@ -18,6 +18,11 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   `utheme import`, StoreTests). App side written on Linux, never compiled: picker shows
   installed themes + a "Get themes" card, Settings → Store tab (install/remove/try, Import
   code… with a live preview), Copy Share Code, maker shows the code. TESTING.md §6b.
+- Picker folders and keys (2026-11-20): `[[folder]]` tables in config.toml (Config.folders,
+  FolderTests). Popover: drag to make folders, zoom-open panel, All/Dark/Light filter menu,
+  hjkl/arrows/esc via a key monitor (PickerState.handle), closes on click-away, preview
+  toggle (P/⌘P). Default hotkey ⌃⌘T (old ⌃⌥⌘T default migrates). CLI `utheme pick` (terminal
+  picker, tested in tmux) and `utheme open`. App UI built and launched, not yet eyeballed.
 
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file

@@ -271,6 +271,40 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: - folders
+
+    /// Drops theme `dragged` on `target`: onto a folder adds it there; onto a theme makes a
+    /// new folder of the two, named after what they share (family, else light/dark).
+    func drop(_ dragged: String, on target: PickerTarget) {
+        switch target {
+        case .folder(let name):
+            updateConfig { $0.file([dragged], into: name) }
+        case .theme(let id):
+            guard id != dragged, let a = theme(dragged), let b = theme(id) else { return }
+            let family = a.meta.family.flatMap { $0 == b.meta.family ? $0 : nil }
+            let base = family ?? (a.isLight == b.isLight ? (a.isLight ? "Light" : "Dark") : "Folder")
+            // A theme dropped on one inside a folder joins that folder.
+            if let existing = config.folder(of: id) {
+                updateConfig { $0.file([dragged], into: existing.name) }
+                return
+            }
+            updateConfig { c in c.file([id, dragged], into: c.freeFolderName(base)) }
+        }
+    }
+
+    func unfile(_ id: String) { updateConfig { $0.unfile(id) } }
+
+    func renameFolder(_ old: String, to new: String) {
+        let n = new.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard n != old, !n.isEmpty else { return }
+        if config.folders.contains(where: { $0.name == n }) { flash("There's already a folder called “\(n)”"); return }
+        updateConfig { $0.renameFolder(old, to: n) }
+    }
+
+    func deleteFolder(_ name: String) {
+        updateConfig { c in c.folders.removeAll { $0.name == name } }
+    }
+
     func toggleFavorite(_ t: Theme) {
         let id = t.id
         updateConfig { c in

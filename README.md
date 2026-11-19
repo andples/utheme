@@ -44,16 +44,22 @@ Install `utheme` Command.
 
 ## Use
 
-- Click the dots in the menu bar, or press **⌃⌥⌘T** anywhere. Use the arrow keys
-  and Return, or type to search.
-- **⌥-click** a theme to try it for ten seconds.
-- **⌃⌥⌘]** / **⌃⌥⌘[** switch to the next or previous theme (favourites first).
+- Click the dots in the menu bar, or press **⌃⌘T** anywhere. Move with the arrow keys
+  or **h j k l**, Return applies, **/** searches, **Tab** cycles All / Dark / Light,
+  **P** (or ⌘P) hides the preview, **Esc** closes. Clicking another app closes it too.
+- **Folders:** drag a theme onto another to make a folder, onto a folder to add it,
+  and out of an open folder to take it out. Click the folder name to rename it.
+  The Dark / Light filter keeps folders and shows only what matches inside them.
+- **⌥-click** a theme (or press **T**) to try it for ten seconds.
+- **⌃⌘]** / **⌃⌘[** switch to the next or previous theme (favourites first).
 - **Auto mode** (Settings → General) follows macOS light/dark.
 
 ```sh
 utheme list                    # installed themes (--all: every theme)
 utheme set tokyo-night         # switch (-n shows the plan without doing it)
 utheme undo
+utheme pick                    # choose in the terminal (same keys and folders)
+utheme open                    # open the menu bar picker
 utheme setup                   # choose integrations
 utheme enable ghostty neovim   # shows the exact edit, then asks
 utheme doctor --fix
