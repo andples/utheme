@@ -17,6 +17,8 @@ struct MakerView: View {
     @State private var dropTargeted = false
     /// The share code of the theme just saved, and its name.
     @State private var saved: (name: String, code: String)?
+    /// The picture the colours came from; saved as the theme's background.
+    @State private var image: URL?
 
     private var recipe: ThemeRecipe {
         ThemeRecipe(accent: RGB(oklch: dots[0]),
@@ -146,6 +148,20 @@ struct MakerView: View {
                 Button("Use My Wallpaper") { useWallpaper() }
             }
             .controlSize(.small)
+            if let image {
+                HStack(spacing: 4) {
+                    Image(systemName: "photo").foregroundStyle(.secondary)
+                    Text("Background: \(image.lastPathComponent)").lineLimit(1).truncationMode(.middle)
+                    Button { self.image = nil } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                        .help("Save without this picture as the background")
+                }
+                .font(.caption)
+            }
+            Toggle("Keep following my wallpaper", isOn: Binding(get: { model.config.followWallpaper },
+                                                                set: { v in model.updateConfig { $0.followWallpaper = v } }))
+                .font(.caption)
+                .help("Remake and apply a theme whenever the desktop picture changes (also in Settings → General)")
         }
         .frame(maxWidth: .infinity)
         .padding(14)
@@ -185,7 +201,7 @@ struct MakerView: View {
 
     private func save(apply: Bool) {
         let r = recipe
-        model.saveRecipe(r, apply: apply) { code in saved = (r.name, code) }
+        model.saveRecipe(r, background: image, apply: apply) { code in saved = (r.name, code) }
     }
 
     private func nextDot() -> OKLCH {
@@ -215,9 +231,9 @@ struct MakerView: View {
 
     private func fromImage(_ url: URL) {
         DispatchQueue.global(qos: .userInitiated).async {
-            let colors = ThemeGenerator.dominantColors(pixels: Thumbnails.pixels(url))
             let base = url.deletingPathExtension().lastPathComponent
-            let r = ThemeGenerator.recipe(fromDominant: colors, name: Theme.prettify(base))
+            guard let analysis = WallpaperTheme.analyze(pixels: Thumbnails.pixels(url)) else { return }
+            let r = WallpaperTheme.recipe(analysis, name: Theme.prettify(base))
             DispatchQueue.main.async {
                 var d = [r.accent.oklch]
                 if let s = r.secondary { d.append(s.oklch) }
@@ -226,6 +242,7 @@ struct MakerView: View {
                 mode = r.mode
                 intensity = r.intensity
                 name = r.name
+                image = url
             }
         }
     }

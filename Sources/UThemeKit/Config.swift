@@ -25,6 +25,9 @@ public struct Config: Sendable, Equatable {
     public var generatedWallpaper = true
     /// Auto mode: follow macOS light/dark and swap between a theme and its partner.
     public var auto = false
+    /// Follow the desktop picture: remake and apply the `wallpaper` theme when it changes
+    /// (the app watches; WallpaperTheme). With `auto` on, light/dark follows macOS instead.
+    public var followWallpaper = false
     public var darkTheme: String?
     public var lightTheme: String?
     public var favorites: [String] = []
@@ -61,6 +64,7 @@ public struct Config: Sendable, Equatable {
         c.wallpaper = t["wallpaper"]?.bool ?? true
         c.generatedWallpaper = t["generated_wallpaper"]?.bool ?? true
         c.auto = t["auto"]?.bool ?? false
+        c.followWallpaper = t["follow_wallpaper"]?.bool ?? false
         c.darkTheme = t["dark_theme"]?.string
         c.lightTheme = t["light_theme"]?.string
         c.favorites = t["favorites"]?.stringArray ?? []
@@ -95,6 +99,8 @@ public struct Config: Sendable, Equatable {
         generated_wallpaper = \(generatedWallpaper)
         # Follow macOS light/dark (uses dark_theme / light_theme)
         auto = \(auto)
+        # Make a theme from the desktop picture and apply it whenever the picture changes
+        follow_wallpaper = \(followWallpaper)
 
         """
         if let d = darkTheme { s += "dark_theme = \(TOML.quote(d))\n" }

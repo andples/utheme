@@ -23,6 +23,13 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   hjkl/arrows/esc via a key monitor (PickerState.handle), closes on click-away, preview
   toggle (P/⌘P). Default hotkey ⌃⌘T (old ⌃⌥⌘T default migrates). CLI `utheme pick` (terminal
   picker, tested in tmux) and `utheme open`. App UI built and launched, not yet eyeballed.
+- Theme from the wallpaper (2026-11-20): WallpaperTheme (analysis weighs coverage and
+  salience; one `wallpaper` user theme rewritten in place with the picture hard-linked as
+  its background; fingerprint skips unchanged pictures), `follow_wallpaper` config, the
+  app's WallpaperWatcher (store dir watch + space/wake + 20 s look), maker + CLI
+  `new --from-wallpaper`. Pictures inside any theme dir or utheme dir are ignored so manual
+  picks aren't undone. WallpaperThemeTests. Hotkey toggle tracks intent (fast presses).
+  Folders open inline as a drawer; hotkey letters go through the keyboard layout.
 
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file

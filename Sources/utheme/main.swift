@@ -1,5 +1,8 @@
 import Foundation
 import UThemeKit
+#if canImport(AppKit)
+import AppKit
+#endif
 #if canImport(ImageIO)
 import ImageIO
 import CoreGraphics
@@ -144,6 +147,9 @@ USAGE
 
   utheme new --accent '#89b4fa' [--secondary C] [--tertiary C] [--mode dark|light]
              [--intensity 0.35] [--name N] [--from-image PATH] [--apply]
+  utheme new --from-wallpaper [--mode dark|light] [--apply]
+                                          a theme from the desktop picture (the app can
+                                          follow it: Settings → General)
   utheme store [--dark|--light] [--json]  every theme utheme has, with installed marks
   utheme add <theme>...                   install themes (show them in the picker)
   utheme remove <theme>...                hide built-in themes again (nothing is deleted)
@@ -370,6 +376,23 @@ func run() throws -> Int32 {
         return items.contains { $0.severity == .error } ? 1 : 0
 
     case "new", "create":
+        if a.has("from-wallpaper") {
+            #if canImport(AppKit)
+            guard let screen = NSScreen.main ?? NSScreen.screens.first,
+                  let url = NSWorkspace.shared.desktopImageURL(for: screen) else { throw CLIError("couldn't find the desktop picture") }
+            if WallpaperTheme.isUthemeImage(url, paths: engine.paths, library: engine.library) {
+                print(dim("note: the desktop picture is a theme's background (utheme set it); using it anyway"))
+            }
+            let mode = a.flag("mode").flatMap(ThemeRecipe.Mode.init(rawValue:))
+            try engine.makeWallpaperTheme(image: url, pixels: try loadPixels(url.path), mode: mode, force: true)
+            print("\(statusMark(.ok)) made the wallpaper theme from \(engine.paths.tildify(url))")
+            if let t = engine.library.theme(WallpaperTheme.themeID) { showTheme(t) }
+            if a.has("apply") { printReport(try engine.apply(WallpaperTheme.themeID)) }
+            return 0
+            #else
+            throw CLIError("--from-wallpaper needs macOS")
+            #endif
+        }
         let recipe = try makeRecipe(a)
         let id = try ThemeGenerator.save(recipe, paths: engine.paths)
         engine.reload()

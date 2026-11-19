@@ -92,6 +92,22 @@ open build/utheme.app
 - [ ] ⌘Z undoes. Right-click a card → Favourites / Copy Share Code / Copy Slack Theme / Show in Finder.
 - [ ] Switching quickly through many themes ends on the last one picked, with no errors.
 
+## 4b. Theme from the wallpaper. VERIFY all
+
+- [ ] `utheme new --from-wallpaper` prints a sensible palette for a few different pictures
+      (night photo: dark with the brightest vivid colour as accent; bright pastel: light;
+      greyscale: quiet, readable).
+- [ ] Settings → General → Follow my wallpaper: switches to "Wallpaper" at once. Change the
+      desktop picture in System Settings: a new theme within ~1 s, desktop unchanged.
+- [ ] Pick another theme by hand while following: it stays (its background doesn't count
+      as a wallpaper change). Changing the picture again switches back.
+- [ ] With Auto mode on too, toggling macOS light/dark remakes it in that mode.
+- [ ] Maker → Use My Wallpaper fills the dots; saving keeps the picture as the background
+      (the ✕ drops it). The maker's "Keep following my wallpaper" mirrors the setting.
+- [ ] ⌃⌘T pressed three times fast: open, closed, open (no dropped press).
+- [ ] Known: `UTHEME_HOME` scratch runs with the wallpaper integration on still change
+      the real desktop picture (seen 2026-11-20); system effects aren't sandboxed.
+
 ## 5. Integrations (real machine). VERIFY items
 
 Enable each in Settings → Integrations (the toggle shows a consent sheet with the

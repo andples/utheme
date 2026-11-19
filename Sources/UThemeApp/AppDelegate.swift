@@ -17,6 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     /// While the picker is open: its keys, and clicks in other apps (which close it).
     private var keyMonitor: Any?
     private var clickMonitor: Any?
+    /// Whether the picker should be open. `popover.isShown` stays true while it animates
+    /// closed, so toggling on it dropped fast presses (open, close, open: the third did nothing).
+    private var pickerWanted = false
     private var cancellables = Set<AnyCancellable>()
     private var hotKey: HotKey?
     private var nextKey: HotKey?
@@ -95,11 +98,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     func togglePopover() {
-        if popover.isShown { popover.performClose(nil) } else { showPopover() }
+        if pickerWanted { closePopover() } else { showPopover() }
     }
 
     func showPopover() {
         guard let button = statusItem.button else { return }
+        // Still animating closed: cut that short so this open takes effect at once.
+        if popover.isShown { popover.close() }
+        pickerWanted = true
         model.reload()
         picker.reset()
         NSApp.activate(ignoringOtherApps: true)
@@ -112,11 +118,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     func closePopover() {
+        pickerWanted = false
         guard popover.isShown else { return }
         popover.performClose(nil)
     }
 
+    func popoverWillClose(_ notification: Notification) {
+        // Closed by macOS (transient click-away) as well as by us.
+        pickerWanted = false
+    }
+
     func popoverDidClose(_ notification: Notification) {
+        // A close that a quick reopen already superseded keeps the new session's monitors.
+        guard !pickerWanted else { return }
         model.hovered = nil
         stopMonitors()
     }

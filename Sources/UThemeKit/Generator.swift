@@ -109,7 +109,7 @@ public enum ThemeGenerator {
 
     /// Writes a recipe as a user theme and returns its id.
     @discardableResult
-    public static func save(_ r: ThemeRecipe, paths: Paths, id: String? = nil) throws -> String {
+    public static func save(_ r: ThemeRecipe, paths: Paths, id: String? = nil, background: URL? = nil) throws -> String {
         let base = id ?? slug(r.name)
         var final = base
         var n = 2
@@ -122,6 +122,14 @@ public enum ThemeGenerator {
         let f = files(r, id: final)
         try atomicWrite(f.colors, to: dir.appendingPathComponent("colors.toml"))
         try atomicWrite(f.meta, to: dir.appendingPathComponent("utheme.toml"))
+        if let background, fm.fileExists(atPath: background.path) {
+            // The picture the colours came from becomes the theme's background.
+            let bg = dir.appendingPathComponent("backgrounds")
+            try fm.createDirectory(at: bg, withIntermediateDirectories: true)
+            let dest = bg.appendingPathComponent(background.lastPathComponent)
+            try? fm.removeItem(at: dest)
+            try fm.copyItem(at: background, to: dest)
+        }
         return final
     }
 
@@ -157,18 +165,24 @@ public enum ThemeGenerator {
 
     /// Dominant colours (k-means in OKLab), most prominent first. `pixels` is RGB triples.
     public static func dominantColors(pixels: [RGB], k: Int = 5, iterations: Int = 12) -> [RGB] {
+        dominantClusters(pixels: pixels, k: k, iterations: iterations).map(\.color)
+    }
+
+    /// Dominant colours with the share of the image each covers (0...1), largest first.
+    public static func dominantClusters(pixels: [RGB], k: Int = 5, iterations: Int = 12) -> [(color: RGB, share: Double)] {
         guard !pixels.isEmpty else { return [] }
         let stride = max(1, pixels.count / 4000)
         let samples = Swift.stride(from: 0, to: pixels.count, by: stride).map { pixels[$0].oklab }
         // Farthest-point seeding: deterministic, and small clusters still get a centre.
         func d2(_ x: OKLab, _ y: OKLab) -> Double { pow(x.L - y.L, 2) + pow(x.a - y.a, 2) + pow(x.b - y.b, 2) }
         var centers = [samples[0]]
-        while centers.count < k {
+        while centers.count < min(k, samples.count) {
             let next = samples.max { a, b in
                 centers.map { d2(a, $0) }.min()! < centers.map { d2(b, $0) }.min()!
             }!
             centers.append(next)
         }
+        let k = centers.count
         var counts = [Int](repeating: 0, count: k)
         for _ in 0..<iterations {
             var sums = [(Double, Double, Double)](repeating: (0, 0, 0), count: k)
@@ -188,7 +202,9 @@ public enum ThemeGenerator {
                 centers[i] = OKLab(L: sums[i].0 / n, a: sums[i].1 / n, b: sums[i].2 / n)
             }
         }
-        return zip(centers, counts).sorted { $0.1 > $1.1 }.map { RGB(oklab: $0.0) }
+        let total = Double(max(1, samples.count))
+        return zip(centers, counts).filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }
+            .map { (color: RGB(oklab: $0.0), share: Double($0.1) / total) }
     }
 
     /// A recipe from an image's colours: the most colourful prominent colour is the accent.

@@ -658,6 +658,15 @@ struct GeneralPane: View {
                 }
                 .disabled(!model.config.auto)
             }
+            Section("Theme from your wallpaper") {
+                Toggle("Follow my wallpaper", isOn: Binding(get: { model.config.followWallpaper },
+                                                            set: { v in model.updateConfig { $0.followWallpaper = v } }))
+                Text(model.config.auto
+                     ? "When you change the desktop picture, utheme makes a theme from its colours and switches to it, light or dark to match macOS. Picking another theme keeps it until the picture changes again."
+                     : "When you change the desktop picture, utheme makes a theme from its colours and switches to it: light for a bright picture, dark otherwise. Picking another theme keeps it until the picture changes again.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Button("Make It Now from the Current Wallpaper") { model.themeFromWallpaperNow() }
+            }
             Section("Wallpaper") {
                 Toggle("Use the theme's background", isOn: Binding(get: { model.config.wallpaper },
                                                                     set: { v in model.updateConfig { $0.wallpaper = v } }))

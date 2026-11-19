@@ -101,6 +101,7 @@ final class AppModel: ObservableObject {
 
     private func use(_ s: StoreSnapshot) {
         if config != s.config { config = s.config }
+        syncWallpaperFollowing()
         installedIDs = s.installed
         removeRefusals = s.refusals
     }
@@ -245,10 +246,67 @@ final class AppModel: ObservableObject {
 
     func appearanceChanged() {
         guard config.auto else { return }
+        // Following the wallpaper too: same picture, remade in the new light/dark.
+        if config.followWallpaper {
+            if let url = WallpaperWatcher.currentURL() { wallpaperChanged(url, force: true) }
+            return
+        }
         let dark = Self.systemIsDark
         work({ e in e.autoTheme(dark: dark)?.id }) { [weak self] r in
             guard let self, case .success(let id?) = r, id != self.currentID else { return }
             self.run(id, history: true)
+        }
+    }
+
+    // MARK: - wallpaper (WallpaperTheme)
+
+    private lazy var wallpaperWatcher = WallpaperWatcher { [weak self] url in self?.wallpaperChanged(url) }
+
+    /// Starts or stops watching the desktop picture to match `config.followWallpaper`.
+    func syncWallpaperFollowing() {
+        if config.followWallpaper {
+            if !wallpaperWatcher.isRunning { wallpaperWatcher.start(fireNow: true) }
+        } else {
+            wallpaperWatcher.stop()
+        }
+    }
+
+    /// The desktop picture changed: remake the wallpaper theme and switch to it. Pictures
+    /// utheme set itself (a theme's background) are ignored, so picking a theme by hand isn't
+    /// undone. Everything heavy runs on the worker on a 160-px thumbnail (a few ms).
+    func wallpaperChanged(_ url: URL, force: Bool = false) {
+        guard config.followWallpaper else { return }
+        let mode: ThemeRecipe.Mode? = config.auto ? (Self.systemIsDark ? .dark : .light) : nil
+        let current = currentID
+        work({ e -> Bool? in
+            if WallpaperTheme.isUthemeImage(url, paths: e.paths, library: e.library) { return nil }
+            let pixels = Thumbnails.pixels(url)
+            let changed = try e.makeWallpaperTheme(image: url, pixels: pixels, mode: mode, force: force)
+            return changed || current != WallpaperTheme.themeID
+        }) { [weak self] r in
+            guard let self else { return }
+            switch r {
+            case .success(true?):
+                self.reload()
+                self.run(WallpaperTheme.themeID, history: true)
+            case .success: break
+            case .failure(let e): self.flash("Couldn't make a theme from the wallpaper: \(e)")
+            }
+        }
+    }
+
+    /// The maker's "Use My Wallpaper" and the menu: make the theme from the current picture
+    /// now and apply it, whether or not following is on.
+    func themeFromWallpaperNow() {
+        guard let url = WallpaperWatcher.currentURL() else { flash("Couldn't find the desktop picture"); return }
+        let mode: ThemeRecipe.Mode? = config.auto ? (Self.systemIsDark ? .dark : .light) : nil
+        work({ e in
+            try e.makeWallpaperTheme(image: url, pixels: Thumbnails.pixels(url), mode: mode, force: true)
+        }) { [weak self] r in
+            guard let self else { return }
+            if case .failure(let e) = r { self.flash("Couldn't make a theme from the wallpaper: \(e)"); return }
+            self.reload()
+            self.run(WallpaperTheme.themeID, history: true)
         }
     }
 
@@ -266,6 +324,7 @@ final class AppModel: ObservableObject {
                 self.themes = t
                 self.use(snap)
                 AppDelegate.shared?.configChanged()
+                self.syncWallpaperFollowing()
             case .failure(let e): self.flash("Couldn't save settings: \(e)")
             }
         }
@@ -451,9 +510,9 @@ final class AppModel: ObservableObject {
     }
 
     /// Saves a maker recipe as one of the user's themes; `done` gets its share code.
-    func saveRecipe(_ recipe: ThemeRecipe, apply: Bool, done: (@MainActor (String) -> Void)? = nil) {
+    func saveRecipe(_ recipe: ThemeRecipe, background: URL? = nil, apply: Bool, done: (@MainActor (String) -> Void)? = nil) {
         work({ e -> String? in
-            let id = try ThemeGenerator.save(recipe, paths: e.paths)
+            let id = try ThemeGenerator.save(recipe, paths: e.paths, background: background)
             e.reload()
             if apply { try e.apply(id) }
             return e.library.themes.first { $0.id == id }.map { ShareCode.encode($0) }
