@@ -242,7 +242,10 @@ public final class Engine: @unchecked Sendable {
         return ApplyReport(theme: theme, generation: nil, dryRun: true, results: results, preview: previews)
     }
 
-    private func applyLocked(_ theme: Theme, only: Set<String>?, recordHistory: Bool, install: Bool) throws -> ApplyReport {
+    /// - Parameter trial: set for a trial (`tryTheme` / `tryDraft`): recorded in state so it can
+    ///   be reverted, even after a crash. Any other full apply clears a pending trial.
+    func applyLocked(_ theme: Theme, only: Set<String>?, recordHistory: Bool, install: Bool,
+                     trial: TrialRecord? = nil) throws -> ApplyReport {
         let fm = FileManager.default
         let ctx = planContext
         var st = State.load(paths)
@@ -347,7 +350,16 @@ public final class Engine: @unchecked Sendable {
             st.history.append(theme.id)
             if st.history.count > 50 { st.history.removeFirst(st.history.count - 50) }
         }
+        var endedTrial = false
+        if let trial {
+            st.trial = trial
+        } else if only == nil, st.trial != nil {
+            st.trial = nil
+            endedTrial = true
+        }
         try st.save(paths)
+        // The tried draft's folder is only needed while it's applied.
+        if endedTrial || (trial != nil && trial?.draftID == nil) { removeTrialFolder() }
         recordInstall(theme, install: install, previous: previous)
         pruneGenerations(keep: gen)
         log("applied \(theme.id) [\(gen)]: " + finalResults.map { "\($0.id)=\($0.status.rawValue)" }.joined(separator: " "))

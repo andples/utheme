@@ -130,6 +130,8 @@ USAGE
   utheme current [--json]                 the current theme
   utheme next | prev                      cycle installed themes (favourites, if 2 or more)
   utheme undo                             back to the previous theme
+  utheme trial [--revert]                 the theme being tried (Try, or a Studio draft), if
+                                          any; --revert goes back to the theme from before
   utheme pick                             choose a theme in the terminal (j/k, / search,
                                           tab all/dark/light, ⏎ apply, q quit)
   utheme open [store|studio]              open the menu bar app's picker (or the Store, the Studio)
@@ -233,7 +235,20 @@ func run() throws -> Int32 {
         let t = try resolveTheme(engine, a.positional.joined(separator: " "))
         print(ShareCode.encode(t))
 
+    case "trial":
+        guard let t = engine.pendingTrial else { print("no theme on trial"); return 0 }
+        if a.has("revert") {
+            if let r = try engine.revertTrial() { printReport(r) }
+        } else {
+            print("trying \(t.draftID == nil ? t.name : "Studio draft “\(t.name)”")" + dim(" since \(t.startedAt.formatted(date: .omitted, time: .standard)); `utheme trial --revert` goes back to \(t.previous ?? "?")"))
+        }
+
     case "current":
+        // A Studio draft on trial isn't in the library.
+        if engine.currentTheme == nil, !a.has("json"), let t = engine.pendingTrial {
+            print(t.name + dim(" (on trial; goes back to \(t.previous ?? "?"))"))
+            return 0
+        }
         guard let t = engine.currentTheme else { print("no theme applied yet"); return 1 }
         if a.has("json") {
             let st = engine.state

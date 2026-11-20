@@ -9,7 +9,7 @@ import Foundation
 /// byte-identical to what Omarchy would resolve from the written file.
 public struct ThemeDraft: Sendable, Equatable, Identifiable {
     /// One `key = "value"` line of colors.toml.
-    public struct Entry: Sendable, Equatable, Hashable {
+    public struct Entry: Sendable, Equatable, Hashable, Codable {
         public var key: String
         public var value: String
         public init(_ key: String, _ value: String) { self.key = key; self.value = value }
@@ -311,7 +311,13 @@ public struct ThemeDraft: Sendable, Equatable, Identifiable {
         try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
         do {
             try Data(colorsToml.utf8).write(to: tmp.appendingPathComponent("colors.toml"))
-            if let m = uthemeToml { try Data(m.utf8).write(to: tmp.appendingPathComponent("utheme.toml")) }
+            let names = backgroundFileNames
+            var meta = self
+            // `[macos] wallpaper` follows its picture when the picture is renamed for order.
+            if let w = meta.meta.wallpaper, let i = backgrounds.firstIndex(where: { "backgrounds/" + $0.lastPathComponent == w }) {
+                meta.meta.wallpaper = "backgrounds/" + names[i]
+            }
+            if let m = meta.uthemeToml { try Data(m.utf8).write(to: tmp.appendingPathComponent("utheme.toml")) }
             for (name, data) in files where !Self.ownFiles.contains(name) {
                 guard Self.isSafeFileName(name) else { throw UThemeError.invalid("bad file name \(name)") }
                 try data.write(to: tmp.appendingPathComponent(name))
@@ -319,15 +325,7 @@ public struct ThemeDraft: Sendable, Equatable, Identifiable {
             if !backgrounds.isEmpty {
                 let bg = tmp.appendingPathComponent("backgrounds")
                 try fm.createDirectory(at: bg, withIntermediateDirectories: true)
-                var used = Set<String>()
-                for src in backgrounds {
-                    var name = src.lastPathComponent
-                    var n = 2
-                    while used.contains(name) {
-                        name = "\((src.lastPathComponent as NSString).deletingPathExtension)-\(n).\(src.pathExtension)"
-                        n += 1
-                    }
-                    used.insert(name)
+                for (src, name) in zip(backgrounds, names) {
                     let dest = bg.appendingPathComponent(name)
                     if (try? fm.linkItem(at: src, to: dest)) == nil { try fm.copyItem(at: src, to: dest) }
                 }
@@ -353,6 +351,38 @@ public struct ThemeDraft: Sendable, Equatable, Identifiable {
         } else {
             try fm.moveItem(at: tmp, to: dir)
         }
+    }
+
+    /// The file names `write` gives the backgrounds, in `backgrounds` order. Names stay as
+    /// they are (a clash gets `-2`); when the list isn't in name order (the Studio reordered
+    /// it), each gets a `01-` prefix, because the folder's order is name order: that's how
+    /// it loads again and how Omarchy cycles through it.
+    public var backgroundFileNames: [String] {
+        var used = Set<String>()
+        var names: [String] = []
+        for src in backgrounds {
+            var name = src.lastPathComponent
+            var n = 2
+            while used.contains(name) {
+                name = "\((src.lastPathComponent as NSString).deletingPathExtension)-\(n).\(src.pathExtension)"
+                n += 1
+            }
+            used.insert(name)
+            names.append(name)
+        }
+        guard names != names.sorted() else { return names }
+        let width = max(2, String(names.count).count)
+        return names.enumerated().map { i, name in
+            let number = String(i + 1)
+            return String(repeating: "0", count: width - number.count) + number + "-" + Self.strippingOrderPrefix(name)
+        }
+    }
+
+    /// `03-harbour.jpg` → `harbour.jpg` (a prefix `backgroundFileNames` added before).
+    static func strippingOrderPrefix(_ name: String) -> String {
+        let digits = name.prefix { $0.isNumber }
+        guard digits.count >= 2, name.dropFirst(digits.count).first == "-", name.count > digits.count + 1 else { return name }
+        return String(name.dropFirst(digits.count + 1))
     }
 
     static func isSafeFileName(_ s: String) -> Bool {

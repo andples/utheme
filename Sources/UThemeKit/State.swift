@@ -24,12 +24,16 @@ public struct State: Codable, Sendable, Equatable {
     public var createdKeyFiles: [String: [String]] = [:]
     /// Path → fingerprint of what utheme last wrote there, so it only ever deletes its own unchanged files.
     public var fingerprints: [String: String] = [:]
+    /// A trial in progress (a ten-second Try, or a Studio draft tried on the system): what
+    /// to go back to. Set only by `Engine.tryTheme` / `tryDraft`; any other full apply clears
+    /// it. Still set at launch means utheme quit mid-trial, and `revertTrial` puts it back.
+    public var trial: TrialRecord?
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
         case current, generation, appliedAt, history, results, baseline, created, createdDirs, hooks, createdHookFiles
-        case createdKeyFiles, fingerprints
+        case createdKeyFiles, fingerprints, trial
     }
 
     // Every field is optional on disk, so older and newer state files both load.
@@ -47,6 +51,7 @@ public struct State: Codable, Sendable, Equatable {
         createdHookFiles = try c.decodeIfPresent([String: [String]].self, forKey: .createdHookFiles) ?? [:]
         createdKeyFiles = try c.decodeIfPresent([String: [String]].self, forKey: .createdKeyFiles) ?? [:]
         fingerprints = try c.decodeIfPresent([String: String].self, forKey: .fingerprints) ?? [:]
+        trial = try? c.decodeIfPresent(TrialRecord.self, forKey: .trial)
     }
 
     static func load(_ paths: Paths) -> State {
@@ -88,6 +93,23 @@ public struct State: Codable, Sendable, Equatable {
         guard var list = baseline[id], let i = list.firstIndex(where: { $0.target == target && $0.key == key }) else { return }
         list[i].ours = value
         baseline[id] = list
+    }
+}
+
+/// A theme being tried (State.trial).
+public struct TrialRecord: Codable, Sendable, Equatable {
+    /// The id it was applied under (a Studio draft: the id it would be saved as).
+    public var themeID: String
+    public var name: String
+    /// The theme to go back to.
+    public var previous: String?
+    /// Set when it's a Studio draft (applied from `Paths.studioTrialDir`, not the library).
+    public var draftID: String?
+    public var startedAt: Date
+
+    public init(themeID: String, name: String, previous: String?, draftID: String? = nil, startedAt: Date = Date()) {
+        self.themeID = themeID; self.name = name; self.previous = previous
+        self.draftID = draftID; self.startedAt = startedAt
     }
 }
 
