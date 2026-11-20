@@ -1,5 +1,5 @@
 {
-  "name": "utheme",
+  "name": {{ theme.name_json }},
   "base": "dark-ansi",
   "overrides": {
     "claude": "{{ ansi accent }}",

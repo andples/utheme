@@ -69,6 +69,21 @@ final class StyleTests: XCTestCase {
         XCTAssertThrowsError(try e.setStyle("nope", "palette"))
     }
 
+    /// Claude Code watches ~/.claude/themes and repaints running sessions when a theme
+    /// file changes. The palette file's colours are the same for every theme, so its name
+    /// carries the theme: each switch changes the file and long-running sessions repaint.
+    func testPaletteFileChangesOnEverySwitchSoRunningSessionsRepaint() throws {
+        let e = Engine(paths: paths, system: FakeSystem(binaries: ["claude"]))
+        try e.apply("nord")
+        try e.enable("claude-code")
+        let nord = try XCTUnwrap(read(".claude/themes/utheme.json"))
+        XCTAssertEqual(try claudeTheme()["name"] as? String, try XCTUnwrap(e.library.theme("nord")).name)
+        try e.apply("tokyo-night")
+        let tokyo = try XCTUnwrap(read(".claude/themes/utheme.json"))
+        XCTAssertNotEqual(nord, tokyo)
+        XCTAssertEqual(try claudeTheme()["name"] as? String, try XCTUnwrap(e.library.theme("tokyo-night")).name)
+    }
+
     func testStyleIsKeptUntilEnabled() throws {
         let e = Engine(paths: paths, system: FakeSystem(binaries: ["claude"]))
         try e.apply("nord")
