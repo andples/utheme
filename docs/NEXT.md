@@ -12,7 +12,7 @@ in its own git worktree off `main`, merging back to `main` when its tests pass.
 | **utheme** | `main` (the installed app is built from it; `center-picker` merged in `89b52cf`): Peek-style centred picker with a detail column (code preview, language setting, labelled colours, Apply chip), folders with previews, layout-aware hotkeys, wallpaper themes, switches landing everywhere together, Claude Code readable on light themes, light/dark and accent applied on every switch (the old 3 s hold-back is gone). 108 tests pass on macOS. |
 | **Integrations** | The dotfiles session did the bat theme + eza theme + zsh-autosuggestions colour (`5253612`), Peek (`a5b44dc`) and git / man pages / `LS_COLORS` (`e794754`), all on `main`. Its ranked shortlist of further apps (handoff `/private/tmp/utheme-handoff-new-integrations.md`, item 4) hasn't reached this repo; ask the owner for it. |
 | **Sol** (launcher) | Crashed when the appearance flipped quickly. Fixed upstream: issue ospfranco/sol#349, PR ospfranco/sol#350 (one commit, from `andples/sol`, branch `fix/restart-crash`). The owner runs a local build of that branch with Sparkle auto-update **off**; clone at `~/Documents/Personal Programming/sol`, stock 2.1.364 backed up in its `stock-backup/`. |
-| **ttyp / ctui** | ttyp 2.7.1, ctui 0.2.1; both follow utheme live (CLIENT-PROTOCOL.md). |
+| **ttyp / ctui** | ttyp 2.8.1, ctui 0.2.1; both follow utheme live (CLIENT-PROTOCOL.md). |
 
 ## Wave 0: merge (done 2026-11-20, `89b52cf`)
 
@@ -41,7 +41,7 @@ Everything below starts from the merged `main`.
 | **C** | Large live preview + shared scene tiles | new `Sources/UThemeApp/Views/Scene/`, PickerView | Wave 0 |
 | **D** | Bug: scratch `UTHEME_HOME` runs change the real wallpaper | wallpaper adapter / LiveSystem, tests | Wave 0 |
 | **E** | Next integrations | `adapters/<id>/` data files | owner's pick from the shortlist |
-| **F** | ttyp update check | other repo (andples/tui-type) | nothing |
+| **F** | ttyp update check (done upstream: `CHECK_EVERY` is an hour, ttyp 2.8.1) | other repo (andples/tui-type) | nothing |
 
 Coordination: **A** publishes its types first (`ThemeDraft`, `ThemeCheck.issues`,
 `Engine.plan(draft:)` signatures, stubbed if need be) so **B** can build against them.
@@ -100,7 +100,11 @@ Get the owner's pick from the dotfiles session's shortlist, then one agent per a
 Data-only adapters first; anything needing Swift goes through `UserFiles.edit` with a
 SafetyTests case (SAFETY.md).
 
-### F: ttyp update notice
+### F: ttyp update notice (done)
+
+Already on tui-type `main` (checked 2026-11-20): `CHECK_EVERY` is an hour and
+`start_update_check` checks on launch when due. Nothing left here.
+
 
 ttyp checks GitHub at most once a day (`CHECK_EVERY` in `src/update.rs`), so releases
 close together are missed. Check on launch when the last check is over about an hour
