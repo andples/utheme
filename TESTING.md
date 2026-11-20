@@ -486,6 +486,21 @@ icons, utheme's UI changing after the terminal):**
 - Eyes: the switch on the real desktop (Ghostty, picker, Store chrome, menu bar icon
   together), and no flicker when macOS catches up.
 
+**Checked on 2026-11-21 (owner: "why is the preview so grainy?"; space/P keys):**
+- Cause: the scene was laid out 900 pt tall and scaled up with `.scaleEffect`; SwiftUI
+  scales the drawn layers, so text was stretched bitmaps (×1.24 on a 1728×1117 MacBook).
+  Now `SceneLayout` lays out the screen's own size (1000×640 up to 6K, wide, portrait)
+  and `SceneFit` draws it unscaled; only containers under 1000×640 scale down.
+- `SIZES=1728x1117,1440x900,1024x768,2560x1440,1000x640,5120x1440,1080x1920,6016x3384
+  THEMES=tokyo-night --window-snapshot <dir> large-preview` (now drawn on the Retina
+  screen at 2x, borderless so big sizes aren't capped): text crops at 1728×1117 before
+  (soft, smeared) and after (identical to 1440×900 at scale 1). Store cards now render at
+  the window's backing scale (`displayScale`), and the Studio's pick bitmap/veil too.
+- Eyes: open it on the MacBook screen and an external display and compare its text with
+  a real Code / Ghostty window; on a 6K or 5K-at-1x screen the windows are real-size, so
+  most of the screen is wallpaper (intended, like a real desktop). Keys: space/⏎ apply,
+  P opens and closes, in the picker and the Store.
+
 ## 6e. Store window. VERIFY all (eyes)
 
 docs/STORE.md "The Store window". Built 2026-11-20; rendered offscreen to PNG (Discover
