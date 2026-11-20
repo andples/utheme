@@ -180,7 +180,14 @@ public struct ThemeLibrary: Sendable, Catalog {
 
     public static func load(paths: Paths, config: Config) -> ThemeLibrary {
         var sources: [(URL, ThemeOrigin)] = [(paths.userThemesDir, .user)]
-        for d in config.themeDirs { sources.append((paths.expand(d), .user)) }
+        // Studio drafts are never library themes, even if a theme_dirs entry points at them.
+        let studio = paths.studioDir.standardizedFileURL.path
+        for d in config.themeDirs {
+            let u = paths.expand(d)
+            let p = u.standardizedFileURL.path
+            if p == studio || p.hasPrefix(studio + "/") { continue }
+            sources.append((u, .user))
+        }
         if let builtin = Resources.themesDir { sources.append((builtin, .builtin)) }
 
         var seen = Set<String>()

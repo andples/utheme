@@ -245,11 +245,15 @@ public protocol Adapter: Sendable {
     func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan
     /// Extra undo work when disabled, beyond the hooks, files and keys the engine tracks.
     func cleanup(_ ctx: PlanContext)
+    /// The template text this adapter renders colours from, by template name, for the
+    /// Studio's "used by" (`TemplateKeys`). Adapters that set colours in Swift return none.
+    func colorSources(_ templates: TemplateStore) -> [String: String]
 }
 
 extension Adapter {
     public func hooks(_ ctx: PlanContext) -> [Hook] { [] }
     public func cleanup(_ ctx: PlanContext) {}
+    public func colorSources(_ templates: TemplateStore) -> [String: String] { [:] }
 }
 
 /// Finds templates: user templates dir first (Omarchy's override rule), then the adapter's folder.
