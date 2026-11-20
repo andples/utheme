@@ -24,15 +24,12 @@ public struct State: Codable, Sendable, Equatable {
     public var createdKeyFiles: [String: [String]] = [:]
     /// Path → fingerprint of what utheme last wrote there, so it only ever deletes its own unchanged files.
     public var fingerprints: [String: String] = [:]
-    /// System-wide changes (light/dark, accent) were held back during fast switching and
-    /// still need applying for the current theme (`Engine.settle`).
-    public var systemPending = false
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
         case current, generation, appliedAt, history, results, baseline, created, createdDirs, hooks, createdHookFiles
-        case createdKeyFiles, fingerprints, systemPending
+        case createdKeyFiles, fingerprints
     }
 
     // Every field is optional on disk, so older and newer state files both load.
@@ -50,7 +47,6 @@ public struct State: Codable, Sendable, Equatable {
         createdHookFiles = try c.decodeIfPresent([String: [String]].self, forKey: .createdHookFiles) ?? [:]
         createdKeyFiles = try c.decodeIfPresent([String: [String]].self, forKey: .createdKeyFiles) ?? [:]
         fingerprints = try c.decodeIfPresent([String: String].self, forKey: .fingerprints) ?? [:]
-        systemPending = try c.decodeIfPresent(Bool.self, forKey: .systemPending) ?? false
     }
 
     static func load(_ paths: Paths) -> State {

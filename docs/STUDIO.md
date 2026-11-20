@@ -148,8 +148,8 @@ For each integration, show the **files it would write** for this draft and the
 (`AppModel.tryTheme`, 10 s countdown, Keep/Revert), extended so a draft can be tried
 before it's saved: the draft is written to a scratch theme folder (below) and applied
 with `recordHistory: false`. **Keep** saves the draft first, then records history.
-Rapid edits while trying are debounced (≥ 1 s) and ride on `Engine.settle`, so Sol and
-friends don't get hammered (NEXT.md item 2).
+Rapid edits while trying are debounced (≥ 1 s), so a slider drag doesn't re-apply the
+whole theme on every frame.
 
 ## Saving
 
@@ -262,7 +262,7 @@ handling for `--studio`.
   the same keys the templates read (scanned, not hand-listed), and the rendered-files
   view is the ground truth.
 - **System churn while trying.** Live edits during Try could re-apply constantly.
-  Mitigation: debounce + `Engine.settle`; Try is explicit, never automatic.
+  Mitigation: debounce; Try is explicit, never automatic.
 - **Scope.** This can grow into a design tool. Phases keep the MVP to what the maker's
   "All colours" disclosure can't do well; later phases need the owner's go-ahead.
 - **Safety.** Override files are user-authored text fed to apps. They go through the

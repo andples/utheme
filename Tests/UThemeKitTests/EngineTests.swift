@@ -333,43 +333,23 @@ final class EngineTests: XCTestCase {
         XCTAssertFalse(again.contains { $0.prefix(2) == ["defaults", "write"] }, "\(again)")
     }
 
-    final class Calls: @unchecked Sendable { var delays: [TimeInterval] = [] }
-
-    func testSystemWideChangesWaitUntilSwitchingStops() throws {
+    func testFastSwitchingAppliesLightDarkAndAccentEveryTime() throws {
         let sys = FakeSystem(mac: true)
         let e = makeEngine(sys)
-        let calls = Calls()
-        e.scheduleSettle = { calls.delays.append($0) }
         var clock = Date(timeIntervalSince1970: 1_000_000)
         e.now = { clock }
         try e.updateConfig { $0.adapters = ["macos-accent": true, "macos-appearance": true] }
 
-        try e.apply("tokyo-night") // after a pause: applies at once
-        XCTAssertEqual(sys.defaultsStore["-g|AppleInterfaceStyle"], "Dark")
-        let accent = sys.defaultsStore["-g|AppleAccentColor"]
-        XCTAssertTrue(calls.delays.isEmpty)
-
-        // Flipping fast: the other integrations switch, the system-wide ones wait.
-        for id in ["catppuccin-latte", "gruvbox", "flexoki-light"] {
-            clock += 1
-            let before = sys.commands.count
+        // Switches a fraction of a second apart: light/dark and the accent follow each one
+        // straight away, with nothing held back for later.
+        var accents: [String?] = []
+        for (id, dark) in [("tokyo-night", true), ("catppuccin-latte", false), ("gruvbox", true), ("flexoki-light", false)] {
+            clock += 0.2
             try e.apply(id)
-            XCTAssertFalse(sys.commands.dropFirst(before).contains { $0.first == "osascript" || $0.prefix(2) == ["defaults", "write"] })
+            XCTAssertEqual(sys.defaultsStore["-g|AppleInterfaceStyle"], dark ? "Dark" : nil, id)
+            accents.append(sys.defaultsStore["-g|AppleAccentColor"])
         }
-        XCTAssertEqual(sys.defaultsStore["-g|AppleInterfaceStyle"], "Dark")
-        XCTAssertEqual(sys.defaultsStore["-g|AppleAccentColor"], accent)
-        XCTAssertEqual(calls.delays.count, 3)
-        XCTAssertTrue(e.state.systemPending)
-
-        clock += 1
-        XCTAssertEqual(try e.settle() ?? 0, e.settleGap - 1, accuracy: 0.001) // not quiet yet
-        clock += 2
-        XCTAssertNil(try e.settle())
-        XCTAssertNil(sys.defaultsStore["-g|AppleInterfaceStyle"]) // light, for flexoki-light
-        XCTAssertFalse(e.state.systemPending)
-        let before = sys.commands.count
-        XCTAssertNil(try e.settle()) // nothing left
-        XCTAssertEqual(sys.commands.count, before)
+        XCTAssertGreaterThan(Set(accents.map { $0 ?? "none" }).count, 1, "accent never changed: \(accents)")
     }
 
     func testWallpaperIsPutBackOnDisable() throws {

@@ -43,8 +43,6 @@ final class AppModel: ObservableObject {
 
     init() {
         engine = Engine()
-        let (engine, worker) = (engine, worker)
-        engine.scheduleSettle = { delay in Self.settle(engine, on: worker, after: delay) }
         // Show the new theme the moment it goes live, with the terminal, not after the
         // slow system-wide steps finish.
         engine.onCommitted = { [weak self] theme in
@@ -52,13 +50,6 @@ final class AppModel: ObservableObject {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.currentID = id } }
         }
         reload()
-    }
-
-    /// Applies light/dark and accent once fast switching stops (Engine.systemWide).
-    nonisolated static func settle(_ engine: Engine, on queue: DispatchQueue, after delay: TimeInterval) {
-        queue.asyncAfter(deadline: .now() + delay) {
-            if let wait = try? engine.settle() { settle(engine, on: queue, after: wait) }
-        }
     }
 
     var busy: Bool { applyingID != nil }

@@ -20,15 +20,14 @@ change both together.
    `swift build` may need small fixes in Sources/UThemeApp; CLAUDE.md lists the uncertain
    spots. Then TESTING.md §6b and the claude-code row (scrollback recolours in Ghostty,
    light themes readable, the Palette/Exact picker in Settings).
-2. **Check the Sol crash fix on the Mac.** Flipping through themes about once a second
-   crashed Sol (segfault in its appearance/accent handling). utheme now skips light/dark
-   and accent changes that wouldn't change anything, posts the accent notification only
-   when the accent changes, and while switches come less than 3 s apart
-   (`Engine.settleGap`) holds light/dark and accent back, applying them once for the
-   theme you stop on (`Engine.settle`; the CLI starts a background `utheme settle`, the
-   app uses its worker queue). To check: `swift build`, then run `utheme next` 15 times,
-   one a second, with Sol open. Sol should stay up, and light/dark and accent should
-   match the last theme about 3 s after you stop.
+2. **Sol's crash on fast light/dark switching is fixed in Sol itself** (2026-11-20).
+   Sol restarted its JS runtime on every appearance change while native work still held
+   the old runtime's values (ospfranco/sol#349, fix in ospfranco/sol#350). utheme's 3 s
+   hold-back on light/dark and accent is gone: every switch applies them at once. It still
+   skips light/dark and accent writes that wouldn't change anything, and posts the accent
+   notification only when the accent changes. The owner runs a locally built Sol with the
+   fix and Sparkle auto-update off until #350 ships (stock app backed up in the Sol clone's
+   `stock-backup/`). Stock Sol 2.1.364 still crashes when switching fast.
 3. **Two store decisions for the owner** (suggestions in brackets):
    - `utheme favorite` on a theme that isn't installed. [Install it.]
    - Removing a theme auto mode uses as `dark_theme`/`light_theme`; auto mode quietly
