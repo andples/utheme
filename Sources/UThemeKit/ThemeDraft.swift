@@ -374,6 +374,7 @@ enum MetaWriter {
         str("author", old.author, new.author)
         str("license", old.license, new.license)
         str("source", old.source, new.source)
+        str("collection", old.collection, new.collection)
         if old.tags != new.tags {
             t = new.tags.isEmpty ? KeyLineEdit.remove(t, key: "tags")
                 : KeyLineEdit.set(t, key: "tags", rawValue: "[" + new.tags.map(TOML.quote).joined(separator: ", ") + "]")

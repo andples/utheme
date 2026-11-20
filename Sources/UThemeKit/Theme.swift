@@ -18,6 +18,9 @@ public struct ThemeMeta: Sendable, Equatable {
     public var author: String?
     public var license: String?
     public var source: String?
+    /// Which library the theme comes from, for grouping in the Store ("Omarchy",
+    /// "Catppuccin", "Base16", ...). Missing on a built-in means Omarchy.
+    public var collection: String?
     /// `[native]`: an app's own name for this theme. Flattened to dotted keys:
     /// `native.vscode.theme`, `native.neovim.colorscheme`, `native.bat`, ...
     public var native: [String: String] = [:]
@@ -101,6 +104,7 @@ public struct Theme: Sendable, Identifiable, Equatable {
         m.author = t["author"]?.string
         m.license = t["license"]?.string
         m.source = t["source"]?.string
+        m.collection = t["collection"]?.string
         m.tags = t["tags"]?.stringArray ?? []
         if let native = t["native"]?.table {
             flatten(native, prefix: "native", into: &m.native)
