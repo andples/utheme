@@ -106,9 +106,26 @@ open build/utheme.app
 - [ ] Maker → Use My Wallpaper fills the dots; saving keeps the picture as the background
       (the ✕ drops it). The maker's "Keep following my wallpaper" mirrors the setting.
 - [ ] ⌃⌘T pressed three times fast: open, closed, open (no dropped press).
-- [ ] ⌃⌘T with a full-screen app in front (menu bar hidden), with the icon collapsed by
-      Hidden Bar, and with the mouse on a second display: the picker opens as a floating
-      panel near the top of that screen, keys work, click-away and Esc close it.
+- [ ] A switch lands everywhere together: Ghostty (with Claude Code in it), ttyp/ctui and
+      the menu bar icon / picker tick change at the same moment; light/dark, accent and
+      wallpaper may follow a beat later (they're slow by nature and run after).
+- [ ] Claude Code on a light theme (palette style): plain code in diffs is readable (it was
+      drawn in slot 0, the background); selecting text in Claude Code uses the muted band.
+- [ ] Hovering or selecting a folder shows the folder in the right column (its themes in
+      their own colours, a strip of their key colours, counts, Open / Rename / Ungroup),
+      never the current theme. Clicking a tile there opens the folder on that theme.
+- [ ] (branch center-picker) ⌃⌘T and clicking the icon open the picker centred on the
+      screen under the mouse, the rest dimmed, popping in. Works over a full-screen app,
+      with Hidden Bar collapsing the icon, and on a second display. Esc, ⌃⌘T, or a click on
+      the dimmed area close it and give focus back to the app you were in; switching apps
+      closes it. Opening Settings from it closes it without hiding Settings.
+- [ ] The right column follows hover/selection: a code preview (no line clipped) whose
+      language chip / Shift-L / Settings → General → Preview language switch Swift, Rust,
+      Python, TypeScript, Shell; the name; labelled colour rows (terminal, bright, app).
+      Apply shows the theme's colour chip; while applying it spins, then pops with a tick
+      and reads "Applied". Try / Favourite / Copy code are bare icons (grey, white on hover,
+      tooltips with keys); ⋯ has Make Your Own, Move to Folder, Slack/Ghostty, Finder.
+      P hides the column and the grid goes from 4 to 6 columns.
 - [ ] `?` in the picker shows the key sheet; every key listed does what it says. ⌘1–4 /
       ⌘[ ⌘] switch Settings tabs; ⌘W, ⌘Q, ⌘V (share-code box) work in Settings; maker ⌘S,
       ⌘D, ⌘R, ⌘O, ⇧⌘W, ⌘=, ⌘-, Esc.

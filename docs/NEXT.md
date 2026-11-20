@@ -1,45 +1,126 @@
-# What's next (handoff, 2026-10-18, evening)
+# What's next (handoff, 2026-11-20)
 
-Where utheme, ttyp and ctui stand, and what's open. CLAUDE.md in each repo has the rules.
+Read `CLAUDE.md` first (rules: never damage a user's settings, Omarchy parity, adapters
+as data, commit after each working step, repo stays private). This file is the order of
+work. The owner wants as much of it in parallel as possible: one agent per track, each
+in its own git worktree off `main`, merging back to `main` when its tests pass.
 
 ## Where things stand
 
 | | State |
 |---|---|
-| **ttyp** (andples/tui-type) | **2.7.1** on GitHub, Homebrew and crates.io (ttyp-core stays 2.5.0). Follows utheme live on macOS with `theme = "utheme"`: about 15 ms to recolour, back at once after a utheme reinstall. |
-| **ctui** (andples/ctui) | **0.2.1** on GitHub, Homebrew and crates.io. Same live following; `:theme utheme` works without a static `themes/utheme.toml`. |
-| **utheme** (private) | Client protocol settled (CLIENT-PROTOCOL.md). **Colour styles** (DESIGN §12): Claude Code uses the terminal palette, so Ghostty recolours its scrollback on a switch. **Theme store and share codes** (STORE.md): engine and CLI tested; 95 tests pass on Linux. **The app side of the store has never been compiled.** |
+| **utheme** | Working branch `center-picker` (installed app is built from it): Peek-style centred picker with a detail column (code preview, language setting, labelled colours, Apply chip), folders with previews, layout-aware hotkeys, wallpaper themes, switches landing everywhere together, Claude Code readable on light themes, light/dark and accent applied on every switch (the old 3 s hold-back is gone). 108 tests pass on macOS. |
+| **Integrations** | The dotfiles session did the bat theme + eza theme + zsh-autosuggestions colour (`5253612`), Peek (`a5b44dc`) and git / man pages / `LS_COLORS` (`e794754`), all on `main`. Its ranked shortlist of further apps (handoff `/private/tmp/utheme-handoff-new-integrations.md`, item 4) hasn't reached this repo; ask the owner for it. |
+| **Sol** (launcher) | Crashed when the appearance flipped quickly. Fixed upstream: issue ospfranco/sol#349, PR ospfranco/sol#350 (one commit, from `andples/sol`, branch `fix/restart-crash`). The owner runs a local build of that branch with Sparkle auto-update **off**; clone at `~/Documents/Personal Programming/sol`, stock 2.1.364 backed up in its `stock-backup/`. |
+| **ttyp / ctui** | ttyp 2.7.1, ctui 0.2.1; both follow utheme live (CLIENT-PROTOCOL.md). |
 
-`src/utheme_client.rs` and `scripts/utheme-e2e.sh` are byte-identical in ttyp and ctui;
-change both together.
+## Wave 0: merge (one agent, before anything else)
 
-## Open
+`center-picker` is 7 commits ahead of `main`; `main` has 1 commit the branch lacks
+(`bc609c6`), which is the same change as `1a8866d` on the branch (identical diff,
+applied twice). The merge conflicts only in `Sources/UThemeKit/Engine.swift`, where the
+branch later removed the hold-back (`285a071`): take the branch's side there.
 
-1. **Compile and check the utheme app on a Mac.** The store UI (picker + card, Settings →
-   Store, Import code…, Copy Share Code, the maker's code) was written on Linux, so
-   `swift build` may need small fixes in Sources/UThemeApp; CLAUDE.md lists the uncertain
-   spots. Then TESTING.md §6b and the claude-code row (scrollback recolours in Ghostty,
-   light themes readable, the Palette/Exact picker in Settings).
-2. **Check the Sol crash fix on the Mac.** Flipping through themes about once a second
-   crashed Sol (segfault in its appearance/accent handling). utheme now skips light/dark
-   and accent changes that wouldn't change anything, posts the accent notification only
-   when the accent changes, and while switches come less than 3 s apart
-   (`Engine.settleGap`) holds light/dark and accent back, applying them once for the
-   theme you stop on (`Engine.settle`; the CLI starts a background `utheme settle`, the
-   app uses its worker queue). To check: `swift build`, then run `utheme next` 15 times,
-   one a second, with Sol open. Sol should stay up, and light/dark and accent should
-   match the last theme about 3 s after you stop.
-3. **Two store decisions for the owner** (suggestions in brackets):
-   - `utheme favorite` on a theme that isn't installed. [Install it.]
-   - Removing a theme auto mode uses as `dark_theme`/`light_theme`; auto mode quietly
-     installs it again. [Refuse, and say why.]
-4. **ttyp's update notice is slow to notice releases.** It checks GitHub at most once a
-   day (`CHECK_EVERY` in `src/update.rs`), so releases close together are missed: a Mac
-   on 2.7.0 showed no notice for 2.7.1. Checking on launch when the last check is over
-   about an hour old would fix it. ctui has no update notice.
-5. **Colour styles for other tools**, when someone notices the same scrollback problem
-   (DESIGN §12): bat/delta with a native bat theme, glow, hex-coloured prompts or
-   `LS_COLORS`.
+1. `git checkout main && git merge center-picker`, resolve Engine.swift as above.
+2. `swift test` (expect 108 or more passing), `./scripts/linux-test.sh`,
+   `./scripts/build-app.sh --install`, relaunch utheme.app.
+3. Push `main`. Keep `center-picker` until the owner has used the merged build.
+
+Everything below starts from the merged `main`.
+
+## Wave 1: in parallel
+
+| Track | Work | Touches | Depends on |
+|---|---|---|---|
+| **A** | Studio phase 1, engine | `Sources/UThemeKit` (new files), tests | Wave 0 |
+| **B** | Studio phase 1, app | new `Sources/UThemeApp/Studio/`, AppDelegate, CLI | A's API (first commit of A) |
+| **C** | Large live preview + shared scene tiles | new `Sources/UThemeApp/Views/Scene/`, PickerView | Wave 0 |
+| **D** | Bug: scratch `UTHEME_HOME` runs change the real wallpaper | wallpaper adapter / LiveSystem, tests | Wave 0 |
+| **E** | Next integrations | `adapters/<id>/` data files | owner's pick from the shortlist |
+| **F** | ttyp update check | other repo (andples/tui-type) | nothing |
+
+Coordination: **A** publishes its types first (`ThemeDraft`, `ThemeCheck.issues`,
+`Engine.plan(draft:)` signatures, stubbed if need be) so **B** can build against them.
+**C** owns the preview tile views; **B** reuses them on the Studio canvas instead of
+building its own. Only one track edits `PickerView.swift` at a time (C, then B adds the
+"Open in Studio" / ⌘E entry points after C merges).
+
+### A + B: Theme Studio, phase 1 (the full-screen app)
+
+The plan is `docs/STUDIO.md`; follow it rather than this summary. Phase 1 ("the Studio
+exists and is honest"):
+
+- **Engine (A, Linux-testable, no AppKit):** `ThemeDraft` (raw `colors.toml` values in
+  Omarchy key order, locked keys, `ThemeMeta`, backgrounds, override files) with
+  `ThemeDraft(theme:)` / `write(to:)` and a golden test that every bundled theme
+  round-trips byte-identical; `ThemeCheck.issues(_:)` (structured, beside the string
+  API); `ThemeGenerator.regenerate(_:recipe:)` for unlocked keys; `solve` public;
+  `Engine.plan(draft:)` dry run for a folder outside the library; `Paths.studioDir`
+  (`~/.local/state/utheme/studio/<draft-id>/`, ignored by the library); the template
+  key scan for "used by".
+- **App (B):** `StudioView` + `StudioModel` (draft + `UndoManager`) in an `NSWindow`
+  that can go full screen; activation policy `.regular` while it's open, back to
+  `.accessory` after; Roles list, Inspector (hex, OKLCH sliders, contrast, warnings with
+  the lightness fix), canvas with the terminal + editor tiles from C; lock +
+  regenerate; save as a user theme (built-ins save as a copy); share code. Entry points:
+  maker "Open in Studio", picker ⌘E / context menu, `utheme studio [<theme>]`,
+  `utheme new --studio` (both go through the same path as `utheme open`).
+- **Owner questions** (STUDIO.md "Open questions"): phase 1 needs only Q1 (editing a
+  built-in) and Q3 (Dock icon). Build with the proposed answers (save a copy; Dock icon
+  while open) and list them in the PR/summary so the owner can overrule; ask before
+  phase 2 about the rest.
+- Done when: open a theme in the Studio from the picker, change colours with live
+  previews and warnings, undo/redo, save, see it in the picker and apply it; built-ins
+  untouched; `swift test` + Linux tests green; TESTING.md gets a Studio section.
+
+### C: large live preview
+
+Pencilled in on the design canvas (https://claude.ai/artifact/Txo84dsM2Zki4G1HfAX4kx,
+yellow note "Large live preview"): clicking the detail column's code preview (or ⤢ /
+space) opens a big scene in the theme: a code editor with that code, on a gradient of
+the theme's colours, with other apps around it (terminal, chat, music, browser tab), all
+recoloured. Esc goes back. Build the tiles as standalone views fed by a `Palette`, so the
+Studio canvas reuses them. Draft the look in the design canvas first and get the
+owner's OK before building, as with the detail column.
+
+### D: scratch runs touch the real desktop
+
+TESTING.md §4 "Known": with `UTHEME_HOME` set, the wallpaper integration still changes
+the real desktop picture (and light/dark and accent go to the real `defaults`). Make
+system-wide effects follow the scratch home: skip or fake them when `UTHEME_HOME` isn't
+the real home, say so in the output, and add a test.
+
+### E: next integrations
+
+Get the owner's pick from the dotfiles session's shortlist, then one agent per app.
+Data-only adapters first; anything needing Swift goes through `UserFiles.edit` with a
+SafetyTests case (SAFETY.md).
+
+### F: ttyp update notice
+
+ttyp checks GitHub at most once a day (`CHECK_EVERY` in `src/update.rs`), so releases
+close together are missed. Check on launch when the last check is over about an hour
+old. ctui has no update notice.
+
+## Wave 2: in order
+
+- **Studio phases 2–4** (STUDIO.md "Phases"): everywhere previews (TUI, editor chrome,
+  desktop; per-integration rendered files and diffs) → Try on system for unsaved drafts,
+  A/B compare, history → pairs (light partner for auto mode) and overrides. Each phase
+  splits into an engine track and an app track like phase 1.
+- **TESTING.md eyeball pass with the owner**: the picker, the store UI, Settings, the
+  Studio, and the integrations marked "eyes" (Zen CSS coverage, Xcode, accent pickup).
+
+## Waiting on the owner
+
+- Studio open questions 2, 4, 5 and 6 (before phase 2).
+- Store: `utheme favorite` on a theme that isn't installed [install it]; removing a theme
+  auto mode uses [refuse, and say why].
+- Which integrations from the shortlist (track E).
+- **Sol:** when #350 is released, turn updates back on
+  (`defaults write com.ospfranco.sol SUEnableAutomaticChecks -bool true` and
+  `SUAutomaticallyUpdate -bool true`) and let Sparkle replace the local build. If the PR
+  is rejected, keep the local build and rebase it on each Sol release.
 
 ## Later, needs the owner first
 
@@ -50,8 +131,6 @@ change both together.
 - **Community themes** (STORE.md, "Community"): a public index of share codes with
   submissions by pull request and a Community section in the Store. Needs a public repo,
   moderation, and the owner's OK for the app to go online.
-- **iPhone companion:** iOS can't theme other apps, but a companion could browse and
-  install themes, use share codes, sync with the Mac over iCloud, give Shortcuts the
-  current theme's wallpaper and light/dark for an automation, and let the owner's own
-  apps (upomo) follow the theme. Split UThemeKit into a portable core first, and write a
-  design doc like STORE.md.
+- **iPhone companion:** browse and install themes, share codes, iCloud sync, Shortcuts
+  for wallpaper and light/dark. Needs UThemeKit split into a portable core first, which
+  collides with Studio's engine work, so it comes after the Studio.

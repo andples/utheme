@@ -58,18 +58,10 @@ public final class Engine: @unchecked Sendable {
     /// notification goes out only when something did.
     private var changedDefaults: Set<String> = []
 
-    /// Integrations whose change makes every app on the Mac redraw. Flipping through themes
-    /// quickly fires those redraws about once a second, which crashes some apps (Sol, the
-    /// launcher, segfaults within seconds), so while switches come faster than `settleGap`
-    /// apart these wait and apply once, for the theme the switching stops on.
-    public static let systemWide: Set<String> = ["macos-appearance", "macos-accent"]
-    public var settleGap: TimeInterval = 3
     /// Called (on the applying thread) the moment a switch becomes visible: files are
     /// written and reloads are firing. The app updates its own UI here, so it changes
     /// together with the terminal instead of after the slow system-wide steps.
     public var onCommitted: (@Sendable (Theme) -> Void)?
-    /// Arranges for `settle()` to be called later. Without one (tests, Linux) nothing is held back.
-    public var scheduleSettle: (@Sendable (TimeInterval) -> Void)?
     var now: () -> Date = Date.init
 
     public init(paths: Paths = Paths(), system: SystemRunner? = nil) {
@@ -234,10 +226,6 @@ public final class Engine: @unchecked Sendable {
         let ctx = planContext
         var st = State.load(paths)
         let previous = st.current
-        let fast = st.appliedAt.map { now().timeIntervalSince($0) < settleGap } ?? false
-        let hold = scheduleSettle != nil && fast
-        var held = false
-        var ranSystemWide = false
 
         // 1. Plan everything first. Nothing has been touched yet.
         var planned: [(Adapter, AdapterPlan)] = []
@@ -290,15 +278,6 @@ public final class Engine: @unchecked Sendable {
         var quick: [(Adapter, AdapterPlan)] = []
         var slow: [(Adapter, AdapterPlan)] = []
         for (a, p) in planned {
-            if Self.systemWide.contains(a.info.id) {
-                if hold && !p.changes.isEmpty {
-                    held = true
-                    results[a.info.id] = AdapterResult(id: a.info.id, name: a.info.name, status: .ok,
-                                                       notes: p.notes + ["waits until you stop switching"])
-                    continue
-                }
-                ranSystemWide = true
-            }
             if p.changes.allSatisfy(\.isFileWrite) { quick.append((a, p)) } else { slow.append((a, p)) }
         }
         for (a, p) in quick { results[a.info.id] = runChanges(a, p, &st, actx) }
@@ -328,7 +307,6 @@ public final class Engine: @unchecked Sendable {
         }
 
         // 6. Journal.
-        if held { st.systemPending = true } else if ranSystemWide && only == nil { st.systemPending = false }
         let finalResults = order.compactMap { results[$0] }
         st.current = theme.id
         st.generation = gen
@@ -344,7 +322,6 @@ public final class Engine: @unchecked Sendable {
         recordInstall(theme, install: install, previous: previous)
         pruneGenerations(keep: gen)
         log("applied \(theme.id) [\(gen)]: " + finalResults.map { "\($0.id)=\($0.status.rawValue)" }.joined(separator: " "))
-        if held { scheduleSettle?(settleGap) }
         return ApplyReport(theme: theme, generation: gen, dryRun: false, results: finalResults, preview: [])
     }
 
@@ -360,34 +337,6 @@ public final class Engine: @unchecked Sendable {
         return AdapterResult(id: a.info.id, name: a.info.name, status: status,
                              message: problems.isEmpty ? nil : problems.joined(separator: "; "),
                              notes: p.notes, milliseconds: Int(Date().timeIntervalSince(start) * 1000))
-    }
-
-    /// Applies the system-wide changes held back while themes were switching fast, once the
-    /// switching has stopped for `settleGap`. Returns how long to wait before calling again,
-    /// or nil when there's nothing (left) to do.
-    @discardableResult
-    public func settle() throws -> TimeInterval? {
-        try withLock {
-            var st = State.load(paths)
-            guard st.systemPending else { return nil }
-            if let at = st.appliedAt {
-                let left = settleGap - now().timeIntervalSince(at)
-                if left > 0 { return left }
-            }
-            st.systemPending = false
-            if let theme = st.current.flatMap({ library.theme($0) }) {
-                let ctx = planContext
-                let actx = ApplyContext(paths: paths, system: system, theme: theme)
-                for a in selectedAdapters(Self.systemWide) {
-                    guard case .installed = a.detect(ctx), let p = try? a.plan(theme, ctx) else { continue }
-                    let r = runChanges(a, p, &st, actx)
-                    if let i = st.results.firstIndex(where: { $0.id == r.id }) { st.results[i] = r } else { st.results.append(r) }
-                }
-                log("settled \(theme.id): system-wide changes applied")
-            }
-            try st.save(paths)
-            return nil
-        }
     }
 
     static func generationID(_ theme: Theme) -> String {

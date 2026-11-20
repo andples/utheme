@@ -648,6 +648,7 @@ extension String {
 
 @MainActor
 struct GeneralPane: View {
+    @AppStorage(PreviewLanguage.defaultsKey) private var previewLanguage = PreviewLanguage.swift.rawValue
     @ObservedObject var model: AppModel
     @State private var hotkey = ""
     @State private var doctor: [DoctorItem] = []
@@ -677,6 +678,13 @@ struct GeneralPane: View {
                     ForEach(lightThemes) { Text($0.name).tag($0.id) }
                 }
                 .disabled(!model.config.auto)
+            }
+            Section("Picker") {
+                Picker("Preview language", selection: $previewLanguage) {
+                    ForEach(PreviewLanguage.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                }
+                Text("The code the picker's preview shows. Shift-L in the picker switches it too.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Theme from your wallpaper") {
                 Toggle("Follow my wallpaper", isOn: Binding(get: { model.config.followWallpaper },
