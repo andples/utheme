@@ -66,7 +66,13 @@ public final class Engine: @unchecked Sendable {
 
     public init(paths: Paths = Paths(), system: SystemRunner? = nil) {
         self.paths = paths
-        self.system = system ?? LiveSystem(home: paths.home)
+        if let system {
+            self.system = system
+        } else {
+            let live = LiveSystem(home: paths.home)
+            // A scratch home must not change the real desktop (TESTING.md §4).
+            self.system = paths.isRealHome ? live : ScratchSystem(inner: live, paths: paths)
+        }
         self.config = (try? Config.load(paths)) ?? Config()
         self.library = ThemeLibrary(themes: [])
         self.adapters = []
@@ -283,12 +289,17 @@ public final class Engine: @unchecked Sendable {
         for (a, p) in quick { results[a.info.id] = runChanges(a, p, &st, actx) }
 
         let timeout = config.reloadTimeout
+        // Each integration's reloads get their own runner, so from a scratch home its result
+        // can name what was skipped.
+        var reloadSystems: [String: SystemRunner] = [:]
+        for (a, p) in planned where !p.reloads.isEmpty { reloadSystems[a.info.id] = system.scoped() }
         let fastReloads: [(String, [Reload])] = quick.map { ($0.0.info.id, $0.1.reloads) }
         let inFlight = ReloadBatch()
         let group = DispatchGroup()
+        let systems = reloadSystems
         DispatchQueue.global(qos: .userInteractive).async(group: group) {
             inFlight.set(ConcurrentMap.run(fastReloads) { (id, rs) -> (String, [String]) in
-                (id, rs.compactMap { self.reload($0, timeout: timeout) })
+                (id, rs.compactMap { self.reload($0, timeout: timeout, using: systems[id]) })
             })
         }
         onCommitted?(theme)
@@ -296,7 +307,7 @@ public final class Engine: @unchecked Sendable {
         for (a, p) in slow { results[a.info.id] = runChanges(a, p, &st, actx) }
         let slowReloads: [(String, [Reload])] = slow.map { ($0.0.info.id, $0.1.reloads) }
         let slowErrors = ConcurrentMap.run(slowReloads) { (id, rs) -> (String, [String]) in
-            (id, rs.compactMap { self.reload($0, timeout: timeout) })
+            (id, rs.compactMap { self.reload($0, timeout: timeout, using: systems[id]) })
         }
         group.wait()
         for (id, errs) in inFlight.get() + slowErrors where !errs.isEmpty {
@@ -304,6 +315,9 @@ public final class Engine: @unchecked Sendable {
             if r.status == .ok { r.status = .warning }
             r.message = ([r.message].compactMap { $0 } + errs).joined(separator: "; ")
             results[id] = r
+        }
+        for (id, sys) in systems {
+            if let skipped = sys.scratch?.skipped, !skipped.isEmpty { results[id]?.notes.append(Self.scratchNote(skipped)) }
         }
 
         // 6. Journal.
@@ -325,18 +339,30 @@ public final class Engine: @unchecked Sendable {
         return ApplyReport(theme: theme, generation: gen, dryRun: false, results: finalResults, preview: [])
     }
 
-    func runChanges(_ a: Adapter, _ p: AdapterPlan, _ st: inout State, _ actx: ApplyContext) -> AdapterResult {
+    func runChanges(_ a: Adapter, _ p: AdapterPlan, _ st: inout State, _ shared: ApplyContext) -> AdapterResult {
         let start = Date()
         changedDefaults = []
         var problems: [String] = []
+        var actx = shared
+        actx.system = shared.system.scoped()
         for change in p.changes {
             if let err = execute(change, adapter: a.info.id, state: &st, actx) { problems.append(err) }
         }
+        var notes = p.notes
+        if let skipped = actx.system.scratch?.skipped, !skipped.isEmpty { notes.append(Self.scratchNote(skipped)) }
         let status: ResultStatus = problems.isEmpty ? (a.info.tier == .manual ? .manual : .ok)
             : (problems.count == p.changes.count && !p.changes.isEmpty ? .failed : .warning)
         return AdapterResult(id: a.info.id, name: a.info.name, status: status,
                              message: problems.isEmpty ? nil : problems.joined(separator: "; "),
-                             notes: p.notes, milliseconds: Int(Date().timeIntervalSince(start) * 1000))
+                             notes: notes, milliseconds: Int(Date().timeIntervalSince(start) * 1000))
+    }
+
+    /// Whether system-wide effects are faked because `paths.home` is a scratch home.
+    public var isScratch: Bool { system.scratch != nil }
+
+    /// The note on an integration's result listing what a scratch home didn't do for real.
+    static func scratchNote(_ skipped: [String]) -> String {
+        "scratch home, real Mac left alone: " + skipped.joined(separator: "; ")
     }
 
     static func generationID(_ theme: Theme) -> String {
@@ -436,6 +462,7 @@ public final class Engine: @unchecked Sendable {
             } catch { return "could not set \(key) in \(paths.tildify(file)): \(error)" }
 
         case .defaults(let domain, let key, let value):
+            let system = actx.system
             let read = system.run(["defaults", "read", domain, key], timeout: 3)
             let current = read.ok ? read.stdout.trimmingCharacters(in: .whitespacesAndNewlines) : nil
             if !st.baselineContains(id, .defaults, domain, key) {
@@ -457,13 +484,13 @@ public final class Engine: @unchecked Sendable {
             return r.ok ? nil : "defaults failed: \(r.stderr.trimmingCharacters(in: .whitespacesAndNewlines))"
 
         case .darkMode(let dark):
-            return MacSystem.setDarkMode(dark, system)
+            return MacSystem.setDarkMode(dark, actx.system)
 
         case .wallpaper(let url):
-            return MacSystem.setWallpaper(url, system)
+            return MacSystem.setWallpaper(url, actx.system)
 
         case .colorNotification:
-            if !changedDefaults.isEmpty { MacSystem.postColorChange(accent: changedDefaults.contains("-g|AppleAccentColor")) }
+            if !changedDefaults.isEmpty { MacSystem.postColorChange(accent: changedDefaults.contains("-g|AppleAccentColor"), actx.system) }
             return nil
 
         case .custom(_, let run):
@@ -531,7 +558,8 @@ public final class Engine: @unchecked Sendable {
         st.baseline[id] = list
     }
 
-    func reload(_ r: Reload, timeout: Double) -> String? {
+    func reload(_ r: Reload, timeout: Double, using system: SystemRunner? = nil) -> String? {
+        let system = system ?? self.system
         switch r {
         case .signal(let process, let sig):
             // macOS pkill skips its own ancestors unless -a: run from a shell inside Ghostty
@@ -844,13 +872,15 @@ public final class Engine: @unchecked Sendable {
         let ctx = planContext
         return try withLock {
             var st = State.load(paths)
-            let notes = try undoAdapter(id, &st, ctx)
+            _ = system.scratch?.drain()
+            var notes = try undoAdapter(id, &st, ctx)
             try st.save(paths)
             var c = (try? Config.load(paths)) ?? config
             c.adapters[id] = false
             try saveConfig(&c)
             config = c
             reloadRestored([id], ctx)
+            if let skipped = system.scratch?.drain(), !skipped.isEmpty { notes.append(Self.scratchNote(skipped)) }
             return notes
         }
     }
@@ -938,7 +968,7 @@ public final class Engine: @unchecked Sendable {
                 } else {
                     _ = system.run(["defaults", "delete", e.target, e.key], timeout: 5)
                 }
-                if e.target == "-g" { MacSystem.postColorChange() }
+                if e.target == "-g" { MacSystem.postColorChange(system) }
             }
         }
         st.baseline[id] = nil

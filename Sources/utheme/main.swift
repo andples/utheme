@@ -166,7 +166,8 @@ USAGE
   utheme version
 
 Integrations stay off until you enable them; nothing outside ~/.config/utheme and
-~/.local/share/utheme is touched before that. UTHEME_HOME=<dir> runs against a scratch home.
+~/.local/share/utheme is touched before that. UTHEME_HOME=<dir> runs against a scratch home
+and leaves the real desktop (wallpaper, light/dark, accent, running apps) alone.
 """
 
 func run() throws -> Int32 {
@@ -177,6 +178,12 @@ func run() throws -> Int32 {
                                 "from-image", "id", "format"])
     if a.has("help") { print(usage); return 0 }
     let engine = Engine()
+    if engine.isScratch, !["help", "--help", "-h", "version", "--version"].contains(cmd) {
+        // On stderr, so --json output stays clean.
+        FileHandle.standardError.write(Data((dim(
+            "scratch home \(engine.paths.home.path): the wallpaper, light/dark, accent and other macOS settings, "
+            + "and app reloads are simulated; the real desktop is left alone") + "\n").utf8))
+    }
 
     switch cmd {
     case "help", "--help", "-h":
