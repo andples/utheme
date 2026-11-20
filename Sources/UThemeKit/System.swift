@@ -19,9 +19,14 @@ public protocol SystemRunner: Sendable {
     func isRunning(_ process: String) -> Bool
     func appInstalled(_ appName: String) -> URL?
     var isMac: Bool { get }
+    /// Set when running against a scratch home: system-wide effects are faked there and
+    /// recorded instead (`ScratchSystem`). nil for the real system and test recorders.
+    var scratch: ScratchSystem? { get }
 }
 
 extension SystemRunner {
+    public var scratch: ScratchSystem? { nil }
+
     public func run(_ argv: [String], timeout: Double = 5) -> CommandResult {
         run(argv, input: nil, timeout: timeout)
     }
@@ -178,7 +183,8 @@ public enum MacSystem {
     /// Posts the notifications apps listen to for accent/highlight changes. Every app on the
     /// Mac redraws for each one, so post only what changed: the accent variant notification
     /// only when the accent itself did.
-    public static func postColorChange(accent: Bool = true) {
+    public static func postColorChange(accent: Bool = true, _ sys: SystemRunner) {
+        if let s = sys.scratch { s.note("notify apps of the colour change"); return }
         #if os(macOS)
         let c = DistributedNotificationCenter.default()
         c.postNotificationName(NSNotification.Name("AppleColorPreferencesChangedNotification"), object: nil,

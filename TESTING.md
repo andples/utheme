@@ -129,8 +129,18 @@ open build/utheme.app
 - [ ] `?` in the picker shows the key sheet; every key listed does what it says. ⌘1–4 /
       ⌘[ ⌘] switch Settings tabs; ⌘W, ⌘Q, ⌘V (share-code box) work in Settings; maker ⌘S,
       ⌘D, ⌘R, ⌘O, ⇧⌘W, ⌘=, ⌘-, Esc.
-- [ ] Known: `UTHEME_HOME` scratch runs with the wallpaper integration on still change
-      the real desktop picture (seen 2026-11-20); system effects aren't sandboxed.
+- [x] Fixed (2026-11-20): `UTHEME_HOME` scratch runs changed the real desktop picture.
+      A scratch home (any `UTHEME_HOME` other than the real home) now gets `ScratchSystem`:
+      wallpaper, light/dark, accent/highlight and every other `defaults` write, the colour
+      notification, the Terminal.app profile, and app reloads (signals, `tmux source-file`,
+      AppleScript, …) are faked into `<scratch>/.local/state/utheme/scratch-system.json` or
+      skipped. The CLI says so on stderr, and each integration's result lists what it left
+      alone ("scratch home, real Mac left alone: …"). Checked on macOS 27: `set` with
+      accent/appearance/wallpaper on left `defaults read -g` and the desktop pictures as
+      they were. ScratchSystemTests.
+- [ ] Open the app with `UTHEME_HOME=<dir> open -n …/utheme.app` (or the binary), switch a
+      few themes with the wallpaper, accent and light/dark integrations on: the real desktop
+      doesn't change.
 
 ## 5. Integrations (real machine). VERIFY items
 

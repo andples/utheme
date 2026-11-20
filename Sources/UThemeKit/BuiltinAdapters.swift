@@ -492,8 +492,10 @@ struct TerminalAppAdapter: Adapter {
         var p = AdapterPlan()
         let palette = theme.palette
         let backups = ctx.paths.stateDir.appendingPathComponent("backups/\(info.id)")
-        p.changes.append(.custom(name: "write the “utheme” Terminal.app profile") { _ in
-            Self.writeProfile(palette, prefs: UserDefaults(suiteName: Self.domain), backups: backups)
+        p.changes.append(.custom(name: "write the “utheme” Terminal.app profile") { actx in
+            // Terminal's preferences are the real ones whatever the home: not from a scratch home.
+            if let s = actx.system.scratch { s.note("write the “utheme” Terminal.app profile"); return nil }
+            return Self.writeProfile(palette, prefs: UserDefaults(suiteName: Self.domain), backups: backups)
         })
         p.changes.append(.defaults(domain: "com.apple.Terminal", key: "Default Window Settings", value: .string("utheme")))
         p.changes.append(.defaults(domain: "com.apple.Terminal", key: "Startup Window Settings", value: .string("utheme")))
@@ -579,6 +581,7 @@ struct TerminalAppAdapter: Adapter {
 
     func cleanup(_ ctx: PlanContext) {
         guard ctx.system.isMac else { return }
+        if let s = ctx.system.scratch { s.note("remove the “utheme” Terminal.app profile"); return }
         Self.removeProfile(prefs: UserDefaults(suiteName: Self.domain),
                            backups: ctx.paths.stateDir.appendingPathComponent("backups/\(info.id)"))
     }

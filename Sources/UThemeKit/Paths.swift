@@ -16,6 +16,18 @@ public struct Paths: Sendable {
         }
     }
 
+    /// False for a scratch home (`UTHEME_HOME`, tests): then nothing system-wide may change
+    /// (wallpaper, light/dark, macOS defaults, running apps). See `ScratchSystem`.
+    public var isRealHome: Bool {
+        Self.canonical(home) == Self.canonical(FileManager.default.homeDirectoryForCurrentUser)
+    }
+
+    static func canonical(_ url: URL) -> String {
+        var p = url.resolvingSymlinksInPath().standardizedFileURL.path
+        while p.count > 1 && p.hasSuffix("/") { p.removeLast() }
+        return p
+    }
+
     /// `~/.config/utheme`: config.toml and user themes.
     public var configDir: URL { home.appendingPathComponent(".config/utheme", isDirectory: true) }
     public var configFile: URL { configDir.appendingPathComponent("config.toml") }
