@@ -83,13 +83,18 @@ Draft: design canvas (https://claude.ai/artifact/Txo84dsM2Zki4G1HfAX4kx), artboa
 "C · Desktop preview (draft)", 1440×900, interactive. Owner's direction (2026-11-20):
 three full-screen pages per theme, ↑ ↓ between pages, ← → between themes, opening on
 page 1; must look like a Mac; no fake Dock.
-1. **Desktop**: what macOS itself changes. Wallpaper, light/dark menu bar, a Finder
-   window (accent sidebar icons and selection), accent-tinted desktop folders, a widget.
-2. **Apps**: Ghostty with a tmux status bar, Zen-style browser with side tabs, an
-   Obsidian-style notes window (apps utheme themes).
+1. **Desktop**: only things utheme changes. Wallpaper, light/dark menu bar, desktop
+   folders in the macOS preset accent utheme picks (`nearestAccent`, not the exact theme
+   colour), and themed windows: editor in front, Zen-style browser, Obsidian-style notes.
+   (A Finder window was tried and dropped: Finder only follows appearance + accent.)
+2. **Terminal**: tmux (shell pane + btop-style pane, status bar) and a lazygit window,
+   all from the ANSI colours.
 3. **Editor**: a full-window VS Code-style editor (explorer, tabs, code, terminal panel,
    accent status bar).
 A pill at the bottom: ← theme →, page name, Apply ⏎, esc; page dots on the right.
+On the canvas: the interactive artboard plus Page1–3 artboards side by side.
+Open check: do Finder/desktop folder icons follow the accent on macOS 27? Switch the
+accent and look.
 Waiting on the owner's OK of this draft.
 
 How to build it so it holds for every theme:
