@@ -37,8 +37,8 @@ Everything below starts from the merged `main`.
 | Track | Work | Touches | Depends on |
 |---|---|---|---|
 | **A** | Studio phase 1, engine (done, `3185762`, `12e96a1`) | `Sources/UThemeKit` (new files), tests | Wave 0 |
-| **B** | Studio phase 1, app | new `Sources/UThemeApp/Studio/`, AppDelegate, CLI | A's API (first commit of A) |
-| **C** | Large live preview + shared scene tiles | new `Sources/UThemeApp/Views/Scene/`, PickerView | Wave 0 |
+| **B** | Studio phase 1, app (done, `beb848e`; eyeball pass in TESTING.md §6c) | new `Sources/UThemeApp/Studio/`, AppDelegate, CLI | A's API (first commit of A) |
+| **C** | Large live preview + shared scene tiles (draft on the design canvas, artboard "C · Large live preview (draft)"; waiting on the owner's OK. B already made `TerminalTile`/`EditorTile` in `Views/Scene/`) | new `Sources/UThemeApp/Views/Scene/`, PickerView | Wave 0 |
 | **D** | Bug: scratch `UTHEME_HOME` runs change the real wallpaper (done, `2c569ca`) | wallpaper adapter / LiveSystem, tests | Wave 0 |
 | **E** | Next integrations | `adapters/<id>/` data files | owner's pick from the shortlist |
 | **F** | ttyp update check (done upstream: `CHECK_EVERY` is an hour, ttyp 2.8.1) | other repo (andples/tui-type) | nothing |
@@ -125,6 +125,14 @@ old. ctui has no update notice.
   Studio, and the integrations marked "eyes" (Zen CSS coverage, Xcode, accent pickup).
 
 ## Waiting on the owner
+
+- **Studio phase 1 follow-ups** (TESTING.md §6c Known): a copy of a built-in keeps the
+  original's `[native]` names and `vscode.json`, so colour edits don't reach Neovim, Helix
+  and VS Code [proposed: drop `[native]`/`vscode.json` from a copy whose colours changed];
+  `utheme studio` right after launching the app can lose the request (run it again).
+- Studio Q1/Q3 were built with the proposed answers (built-ins save as a copy; Dock icon
+  while the Studio is open). Overrule if wanted.
+- Track C: OK or changes on the large live preview draft.
 
 - Studio open questions 2, 4, 5 and 6 (before phase 2).
 - Store: `utheme favorite` on a theme that isn't installed [install it]; removing a theme
