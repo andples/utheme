@@ -109,6 +109,10 @@ open build/utheme.app
 - [ ] A switch lands everywhere together: Ghostty (with Claude Code in it), ttyp/ctui and
       the menu bar icon / picker tick change at the same moment; light/dark, accent and
       wallpaper may follow a beat later (they're slow by nature and run after).
+      **utheme's own windows** (picker, Store, Studio, Settings: light/dark material and
+      the accent on buttons and selections) flip together with the terminal too, not with
+      the rest of macOS ~0.6 s later (2026-11-21, AppLook; see §6d timing). When macOS
+      catches up there's no second flicker. Auto mode: only the accent is held.
 - [ ] Claude Code on a light theme (palette style): plain code in diffs is readable (it was
       drawn in slot 0, the background); selecting text in Claude Code uses the muted band.
 - [ ] Hovering or selecting a folder shows the folder in the right column (its themes in
@@ -431,14 +435,20 @@ person. Use a scratch home (`UTHEME_HOME=/tmp/ut .build/debug/UThemeApp --picker
       Applying… then Applied); t tries; L changes the code language; ⌘W closes everything.
 - [ ] **Pill and dots**: ‹ › and the dots are clickable; the pill shows the macOS accent
       utheme will set on the desktop page; it sits above the editor's status bar on page 3.
-- [ ] **Scale**: on a 16:10 screen it fills edge to edge; on other shapes the 1440×900 scene
-      is centred with thin bars in the theme's darkest background. Text is sharp on a
-      Retina display and on an external monitor (scaled up).
+- [ ] **Fills any screen** (2026-11-21, SceneLayout): no bars on any display, the wallpaper
+      reaches every edge, the menu bar spans the width, the folders sit in the top-right
+      corner. Try the MacBook screen, a 16:9 external, and an ultrawide if there is one
+      (21:9 and wider get a fourth window, a terminal). The scene is 900 pt tall with the
+      screen's shape (at least 1100 wide), then scaled; at 16:10 it's the old layout. Text
+      is sharp on a Retina display and on an external monitor (scaled up).
 - [ ] **Page 1, desktop**: a theme with a picture shows it as the wallpaper (`[macos]
       wallpaper` or the first in `backgrounds/`); others get colour blooms. Menu bar light
-      or dark per `mode`. Folders: compare with real Finder folders after applying the
-      theme (does macOS 27 tint them with the accent? NEXT.md open check). Editor in front,
-      Zen with vertical tabs, Obsidian with the open note in the accent.
+      or dark per `mode`. **Folders** (fixed 2026-11-21): icon, a gap, then the name under
+      it, never over it; the selected one has a grey highlight and its name on an accent
+      pill below the icon. Compare with real Finder folders after applying the theme (does
+      macOS 27 tint them with the accent? NEXT.md open check). Editor in front with all 26
+      code lines and its status bar above the pill, Zen with vertical tabs, Obsidian with
+      the open note in the accent.
 - [ ] **Page 2, terminal**: tmux (shell pane, btop pane, status line with the current
       window on the accent) and lazygit. Compare with a real Ghostty + tmux + btop after
       applying: ANSI colours, btop box colours, tmux status line.
@@ -448,6 +458,27 @@ person. Use a scratch home (`UTHEME_HOME=/tmp/ut .build/debug/UThemeApp --picker
 - Known: the browser page and the Obsidian sidebar use the theme's colours as the
       snippets set them; real pages follow their own design. lazygit's selected line is on
       blue as lazygit's default; where the text wouldn't read on blue it turns black/white.
+      Portrait screens work but leave the lower third as wallpaper.
+
+**Checked on 2026-11-21 (owner's bug report: bars at the sides, folder names over the
+icons, utheme's UI changing after the terminal):**
+- `SCREENS=all CONTROLS=1 ./scripts/scene-contact-sheet.sh` renders every page for four
+  themes at 1440×900, 1512×982, 1920×1080, 2560×1440, 3440×1440, 1366×768, 1024×768,
+  5120×1440, 1500×1000, 1080×1920 and the report's 2000×1140; all looked at.
+- `--window-snapshot <dir> large-preview` (scratch home; `THEMES=a,b`) renders the large
+  preview in real windows at the same sizes (capped at this Mac's screen). The folder bug
+  only shows there: a `.shadow` on the gradient folder front draws it too big and low in
+  a live window, while ImageRenderer (the contact sheet) draws it right. Look at both.
+- Switch timing, `UTHEME_TIMING=1 UTHEME_HOME=<scratch> UThemeApp --window-snapshot <dir>
+  apply-timing` (picker + Store open offscreen, 10 switches, medians from the engine's
+  commit, when the terminal's reload fires): before, the app heard of it after 15 ms (an
+  empty `trial = nil` and the "Applying…" label re-rendered every window just before),
+  drew it at 47 ms, and its light/dark + accent came only with macOS, after the accent
+  (257 ms) and AppleScript appearance (338 ms) steps on the owner's Mac. After: heard at
+  0.3 ms (4 ms with the look change), the windows' look switched at 4 ms, drawn at
+  52 ms without a light/dark flip and ~90 ms with one (every window redraws).
+- Eyes: the switch on the real desktop (Ghostty, picker, Store chrome, menu bar icon
+  together), and no flicker when macOS catches up.
 
 ## 6e. Store window. VERIFY all (eyes)
 
@@ -546,7 +577,7 @@ person looking at the screen are marked **eyes**.
 | 6e store window | eyes | 2026-11-20: compiles; rendered offscreen and looked at (fixes made: banner layout, detail stage letterboxing, footers); 500-theme timings in STORE.md. Clicking, keys, full screen, Dock icon: eyes. |
 | 6c theme studio | eyes | 2026-11-20: compiles; driven by a throwaway script in a scratch home (edit, warning + fix, undo/redo, lock + regenerate, save as copy, save in place with backup, autosave on quit, restore banner, `--studio-draft` from `utheme new --studio`, the running-app notification from `utheme studio nord`); window rendered to PNG and looked right. Clicking, sliders, full screen, Dock icon, close sheet: eyes. |
 | 6c-3 studio try/compare | eyes | 2026-11-20: compiles; StudioTryTests (13) on macOS and Linux; window rendered offscreen in a scratch home for every new state and looked at (fix made: the canvas header overflowed and pushed the side columns off narrow windows); a real Try → Revert in a scratch home via `--window-snapshot … studio-try`. Clicking, drag reorder, drops, real apps during Try, kill -9 recovery: eyes. |
-| 6d large preview | eyes | 2026-11-20: compiles; all three pages rendered for all 22 bundled themes with the contact sheet and looked at (layout fixes made: windows no longer hide the browser's tabs; lazygit's selected line kept readable). ScenePaletteTests cover contrast, light, monochrome and missing keys. Opening it, keys, full-screen window: eyes. |
+| 6d large preview | eyes | 2026-11-20: compiles; all three pages rendered for all 22 bundled themes with the contact sheet and looked at (layout fixes made: windows no longer hide the browser's tabs; lazygit's selected line kept readable). ScenePaletteTests cover contrast, light, monochrome and missing keys. Opening it, keys, full-screen window: eyes. 2026-11-21 (owner's report): fills any screen shape (SceneLayout + SceneLayoutTests), folder labels no longer run under the icons (live-window-only shadow bug), utheme's own windows switch with the terminal (AppLook, commit carries the SystemLook; timings in §6d). Rendered at 11 screen sizes, contact sheet and real windows. On the real desktop: eyes. |
 | 7 safety | ✅ after fixes | Ghostty, Zed, Zen, Claude Code, ttyp, ctui, .zshrc, Terminal prefs, Xcode/accent defaults, wallpaper and appearance: enable → 3 switches → disable/uninstall gives the original back byte for byte. Kept-own-pick (Zed) ✅, backups per edit ✅, `chmod 444` refused with "left untouched for safety" ✅. VS Code/VSCodium/Helix in a scratch home. **Release-blocking bugs found and fixed, each with a SafetyTests case:** (1) a TOML/conf key edit dropped a trailing comment and reformatted the line, so Helix's `theme = "x"  # mine` came back without the comment; (2) CRLF files lost their final newline on every edit type (`"\r\n"` is one Character, so `hasSuffix("\n")` is false); (3) VS Code's `extensions.json` (every installed extension) was re-serialised with `atomicWrite`, bypassing the guard; now a guarded one-entry edit (`EditKind.arrayEntry`); (4) Terminal.app rewrote all profiles from a possibly empty read, with no backup or check; now refused/backed up/verified, and utheme's profile is removed on disable. |
 | 8 robustness | ✅ | Symlinked config: target edited, link kept. 8 concurrent `set`s: no errors, doctor clean. `kill -9` mid-switch ×5: `current` always valid, doctor clean. App + CLI sharing state: eyes. |
 
