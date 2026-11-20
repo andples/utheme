@@ -202,6 +202,30 @@ public enum MacSystem {
         ("yellow", 2, 95), ("green", 3, 145), ("blue", 4, 255), ("purple", 5, 305), ("pink", 6, 350),
     ]
 
+    /// The accent the accent adapter sets for a theme: `[macos] accent` when it names one
+    /// of the eight (not "auto"), else the nearest to the theme's accent colour.
+    public static func accent(for palette: Palette, override: String?) -> (name: String, value: Int?) {
+        if let want = override?.lowercased(), want != "auto", let a = accents.first(where: { $0.name == want }) {
+            return (a.name, a.value)
+        }
+        return nearestAccent(to: palette.accent)
+    }
+
+    /// What each accent looks like in light and dark appearance (the system's control
+    /// accent colours; multicolor shows blue).
+    public static func accentColors(_ name: String) -> (light: RGB, dark: RGB) {
+        switch name {
+        case "graphite": return (RGB(0x8c, 0x8c, 0x8c), RGB(0x8c, 0x8c, 0x8c))
+        case "red": return (RGB(0xff, 0x3b, 0x30), RGB(0xff, 0x45, 0x3a))
+        case "orange": return (RGB(0xff, 0x95, 0x00), RGB(0xff, 0x9f, 0x0a))
+        case "yellow": return (RGB(0xff, 0xcc, 0x00), RGB(0xff, 0xd6, 0x0a))
+        case "green": return (RGB(0x28, 0xcd, 0x41), RGB(0x32, 0xd7, 0x4b))
+        case "purple": return (RGB(0xaf, 0x52, 0xde), RGB(0xbf, 0x5a, 0xf2))
+        case "pink": return (RGB(0xff, 0x2d, 0x55), RGB(0xff, 0x37, 0x5f))
+        default: return (RGB(0x00, 0x7a, 0xff), RGB(0x0a, 0x84, 0xff))
+        }
+    }
+
     /// The closest system accent to a colour; graphite for greys.
     public static func nearestAccent(to c: RGB) -> (name: String, value: Int?) {
         let lch = c.oklch

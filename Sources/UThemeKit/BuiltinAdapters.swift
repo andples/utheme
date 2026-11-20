@@ -84,13 +84,7 @@ struct AccentAdapter: Adapter {
 
     func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {
         var p = AdapterPlan()
-        let chosen: (name: String, value: Int?)
-        if let want = theme.meta.accent?.lowercased(), want != "auto",
-           let a = MacSystem.accents.first(where: { $0.name == want }) {
-            chosen = (a.name, a.value)
-        } else {
-            chosen = MacSystem.nearestAccent(to: theme.palette.accent)
-        }
+        let chosen = MacSystem.accent(for: theme.palette, override: theme.meta.accent)
         if let v = chosen.value {
             p.changes.append(.defaults(domain: "-g", key: "AppleAccentColor", value: .int(v)))
         } else {
