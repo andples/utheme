@@ -52,6 +52,11 @@ Install `utheme` Command.
   (like Peek), so it works over full-screen apps and with the menu bar icon hidden.
   The right-hand column shows the hovered theme large, with all its colours and actions;
   **P** hides it for a wider grid.
+- **Large preview:** **Space** (or a click on the code preview) shows the theme on a whole
+  Mac desktop filling the screen: wallpaper, menu bar, accent-coloured folders and themed
+  apps (desktop), tmux, btop and lazygit (terminal), and a full editor. **↑ ↓** switch
+  pages, **← →** the previous/next theme in the picker's order, **Return** applies,
+  **Esc** or **Space** go back.
 - Settings: **⌘1–⌘4** switch tabs. Maker: **⌘S** save, **⏎** save & apply, **⌘D** dark/light,
   **⌘R** shuffle, **⌘O** image, **⇧⌘W** wallpaper. **⌘W** / **Esc** close windows.
 - **Folders:** drag a theme onto another to make a folder, onto a folder to add it,

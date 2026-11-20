@@ -35,6 +35,7 @@ struct PickerView: View {
     @FocusState private var focus: PickerState.Field?
     @State private var background: NSImage?
     @State private var renameText = ""
+    @State private var codeHovered = false
 
     private var columns: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 10), count: state.columnCount) }
 
@@ -45,6 +46,25 @@ struct PickerView: View {
     }
 
     var body: some View {
+        Group {
+            if state.largePreview != nil {
+                LargePreviewView(model: model, state: state)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                gridPanel
+            }
+        }
+        .onAppear { focus = nil }
+        // Mirror focus both ways so the key monitor knows when a field is being typed in.
+        .onChange(of: focus) { _, f in if state.focus != f { state.focus = f } }
+        .onChange(of: state.focus) { _, f in if focus != f { focus = f } }
+        .onChange(of: state.query) { _, _ in
+            if state.isSearching { state.selection = state.searchResults.first?.id }
+        }
+    }
+
+    /// The picker itself: header, grid, footer, and the detail column.
+    private var gridPanel: some View {
         ZStack {
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
@@ -74,13 +94,6 @@ struct PickerView: View {
             }
         }
         .frame(width: PickerWindow.size.width, height: PickerWindow.size.height)
-        .onAppear { focus = nil }
-        // Mirror focus both ways so the key monitor knows when a field is being typed in.
-        .onChange(of: focus) { _, f in if state.focus != f { state.focus = f } }
-        .onChange(of: state.focus) { _, f in if focus != f { focus = f } }
-        .onChange(of: state.query) { _, _ in
-            if state.isSearching { state.selection = state.searchResults.first?.id }
-        }
     }
 
     // MARK: detail
@@ -93,6 +106,26 @@ struct PickerView: View {
         return VStack(alignment: .leading, spacing: 14) {
             CodePreview(palette: p, language: state.previewLanguage) { state.previewLanguage = state.previewLanguage.next }
                 .frame(height: 300)
+                .contentShape(Rectangle())
+                .onTapGesture { state.openLargePreview(t.id) }
+                .onHover { codeHovered = $0 }
+                .overlay(alignment: .bottomTrailing) {
+                    if codeHovered {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 10, weight: .bold))
+                            Text("Large preview").font(.system(size: 11, weight: .medium))
+                            KeyHint("space")
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.leading, 9).padding(.trailing, 5).padding(.vertical, 4)
+                        .background(Capsule().fill(.black.opacity(0.55)))
+                        .padding(10)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                    }
+                }
+                .animation(.easeOut(duration: 0.12), value: codeHovered)
+                .help("Open the large preview (space)")
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 7) {
                     Text(t.name).font(.system(size: 19, weight: .bold)).lineLimit(1)
@@ -111,6 +144,7 @@ struct PickerView: View {
                 ApplyChipButton(palette: p, isApplied: t.id == model.currentID,
                                 isApplying: model.applyingID == t.id && t.id != model.currentID) { model.apply(t) }
                 Spacer()
+                iconButton("arrow.up.left.and.arrow.down.right", "Large preview · Space") { state.openLargePreview(t.id) }
                 iconButton("timer", "Try for 10 s · T") { model.tryTheme(t) }
                 iconButton(fav ? "star.fill" : "star", "Favourite · F", tint: fav ? .yellow : nil) { model.toggleFavorite(t) }
                 iconButton("link", "Copy share code · C") { model.copyShareCode(t) }
@@ -650,6 +684,7 @@ struct PickerView: View {
             HStack(spacing: 8) {
                 hint("hjkl", "move")
                 hint("⏎", returnHint)
+                hint("space", "preview")
                 hint("esc", state.openFolder == nil ? "close" : "back")
                 hint("?", "keys")
             }

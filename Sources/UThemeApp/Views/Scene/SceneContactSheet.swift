@@ -17,7 +17,7 @@ enum SceneContactSheet {
             return args[i + 1]
         }
         guard let out = value(flag) else {
-            FileHandle.standardError.write(Data("usage: \(flag) <out.png> [--page desktop|terminal|editor] [--scale s] [--themes a,b] [--columns n]\n".utf8))
+            FileHandle.standardError.write(Data("usage: \(flag) <out.png> [--page desktop|terminal|editor] [--scale s] [--themes a,b] [--columns n] [--controls]\n".utf8))
             return 2
         }
         let page = value("--page").flatMap { name in ScenePage.allCases.first { $0.title.lowercased() == name.lowercased() } } ?? .desktop
@@ -31,6 +31,7 @@ enum SceneContactSheet {
         let themes = ids.filter { only?.contains($0) ?? true }
             .compactMap { try? Theme.load(from: dir.appendingPathComponent($0), origin: .builtin) }
         let columns = value("--columns").flatMap(Int.init) ?? min(4, max(1, themes.count))
+        let controls = args.contains("--controls")
 
         let cellW = SceneCanvas.size.width * scale, cellH = SceneCanvas.size.height * scale
         let sheet = VStack(alignment: .leading, spacing: 18) {
@@ -40,7 +41,7 @@ enum SceneContactSheet {
                 ForEach(Array(stride(from: 0, to: themes.count, by: columns)), id: \.self) { start in
                     GridRow {
                         ForEach(themes[start..<min(start + columns, themes.count)], id: \.id) { t in
-                            cell(t, page: page, scale: scale, width: cellW, height: cellH)
+                            cell(t, page: page, scale: scale, width: cellW, height: cellH, controls: controls)
                         }
                     }
                 }
@@ -68,11 +69,18 @@ enum SceneContactSheet {
         return 0
     }
 
-    private static func cell(_ t: Theme, page: ScenePage, scale: Double, width: Double, height: Double) -> some View {
+    private static func cell(_ t: Theme, page: ScenePage, scale: Double, width: Double, height: Double, controls: Bool) -> some View {
         let scene = ScenePalette(theme: t)
         let picture = t.preferredBackground.flatMap { Thumbnails.thumbnail($0, maxPixel: 1800) }
         return VStack(alignment: .leading, spacing: 6) {
-            SceneCanvas(scene: scene, page: page, themeName: t.name, wallpaper: picture, language: .saved)
+            ZStack {
+                SceneCanvas(scene: scene, page: page, themeName: t.name, wallpaper: picture, language: .saved)
+                if controls {
+                    VStack { Spacer(); PreviewPill(scene: scene, themeName: t.name, page: page).padding(.bottom, page == .editor ? 40 : 22) }
+                    HStack { Spacer(); PageDots(scene: scene, page: page).padding(.trailing, 18) }
+                }
+            }
+            .frame(width: SceneCanvas.size.width, height: SceneCanvas.size.height)
                 .scaleEffect(scale, anchor: .topLeading)
                 .frame(width: width, height: height, alignment: .topLeading)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))

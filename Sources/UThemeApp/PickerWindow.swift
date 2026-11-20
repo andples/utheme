@@ -90,6 +90,7 @@ final class PickerWindow: NSObject, NSWindowDelegate {
         // A touch above centre, where the eye goes first.
         let target = NSRect(x: vf.midX - w / 2, y: vf.midY - h / 2 + vf.height * 0.04, width: w, height: h).integral
 
+        applyExpandedLook(false)
         scrim.setFrame(screen.frame, display: false)
         panel.setFrame(target, display: true)
         scrim.alphaValue = 0
@@ -132,6 +133,35 @@ final class PickerWindow: NSObject, NSWindowDelegate {
                 if returnFocus, !others { NSApp.hide(nil) }
             }
         })
+    }
+
+    /// Where the panel sat before the large preview filled the screen.
+    private var normalFrame: NSRect?
+    private(set) var isExpanded = false
+
+    /// The large live preview: the panel grows to cover the whole screen it's on (menu bar
+    /// and Dock included), then shrinks back to where it was. A quick fade hides the relayout.
+    func setExpanded(_ on: Bool) {
+        guard on != isExpanded, panel.isVisible else { return }
+        let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens[0]
+        if on { normalFrame = panel.frame }
+        let target = on ? screen.frame : (normalFrame ?? panel.frame)
+        panel.alphaValue = 0
+        applyExpandedLook(on)
+        panel.setFrame(target, display: true)
+        popIn(container, from: on ? 0.985 : 0.97, duration: 0.2)
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.16
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().alphaValue = 1
+        }
+    }
+
+    private func applyExpandedLook(_ on: Bool) {
+        isExpanded = on
+        panel.level = on ? NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 1) : .floating
+        container.layer?.cornerRadius = on ? 0 : 16
+        container.layer?.borderWidth = on ? 0 : 1
     }
 
     /// Scales the panel's layer up around its centre; the content lays out once.

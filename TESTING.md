@@ -289,6 +289,46 @@ rendered the window to PNG; nobody has clicked through it yet. Use a scratch hom
 - Known: launching the app and sending `utheme studio` within the same second can lose
       the request (the notification arrives before the app listens); run it again.
 
+## 6d. Large live preview. VERIFY all (eyes)
+
+docs/NEXT.md track C. Built on the Mac on 2026-11-20; every page was rendered for every
+bundled theme with `./scripts/scene-contact-sheet.sh` (PNGs in `build/contact-sheet/`;
+`CONTROLS=1` adds the pill, `THEMES=a,b SCALE=1` for a close look) and looked at. Opening
+it from the picker, the keys and the full-screen window have **not** been tried by a
+person. Use a scratch home (`UTHEME_HOME=/tmp/ut .build/debug/UThemeApp --picker`).
+
+- [ ] **Ways in**: space on a selected theme; a click on the detail column's code preview
+      (a "Large preview · space" hint shows on hover; the language button inside still
+      switches language and doesn't open it); the ⤢ button beside Try. Space on a folder
+      still opens the folder; space on the "Get themes" card opens the Store.
+- [ ] **Window**: fills the screen the picker is on, covering the real menu bar and Dock,
+      with no rounded corners; esc or space shrinks it back to the picker where it was,
+      with the theme you ended on selected. Clicking another app or the hotkey closes it
+      like the picker. Reopening the picker shows the grid, not the preview.
+- [ ] **Keys**: ↑ ↓ (k j) pages, clamped at the ends; 1 2 3 jump; ← → (h l) previous/next
+      theme in the grid's order (search results and the light/dark filter respected,
+      wraps at the ends, an open folder's themes included); ⏎ applies (the pill shows
+      Applying… then Applied); t tries; L changes the code language; ⌘W closes everything.
+- [ ] **Pill and dots**: ‹ › and the dots are clickable; the pill shows the macOS accent
+      utheme will set on the desktop page; it sits above the editor's status bar on page 3.
+- [ ] **Scale**: on a 16:10 screen it fills edge to edge; on other shapes the 1440×900 scene
+      is centred with thin bars in the theme's darkest background. Text is sharp on a
+      Retina display and on an external monitor (scaled up).
+- [ ] **Page 1, desktop**: a theme with a picture shows it as the wallpaper (`[macos]
+      wallpaper` or the first in `backgrounds/`); others get colour blooms. Menu bar light
+      or dark per `mode`. Folders: compare with real Finder folders after applying the
+      theme (does macOS 27 tint them with the accent? NEXT.md open check). Editor in front,
+      Zen with vertical tabs, Obsidian with the open note in the accent.
+- [ ] **Page 2, terminal**: tmux (shell pane, btop pane, status line with the current
+      window on the accent) and lazygit. Compare with a real Ghostty + tmux + btop after
+      applying: ANSI colours, btop box colours, tmux status line.
+- [ ] **Page 3, editor**: VS Code-like full window: activity bar, explorer, tabs, code in
+      the preview language, terminal panel, status bar in the accent.
+- [ ] **Studio** still shows its terminal and editor tiles unchanged.
+- Known: the browser page and the Obsidian sidebar use the theme's colours as the
+      snippets set them; real pages follow their own design. lazygit's selected line is on
+      blue as lazygit's default; where the text wouldn't read on blue it turns black/white.
+
 ## 7. Safety (the most important section). Read SAFETY.md first
 
 For each of Ghostty, VS Code, Zed, VSCodium, Helix and Zen, starting from a real config with
@@ -332,6 +372,7 @@ person looking at the screen are marked **eyes**.
 | 6 settings / auto / maker | eyes | Not verified (GUI). `utheme new --from-image` and `--accent` work from the CLI. |
 | 6b store / share codes (app) | VERIFY | Written on Linux 2026-10-18, never compiled. |
 | 6c theme studio | eyes | 2026-11-20: compiles; driven by a throwaway script in a scratch home (edit, warning + fix, undo/redo, lock + regenerate, save as copy, save in place with backup, autosave on quit, restore banner, `--studio-draft` from `utheme new --studio`, the running-app notification from `utheme studio nord`); window rendered to PNG and looked right. Clicking, sliders, full screen, Dock icon, close sheet: eyes. |
+| 6d large preview | eyes | 2026-11-20: compiles; all three pages rendered for all 22 bundled themes with the contact sheet and looked at (layout fixes made: windows no longer hide the browser's tabs; lazygit's selected line kept readable). ScenePaletteTests cover contrast, light, monochrome and missing keys. Opening it, keys, full-screen window: eyes. |
 | 7 safety | ✅ after fixes | Ghostty, Zed, Zen, Claude Code, ttyp, ctui, .zshrc, Terminal prefs, Xcode/accent defaults, wallpaper and appearance: enable → 3 switches → disable/uninstall gives the original back byte for byte. Kept-own-pick (Zed) ✅, backups per edit ✅, `chmod 444` refused with "left untouched for safety" ✅. VS Code/VSCodium/Helix in a scratch home. **Release-blocking bugs found and fixed, each with a SafetyTests case:** (1) a TOML/conf key edit dropped a trailing comment and reformatted the line, so Helix's `theme = "x"  # mine` came back without the comment; (2) CRLF files lost their final newline on every edit type (`"\r\n"` is one Character, so `hasSuffix("\n")` is false); (3) VS Code's `extensions.json` (every installed extension) was re-serialised with `atomicWrite`, bypassing the guard; now a guarded one-entry edit (`EditKind.arrayEntry`); (4) Terminal.app rewrote all profiles from a possibly empty read, with no backup or check; now refused/backed up/verified, and utheme's profile is removed on disable. |
 | 8 robustness | ✅ | Symlinked config: target edited, link kept. 8 concurrent `set`s: no errors, doctor clean. `kill -9` mid-switch ×5: `current` always valid, doctor clean. App + CLI sharing state: eyes. |
 

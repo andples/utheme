@@ -44,6 +44,104 @@ final class PickerState: ObservableObject {
     /// The folder under the mouse, for the detail column (themes use model.hovered).
     @Published var hoveredFolder: String?
 
+    /// The large live preview (space, or a click on the detail column's code): which theme
+    /// and which page. Nil while the grid shows.
+    struct LargePreview: Equatable {
+        var themeID: String
+        var page: ScenePage = .desktop
+    }
+    @Published var largePreview: LargePreview?
+
+    /// Opens the large preview on page 1, for `id` or what the detail column shows.
+    func openLargePreview(_ id: String? = nil) {
+        var target = id
+        if target == nil, case .theme(let t)? = subject { target = t.id }
+        guard let target, model.theme(target) != nil else { return }
+        if focus != nil { focus = nil }
+        if showHelp { showHelp = false }
+        selection = target
+        clearHover()
+        AppDelegate.shared?.setPickerExpanded(true)
+        largePreview = LargePreview(themeID: target)
+    }
+
+    func closeLargePreview() {
+        guard let lp = largePreview else { return }
+        selection = lp.themeID   // back on the grid where the preview ended
+        clearHover()
+        largePreview = nil
+        AppDelegate.shared?.setPickerExpanded(false)
+    }
+
+    /// The themes ← → walk through: the grid's order (open drawer included, search and the
+    /// light/dark filter respected); every installed theme if the shown one isn't in it.
+    var previewOrder: [String] {
+        let shown = navigable.filter { model.theme($0) != nil }
+        if let id = largePreview?.themeID, !shown.contains(id) { return model.installedThemes.map(\.id) }
+        return shown.isEmpty ? model.installedThemes.map(\.id) : shown
+    }
+
+    func stepPreviewTheme(_ delta: Int) {
+        guard var lp = largePreview else { return }
+        let order = previewOrder
+        guard !order.isEmpty else { return }
+        let i = order.firstIndex(of: lp.themeID) ?? 0
+        lp.themeID = order[((i + delta) % order.count + order.count) % order.count]
+        largePreview = lp
+        selection = lp.themeID
+    }
+
+    func setPreviewPage(_ page: ScenePage) {
+        guard largePreview != nil, largePreview?.page != page else { return }
+        withAnimation(.easeInOut(duration: 0.22)) { largePreview?.page = page }
+    }
+
+    func stepPreviewPage(_ delta: Int) {
+        guard let lp = largePreview, let p = ScenePage(rawValue: lp.page.rawValue + delta) else { return }
+        setPreviewPage(p)
+    }
+
+    /// Keys while the large preview shows: ← → themes, ↑ ↓ pages (1–3 jump), ⏎ applies,
+    /// t tries, esc or space go back to the picker.
+    private func handlePreview(_ e: NSEvent) -> Bool {
+        let mods = e.modifierFlags.intersection([.command, .control, .option])
+        let chars = e.charactersIgnoringModifiers ?? ""
+        let code = e.keyCode
+        if mods == .command {
+            switch chars {
+            case "w": AppDelegate.shared?.closePicker()
+            case "q": NSApp.terminate(nil)
+            case "z": model.undo()
+            default: return false
+            }
+            return true
+        }
+        guard mods.isEmpty else { return true }
+        switch code {
+        case 53, 49: closeLargePreview(); return true             // esc, space
+        case 123: stepPreviewTheme(-1); return true                // ←
+        case 124: stepPreviewTheme(1); return true                 // →
+        case 126: stepPreviewPage(-1); return true                 // ↑
+        case 125: stepPreviewPage(1); return true                  // ↓
+        case 36, 76:                                                // ⏎
+            if let t = model.theme(largePreview?.themeID) { model.apply(t) }
+            return true
+        default: break
+        }
+        switch chars {
+        case "h": stepPreviewTheme(-1)
+        case "l": stepPreviewTheme(1)
+        case "k": stepPreviewPage(-1)
+        case "j": stepPreviewPage(1)
+        case "1", "2", "3": setPreviewPage(ScenePage(rawValue: Int(chars)! - 1) ?? .desktop)
+        case "t": if let t = model.theme(largePreview?.themeID) { model.tryTheme(t) }
+        case "L": previewLanguage = previewLanguage.next
+        case "q": closeLargePreview()
+        default: break
+        }
+        return true
+    }
+
     /// Keyboard movement wins over the mouse: forget what's hovered.
     func clearHover() {
         model.hovered = nil
@@ -86,6 +184,7 @@ final class PickerState: ObservableObject {
         dragging = nil
         dropTarget = nil
         hoveredFolder = nil
+        largePreview = nil
         selection = model.currentID
         if previewLanguage != .saved { previewLanguage = .saved }  // Settings may have changed it
     }
@@ -284,7 +383,8 @@ final class PickerState: ObservableObject {
     static let keyHelp: [(String, [(String, String)])] = [
         ("Move", [("h j k l  ← ↓ ↑ →", "move"), ("g  G", "first / last"), ("⌃d  ⌃u", "down / up 3 rows"),
                   ("/  ⌘F", "search (⏎ back to the grid)"), ("Tab", "all / dark / light")]),
-        ("Themes", [("⏎  space  o", "apply · open or close a folder"), ("t", "try for 10 seconds"),
+        ("Themes", [("⏎  o", "apply · open or close a folder"),
+                    ("space", "large preview: ← → themes, ↑ ↓ pages, ⏎ apply, esc back"), ("t", "try for 10 seconds"),
                     ("f", "favourite"), ("c  ⌘C", "copy share code"), ("⌘E", "open in the Theme Studio"), ("u  ⌘Z", "undo"), ("]  [", "next / previous")]),
         ("Folders", [("drag onto a theme", "make a folder"), ("r", "rename in place (⏎ save, esc cancel)"), ("x", "take out of its folder"),
                      ("X", "ungroup"), ("esc  ⌫", "close")]),
@@ -303,6 +403,8 @@ final class PickerState: ObservableObject {
         let code = e.keyCode
         let esc = code == 53, ret = code == 36 || code == 76, delete = code == 51
         let up = code == 126, down = code == 125, left = code == 123, right = code == 124
+
+        if largePreview != nil { return handlePreview(e) }
 
         // The cheat sheet: any key closes it (and ? or esc do nothing else).
         if showHelp {
@@ -375,7 +477,11 @@ final class PickerState: ObservableObject {
         case "\t": cycleFilter(); return true
         case "t": activate(selection, trial: true); return true
         case "f": if let t = selectedTheme { model.toggleFavorite(t) }; return true
-        case "o", " ": activate(selection); return true
+        case "o": activate(selection); return true
+        case " ":
+            // Space: the large preview of a theme (like Quick Look); a folder opens or closes.
+            if let s = selection, s.hasPrefix(Self.folderPrefix) || s == Self.storeCardID { activate(s) } else { openLargePreview() }
+            return true
         case "L": previewLanguage = previewLanguage.next; return true
         case "?": withAnimation(.easeOut(duration: 0.15)) { showHelp = true }; return true
         case "u": model.undo(); return true

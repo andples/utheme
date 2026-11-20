@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         pickerWindow = PickerWindow(root: PickerView(model: model, state: picker))
         pickerWindow.onClose = { [weak self] in
             self?.model.hovered = nil
+            self?.picker.largePreview = nil
             self?.stopMonitors()
         }
 
@@ -155,6 +156,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         pickerWindow.show()
         startMonitors()
+    }
+
+    /// The large live preview fills the screen the picker is on; back to the panel after.
+    func setPickerExpanded(_ on: Bool) {
+        pickerWindow.setExpanded(on)
     }
 
     /// `returnFocus`: give focus back to the app you came from (esc, hotkey, clicking outside).
