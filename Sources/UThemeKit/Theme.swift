@@ -21,6 +21,8 @@ public struct ThemeMeta: Sendable, Equatable {
     /// Which library the theme comes from, for grouping in the Store ("Omarchy",
     /// "Catppuccin", "Base16", ...). Missing on a built-in means Omarchy.
     public var collection: String?
+    /// When the theme joined its collection ("2026-11-20"), for the Store's "Recently Added".
+    public var added: String?
     /// `[native]`: an app's own name for this theme. Flattened to dotted keys:
     /// `native.vscode.theme`, `native.neovim.colorscheme`, `native.bat`, ...
     public var native: [String: String] = [:]
@@ -105,6 +107,7 @@ public struct Theme: Sendable, Identifiable, Equatable {
         m.license = t["license"]?.string
         m.source = t["source"]?.string
         m.collection = t["collection"]?.string
+        m.added = t["added"]?.string
         m.tags = t["tags"]?.stringArray ?? []
         if let native = t["native"]?.table {
             flatten(native, prefix: "native", into: &m.native)
@@ -222,14 +225,12 @@ public struct ThemeLibrary: Sendable, Catalog {
         return themes.first { $0.name.lowercased() == lower || $0.id.lowercased() == lower }
     }
 
-    /// Case-insensitive fuzzy search on name, id, family and tags.
+    /// Case-insensitive search on name, id, author, collection, family, mode and tags
+    /// (`StoreIndex.searchText`): every word must appear.
     public func search(_ query: String) -> [Theme] {
-        let q = query.lowercased().trimmingCharacters(in: .whitespaces)
+        let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return themes }
-        return themes.filter { t in
-            let hay = ([t.name, t.id, t.meta.family ?? "", t.palette.mode] + t.meta.tags).joined(separator: " ").lowercased()
-            return q.split(separator: " ").allSatisfy { hay.contains($0) }
-        }
+        return themes.filter { StoreIndex.matches($0, query: q) }
     }
 
     /// The opposite-mode partner, for Auto mode: the explicit `variant_of`,
