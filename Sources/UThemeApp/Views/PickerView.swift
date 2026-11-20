@@ -115,6 +115,7 @@ struct PickerView: View {
                 iconButton(fav ? "star.fill" : "star", "Favourite · F", tint: fav ? .yellow : nil) { model.toggleFavorite(t) }
                 iconButton("link", "Copy share code · C") { model.copyShareCode(t) }
                 Menu {
+                    Button("Open in Studio") { AppDelegate.shared?.showStudio(.theme(t)) }
                     Button("Make Your Own…") { AppDelegate.shared?.showMaker() }
                     Menu("Move to Folder") {
                         ForEach(model.config.folders.filter { !$0.themes.contains(t.id) }) { f in
@@ -440,6 +441,7 @@ struct PickerView: View {
     @ViewBuilder private func cardMenu(_ t: Theme) -> some View {
         Button("Apply") { model.apply(t) }
         Button("Try for 10 Seconds") { model.tryTheme(t) }
+        Button("Open in Studio") { AppDelegate.shared?.showStudio(.theme(t)) }
         Divider()
         Button(model.config.favorites.contains(t.id) ? "Remove from Favourites" : "Add to Favourites") { model.toggleFavorite(t) }
         Menu("Move to Folder") {

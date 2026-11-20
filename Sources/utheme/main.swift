@@ -133,6 +133,8 @@ USAGE
   utheme pick                             choose a theme in the terminal (j/k, / search,
                                           tab all/dark/light, ⏎ apply, q quit)
   utheme open                             open the menu bar app's picker
+  utheme studio [<theme>]                 open the Theme Studio on a new theme or that one
+                                          (built-ins save as a copy)
   utheme auto                             pick the light or dark theme for the current appearance
   utheme show <theme>                     palette and a preview
 
@@ -146,7 +148,8 @@ USAGE
   utheme clients [--json]                 running apps that follow utheme live (macOS)
 
   utheme new --accent '#89b4fa' [--secondary C] [--tertiary C] [--mode dark|light]
-             [--intensity 0.35] [--name N] [--from-image PATH] [--apply]
+             [--intensity 0.35] [--name N] [--from-image PATH] [--apply | --studio]
+                                          (--studio: open it unsaved in the Studio)
   utheme new --from-wallpaper [--mode dark|light] [--apply]
                                           a theme from the desktop picture (the app can
                                           follow it: Settings → General)
@@ -255,15 +258,15 @@ func run() throws -> Int32 {
     case "open":
         #if os(macOS)
         // Launches the app with --picker; if it's running, the reopen event shows the picker.
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        p.arguments = ["-b", "com.andples.utheme", "--args", "--picker"]
-        try p.run()
-        p.waitUntilExit()
-        if p.terminationStatus != 0 { throw CLIError("couldn't open utheme.app; is it installed? (scripts/build-app.sh --install)") }
+        try openApp(["--picker"])
         #else
         throw CLIError("the picker app is macOS-only; try `utheme pick`")
         #endif
+
+    case "studio":
+        let q = a.positional.joined(separator: " ")
+        let request: StudioRequest = q.isEmpty ? .blank : .theme(try resolveTheme(engine, q).id)
+        try openStudio(request, engine: engine)
 
     case "auto":
         let dark: Bool
@@ -395,6 +398,21 @@ func run() throws -> Int32 {
             throw CLIError("--from-wallpaper needs macOS")
             #endif
         }
+        if a.has("studio") {
+            // A draft in the Studio's scratch folder, opened in the app; nothing goes into
+            // the library until it's saved there.
+            var recipe = a.flag("accent") == nil && a.flag("from-image") == nil
+                ? ThemeRecipe(accent: RGB(oklch: OKLCH(L: 0.72, C: 0.14, h: 265)), name: a.flag("name") ?? "My Theme")
+                : try makeRecipe(a)
+            if let m = a.flag("mode").flatMap(ThemeRecipe.Mode.init(rawValue:)) { recipe.mode = m }
+            var draft = ThemeDraft(recipe: recipe)
+            if let img = a.flag("from-image") {
+                draft.backgrounds = [URL(fileURLWithPath: NSString(string: img).expandingTildeInPath)]
+            }
+            try draft.writeScratch(paths: engine.paths)
+            try openStudio(.draft(draft.id), engine: engine)
+            return 0
+        }
         let recipe = try makeRecipe(a)
         let id = try ThemeGenerator.save(recipe, paths: engine.paths)
         engine.reload()
@@ -470,6 +488,47 @@ func listThemes(_ engine: Engine, _ a: Args, all: Bool) throws {
     }
     if all { print(dim("\n✓ installed (in the picker)   · not installed")) }
     for p in engine.library.problems { print(paint("! ", "33") + p) }
+}
+
+let appBundleID = "com.andples.utheme"
+
+/// Opens utheme.app with `args`. When the app is already running, `open` only sends it
+/// a reopen event (which shows the picker) and drops the arguments.
+func openApp(_ args: [String]) throws {
+    #if os(macOS)
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+    p.arguments = ["-b", appBundleID, "--args"] + args
+    try p.run()
+    p.waitUntilExit()
+    if p.terminationStatus != 0 { throw CLIError("couldn't open utheme.app; is it installed? (scripts/build-app.sh --install)") }
+    #else
+    throw CLIError("the app is macOS-only")
+    #endif
+}
+
+/// Asks the app to open the Studio: launch arguments when it isn't running (the same
+/// path as `utheme open`), a distributed notification when it is.
+func openStudio(_ request: StudioRequest, engine: Engine) throws {
+    #if os(macOS)
+    if engine.isScratch {
+        FileHandle.standardError.write(Data((dim("note: the app reads its own home, not this scratch home") + "\n").utf8))
+    }
+    if !NSRunningApplication.runningApplications(withBundleIdentifier: appBundleID).isEmpty {
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name(StudioRequest.notificationName), object: nil,
+            userInfo: request.userInfo, deliverImmediately: true)
+    } else {
+        try openApp(request.arguments)
+    }
+    switch request {
+    case .blank: print("opening a new theme in the Studio")
+    case .theme(let id): print("opening \(id) in the Studio")
+    case .draft(let id): print("opening the new draft in the Studio (\(id))")
+    }
+    #else
+    throw CLIError("the Studio is part of the macOS app")
+    #endif
 }
 
 func resolveTheme(_ e: Engine, _ q: String) throws -> Theme {

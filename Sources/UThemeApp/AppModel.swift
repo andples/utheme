@@ -69,7 +69,8 @@ final class AppModel: ObservableObject {
 
     // MARK: - plumbing
 
-    private func work<T>(_ job: @escaping @Sendable (Engine) throws -> T,
+    /// Runs `job` on the engine's serial worker, then `done` on the main actor.
+    func work<T>(_ job: @escaping @Sendable (Engine) throws -> T,
                          done: @escaping @MainActor (Result<T, Error>) -> Void) {
         let e = engine
         worker.async {

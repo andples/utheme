@@ -285,7 +285,7 @@ final class PickerState: ObservableObject {
         ("Move", [("h j k l  ← ↓ ↑ →", "move"), ("g  G", "first / last"), ("⌃d  ⌃u", "down / up 3 rows"),
                   ("/  ⌘F", "search (⏎ back to the grid)"), ("Tab", "all / dark / light")]),
         ("Themes", [("⏎  space  o", "apply · open or close a folder"), ("t", "try for 10 seconds"),
-                    ("f", "favourite"), ("c  ⌘C", "copy share code"), ("u  ⌘Z", "undo"), ("]  [", "next / previous")]),
+                    ("f", "favourite"), ("c  ⌘C", "copy share code"), ("⌘E", "open in the Theme Studio"), ("u  ⌘Z", "undo"), ("]  [", "next / previous")]),
         ("Folders", [("drag onto a theme", "make a folder"), ("r", "rename in place (⏎ save, esc cancel)"), ("x", "take out of its folder"),
                      ("X", "ungroup"), ("esc  ⌫", "close")]),
         ("App", [("p  ⌘P", "preview on / off"), ("L", "preview language"), ("w", "theme from wallpaper now"), ("W", "follow wallpaper on / off"),
@@ -317,6 +317,7 @@ final class PickerState: ObservableObject {
             case "z": model.undo()
             case ",": AppDelegate.shared?.showSettings()
             case "n": AppDelegate.shared?.showMaker()
+            case "e": if let t = selectedTheme { AppDelegate.shared?.showStudio(.theme(t)) }
             case "c": copyCode()
             case "i": AppDelegate.shared?.showSettings(tab: .store)
             case "1", "2", "3", "4":

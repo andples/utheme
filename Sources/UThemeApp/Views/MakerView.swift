@@ -102,6 +102,12 @@ struct MakerView: View {
                     Button("Open Themes Folder") { NSWorkspace.shared.open(model.userThemesDir) }
                         .buttonStyle(.link)
                     Spacer()
+                    Button("Open in Studio") {
+                        let r = recipe, bg = image
+                        NSApp.keyWindow?.close()
+                        AppDelegate.shared?.showStudio(.recipe(r, background: bg))
+                    }
+                    .help("Shape every colour in the Theme Studio, starting from these")
                     Button("Save") { save(apply: false) }
                         .keyboardShortcut("s", modifiers: .command)
                         .help("Save (⌘S)")
