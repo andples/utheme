@@ -150,7 +150,7 @@ old. ctui has no update notice.
 
 ## Wave 2: in order
 
-- **Studio phases 2–4** (STUDIO.md "Phases"): everywhere previews (TUI, editor chrome,
+- **Studio phases 2–4** (STUDIO.md "Phases"; phase 2 done 2026-11-20, `cc58b73`): everywhere previews (TUI, editor chrome,
   desktop; per-integration rendered files and diffs) → Try on system for unsaved drafts,
   A/B compare, history → pairs (light partner for auto mode) and overrides. Each phase
   splits into an engine track and an app track like phase 1.
