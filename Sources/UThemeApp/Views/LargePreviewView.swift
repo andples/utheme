@@ -25,7 +25,8 @@ struct LargePreviewView: View {
     }
 }
 
-/// One theme's large preview: the scene page scaled to fit, the floating pill (‹ theme ›,
+/// One theme's large preview: the scene page in the space's own shape (so it fills it, no
+/// bars, at any screen size; SceneLayout), the floating pill (‹ theme ›,
 /// Apply, esc) and the page dots. Shared by the picker and the Store.
 @MainActor
 struct LargePreviewStage: View {
@@ -44,30 +45,35 @@ struct LargePreviewStage: View {
     var body: some View {
         let t = theme
         let scene = ScenePalette(theme: t)
-        ZStack {
-            Color(scene.sunken).ignoresSafeArea()
-            SceneFit {
-                ZStack {
-                    SceneCanvas(scene: scene, page: page, themeName: t.name,
-                                wallpaper: wallpaper?.id == t.id ? wallpaper?.image : nil,
-                                language: language)
-                        .id(page)
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 1.01)), removal: .opacity))
-                    VStack {
-                        Spacer()
-                        PreviewPill(scene: scene, themeName: t.name, page: page,
-                                    isApplied: isApplied, isApplying: isApplying,
-                                    onPrevious: onPrevious, onNext: onNext, onApply: onApply, onClose: onClose)
-                            .padding(.bottom, page == .editor ? 40 : 22)
-                    }
-                    HStack {
-                        Spacer()
-                        PageDots(scene: scene, page: page, onSelect: onPage)
-                            .padding(.trailing, 18)
+        GeometryReader { geo in
+            // The scene takes the screen's shape, so scaling it fills the screen exactly.
+            let size = SceneLayout.logicalSize(for: geo.size)
+            ZStack {
+                Color(scene.sunken)
+                SceneFit(size: size) {
+                    ZStack {
+                        SceneCanvas(scene: scene, page: page, themeName: t.name,
+                                    wallpaper: wallpaper?.id == t.id ? wallpaper?.image : nil,
+                                    language: language, size: size)
+                            .id(page)
+                            .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 1.01)), removal: .opacity))
+                        VStack {
+                            Spacer()
+                            PreviewPill(scene: scene, themeName: t.name, page: page,
+                                        isApplied: isApplied, isApplying: isApplying,
+                                        onPrevious: onPrevious, onNext: onNext, onApply: onApply, onClose: onClose)
+                                .padding(.bottom, page == .editor ? 40 : 22)
+                        }
+                        HStack {
+                            Spacer()
+                            PageDots(scene: scene, page: page, onSelect: onPage)
+                                .padding(.trailing, 18)
+                        }
                     }
                 }
             }
         }
+        .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.2), value: t.id)
         .onAppear { loadWallpaper(t) }
         .onChange(of: t.id) { _, _ in loadWallpaper(t) }

@@ -167,7 +167,7 @@ struct EditorWindowTile: View {
                     CodeLines(palette: s.palette, language: language, lines: language.longCode,
                               fontSize: 12.5, lineHeight: 20, gutterWidth: 26, cursorLine: language.code.count - 4)
                         .padding(.top, 2)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
                         .clipped()
                 }
                 .background(Color(s.background))
@@ -218,7 +218,7 @@ struct FullEditorScene: View {
                     HStack(alignment: .top, spacing: 0) {
                         CodeLines(palette: s.palette, language: language, lines: language.longCode,
                                   fontSize: 13.5, lineHeight: 21, gutterWidth: 34, cursorLine: language.code.count - 4)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
                             .clipped()
                         CodeChrome.minimap(s, lines: language.longCode)
                     }

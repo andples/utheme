@@ -4,10 +4,11 @@ import Combine
 import SwiftUI
 import UThemeKit
 
-/// Developer tool: `UThemeApp --window-snapshot <out-dir> [store|settings|perf]...` renders the
-/// Store and Settings windows offscreen (an invisible window, never key, no Dock icon) to
-/// PNGs, and with `perf` times the Store with a 500-theme synthetic catalog (scrolling,
-/// search, preview renders). Use a scratch `UTHEME_HOME`: it reads that home's config and
+/// Developer tool: `UThemeApp --window-snapshot <out-dir> [store|settings|perf|large-preview|
+/// apply-timing]...` renders the Store and Settings windows offscreen (an invisible window,
+/// never key, no Dock icon) to PNGs, and with `perf` times the Store with a 500-theme
+/// synthetic catalog (scrolling, search, preview renders); `large-preview` renders the large
+/// preview at the usual screen sizes; `apply-timing` (UTHEME_TIMING=1) times a switch. Use a scratch `UTHEME_HOME`: it reads that home's config and
 /// themes and changes nothing. Never starts the app.
 @MainActor
 enum WindowSnapshot {
@@ -34,6 +35,7 @@ enum WindowSnapshot {
         if what.contains("settings") { settings(model, out) }
         if what.contains("perf") { perf(model, out) }
         if what.contains("apply-timing") { applyTiming(model, out) }
+        if what.contains("large-preview") { largePreview(model, out) }
         if what.contains("studio") || what.contains("studio-try") { studio(model, out, tryIt: what.contains("studio-try")) }
         return 0
     }
@@ -198,6 +200,28 @@ enum WindowSnapshot {
         try? lines.joined(separator: "\n").write(to: out.appendingPathComponent("apply-timing.txt"), atomically: true, encoding: .utf8)
         icon.cancel()
         pw.close(); sw.close()
+    }
+
+    // MARK: large preview in a real window
+
+    /// The large preview as the picker shows it (LargePreviewStage in a window of the
+    /// screen's size, laid out by AppKit, not ImageRenderer), at the usual screen sizes, for
+    /// each page: catches bars at the edges and anything that only goes wrong in a window.
+    static func largePreview(_ model: AppModel, _ out: URL) {
+        let ids = ProcessInfo.processInfo.environment["THEMES"]?.split(separator: ",").map(String.init) ?? ["lupine", "nord"]
+        let sizes = [(1440, 900), (1512, 982), (1920, 1080), (2560, 1440), (3440, 1440), (1366, 768),
+                     (1024, 768), (5120, 1440), (1500, 1000), (1080, 1920), (2000, 1140)]
+        for id in ids {
+            guard let t = model.theme(id) else { print("no theme \(id)"); continue }
+            for page in ScenePage.allCases {
+                for (w, h) in sizes {
+                    let win = window(LargePreviewStage(theme: t, page: page), size: NSSize(width: w, height: h), dark: !t.isLight)
+                    spin(page == .desktop && t.preferredBackground != nil ? 1.2 : 0.3)
+                    snap(win, out.appendingPathComponent("large-\(id)-\(page.title.lowercased())-\(w)x\(h).png"))
+                    win.close()
+                }
+            }
+        }
     }
 
     // MARK: plumbing
