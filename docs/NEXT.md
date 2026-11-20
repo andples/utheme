@@ -79,6 +79,14 @@ exists and is honest"):
 
 ### C: large live preview (a whole Mac desktop)
 
+**Built 2026-11-20 (branch of track C), pending the eyeball pass (TESTING §6d).**
+`ScenePalette` (UThemeKit, ScenePaletteTests), tiles in `Views/Scene/` (MenuBarStrip,
+DesktopFolders, NotesTile, BrowserTile, EditorWindowTile, TmuxTile + BtopPane,
+LazygitTile, FullEditorScene, SceneCanvas, PreviewPill, PageDots), `LargePreviewView`
+wired from the picker (space / click the code / ⤢), `scripts/scene-contact-sheet.sh`.
+The Studio canvas still uses B's TerminalTile/EditorTile; switching it to SceneCanvas
+pages is a small follow-up.
+
 Draft: design canvas (https://claude.ai/artifact/Txo84dsM2Zki4G1HfAX4kx), artboard
 "C · Desktop preview (draft)", 1440×900, interactive. Owner's direction (2026-11-20):
 three full-screen pages per theme, ↑ ↓ between pages, ← → between themes, opening on
