@@ -235,6 +235,23 @@ public struct ManifestAdapter: Adapter {
         return p
     }
 
+    /// Every `[[file]]` template (all styles), plus the strings of `[[key]]`, `[[defaults]]`
+    /// and `[[reload]]` entries, which are rendered against the theme too.
+    public func colorSources(_ templates: TemplateStore) -> [String: String] {
+        var out: [String: String] = [:]
+        for f in tables("file") {
+            guard let tpl = f["template"]?.string,
+                  let text = try? templates.load(tpl, adapter: info.id, adapterDir: dir) else { continue }
+            out[tpl] = text
+        }
+        var inline: [String] = []
+        for k in tables("key") { inline += [k["value"]?.string].compactMap { $0 } }
+        for d in tables("defaults") { inline += [d["string"]?.string].compactMap { $0 } }
+        for r in tables("reload") { inline += (r["argv"]?.stringArray ?? []) + [r["script"]?.string].compactMap { $0 } }
+        if inline.contains(where: { $0.contains("{{") }) { out["adapter.toml"] = inline.joined(separator: "\n") }
+        return out
+    }
+
     func sanitize(_ text: String, _ deny: [NSRegularExpression]) -> (String, Int) {
         guard !deny.isEmpty else { return (text, 0) }
         var dropped = 0

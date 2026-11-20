@@ -238,6 +238,10 @@ struct VSCodeAdapter: Adapter {
         return items.contains { $0.lowercased().hasPrefix(prefix) }
     }
 
+    func colorSources(_ templates: TemplateStore) -> [String: String] {
+        (try? templates.load("vscode-theme.json.tpl", adapter: "vscode")).map { ["vscode-theme.json.tpl": $0] } ?? [:]
+    }
+
     func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {
         var p = AdapterPlan()
         let r = renderer(for: theme, ctx)
@@ -365,6 +369,10 @@ struct ObsidianAdapter: Adapter {
         return FileManager.default.fileExists(atPath: registry(ctx).path) ? .installed("Obsidian") : .absent
     }
 
+    func colorSources(_ templates: TemplateStore) -> [String: String] {
+        (try? templates.load("obsidian.css.tpl", adapter: "obsidian")).map { ["obsidian.css.tpl": $0] } ?? [:]
+    }
+
     func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {
         var p = AdapterPlan()
         let r = renderer(for: theme, ctx)
@@ -457,6 +465,10 @@ struct ZenAdapter: Adapter {
                      comment: "//", position: .end, create: true, conflict: nil),
             ]
         }
+    }
+
+    func colorSources(_ templates: TemplateStore) -> [String: String] {
+        (try? templates.load("zen.css.tpl", adapter: "zen")).map { ["zen.css.tpl": $0] } ?? [:]
     }
 
     func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {

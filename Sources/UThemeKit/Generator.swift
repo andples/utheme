@@ -146,8 +146,10 @@ public enum ThemeGenerator {
         return (a + d * t + 360).truncatingRemainder(dividingBy: 360)
     }
 
-    /// Moves lightness (away from the background) until the contrast target is met.
-    static func solve(_ c: OKLCH, against bg: RGB, minContrast: Double) -> RGB {
+    /// Moves lightness (away from the background) until the contrast target is met; hue
+    /// and chroma stay. The Studio's "fix contrast" tool. Returns the colour as is if it
+    /// already passes, and the closest it got if the target can't be reached.
+    public static func solve(_ c: OKLCH, against bg: RGB, minContrast: Double) -> RGB {
         var color = RGB(oklch: c)
         if color.contrast(with: bg) >= minContrast { return color }
         let up = bg.luminance < 0.18
@@ -159,6 +161,22 @@ public enum ThemeGenerator {
             if color.contrast(with: bg) >= minContrast { return color }
         }
         return color
+    }
+
+    /// The draft with every *unlocked* colour re-made from `recipe` (the Studio's
+    /// "Regenerate"). Locked keys keep their raw value, or stay derived. Unlocked standard
+    /// keys the generator doesn't write (`brown`, `color0–15`, ...) go back to derived, so
+    /// the result is the recipe's theme plus the locked keys. Keys outside Omarchy's
+    /// standard set (`hyprland_*`, ...) and the metadata are left alone.
+    public static func regenerate(_ draft: ThemeDraft, recipe: ThemeRecipe) -> ThemeDraft {
+        var d = draft
+        let generated = colors(recipe)
+        let made = Set(generated.map(\.0))
+        for key in ThemeDraft.standardKeys where !made.contains(key) && !d.isLocked(key) {
+            d.set(key, nil)
+        }
+        for (k, v) in generated where !d.isLocked(k) { d.set(k, v) }
+        return d
     }
 
     // MARK: from an image

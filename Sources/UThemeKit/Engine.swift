@@ -63,6 +63,9 @@ public final class Engine: @unchecked Sendable {
     /// together with the terminal instead of after the slow system-wide steps.
     public var onCommitted: (@Sendable (Theme) -> Void)?
     var now: () -> Date = Date.init
+    /// `templateKeys()`: adapter id → template → palette keys. Cleared by `reload()`.
+    var templateKeyCache: [String: [String: Set<String>]]?
+    let cacheLock = NSLock()
 
     public init(paths: Paths = Paths(), system: SystemRunner? = nil) {
         self.paths = paths
@@ -98,6 +101,9 @@ public final class Engine: @unchecked Sendable {
         adapters = list.filter { $0.info.platforms.contains(platform) }
             .sorted { ($0.info.category.rawValue, $0.info.name.lowercased()) < ($1.info.category.rawValue, $1.info.name.lowercased()) }
         adapterProblems = problems
+        cacheLock.lock()
+        templateKeyCache = nil
+        cacheLock.unlock()
     }
 
     public var planContext: PlanContext {
@@ -195,12 +201,15 @@ public final class Engine: @unchecked Sendable {
         return files
     }
 
-    func plan(_ theme: Theme, only: Set<String>?) throws -> ApplyReport {
+    /// - Parameter everyAdapter: plan every adapter for this platform, enabled or not,
+    ///   installed or not (the Studio's "what would my apps get").
+    func plan(_ theme: Theme, only: Set<String>?, everyAdapter: Bool = false) throws -> ApplyReport {
         let ctx = planContext
         var previews: [PlanPreview] = []
         var results: [AdapterResult] = []
-        for a in selectedAdapters(only) {
-            guard case .installed = a.detect(ctx) else {
+        let list = everyAdapter ? adapters.filter { only?.contains($0.info.id) ?? true } : selectedAdapters(only)
+        for a in list {
+            if !everyAdapter, case .absent = a.detect(ctx) {
                 results.append(AdapterResult(id: a.info.id, name: a.info.name, status: .skipped, message: "not installed"))
                 continue
             }
@@ -211,8 +220,10 @@ public final class Engine: @unchecked Sendable {
                     let new = String(decoding: f.contents, as: UTF8.self)
                     return (f.path, old == new ? "(unchanged)" : TextDiff.lines(old: old, new: new, context: 1))
                 }
-                previews.append(PlanPreview(adapter: a.info.id, files: files, changes: p.changes.map(\.summary),
-                                            reloads: p.reloads.map(\.summary), notes: p.notes))
+                var preview = PlanPreview(adapter: a.info.id, files: files, changes: p.changes.map(\.summary),
+                                          reloads: p.reloads.map(\.summary), notes: p.notes)
+                preview.rendered = p.files.map { ($0.path, String(decoding: $0.contents, as: UTF8.self)) }
+                previews.append(preview)
                 results.append(AdapterResult(id: a.info.id, name: a.info.name, status: .ok, notes: p.notes))
             } catch {
                 results.append(AdapterResult(id: a.info.id, name: a.info.name, status: .failed, message: "\(error)"))

@@ -162,4 +162,6 @@ public struct PlanPreview: Sendable {
     public var changes: [String]
     public var reloads: [String]
     public var notes: [String]
+    /// (path in current/, the full rendered text): the Studio's read-only file view.
+    public var rendered: [(String, String)] = []
 }
