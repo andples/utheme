@@ -476,8 +476,8 @@ final class EngineTests: XCTestCase {
         let before = sys.commands.count
         let seen = CommitProbe()
         let conf = paths.current.appendingPathComponent("ghostty.conf")
-        e.onCommitted = { theme in
-            seen.record(theme.id,
+        e.onCommitted = { commit in
+            seen.record(commit.theme.id,
                         fileReady: (try? String(contentsOf: conf, encoding: .utf8))?.contains("#1e1e2e") ?? false,
                         slowBefore: sys.commands.dropFirst(before).contains { $0.first == "osascript" })
         }
@@ -488,6 +488,56 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(sys.commands.dropFirst(before).contains { $0.first == "osascript" }, "and it still runs")
         XCTAssertTrue(sys.commands.contains(["pkill", "-USR2", "-a", "-x", "ghostty"]))
     }
+
+    /// The commit tells the app which light/dark and accent macOS is about to get, so the
+    /// app's own windows can change with the terminal instead of after the slow steps.
+    func testCommitCarriesTheLookMacOSIsAboutToGet() throws {
+        let sys = FakeSystem(binaries: ["ghostty"], mac: true)
+        let e = makeEngine(sys)
+        try e.enable("ghostty", applyNow: false)
+        let seen = LookProbe()
+        e.onCommitted = { seen.record($0.look) }
+
+        try e.apply("catppuccin-latte")
+        XCTAssertEqual(seen.looks.last, SystemLook(), "no system integrations on: nothing to predict")
+
+        try e.enable("macos-appearance", applyNow: false)
+        try e.enable("macos-accent", applyNow: false)
+        try e.apply("catppuccin")
+        let dark = try XCTUnwrap(seen.looks.last)
+        XCTAssertEqual(dark.dark, true)
+        let latte = try XCTUnwrap(e.library.theme("catppuccin-latte"))
+        try e.apply("catppuccin-latte")
+        XCTAssertEqual(seen.looks.last?.dark, false)
+        let want = MacSystem.accent(for: latte.palette, override: latte.meta.accent)
+        XCTAssertEqual(seen.looks.last?.accent?.name, want.name)
+        XCTAssertEqual(seen.looks.last?.accent?.value, want.value)
+        XCTAssertEqual(dark.accent, ScenePalette(theme: try XCTUnwrap(e.library.theme("catppuccin"))).macAccent,
+                       "the same accent the large preview shows")
+
+        // Auto mode follows macOS's light/dark, so there's no light/dark to predict.
+        try e.updateConfig { $0.auto = true }
+        try e.apply("catppuccin")
+        XCTAssertNil(seen.looks.last?.dark)
+        XCTAssertNotNil(seen.looks.last?.accent)
+    }
+
+    func testSystemLookFollowsTheThemesAppearanceOverride() throws {
+        let e = makeEngine(FakeSystem(mac: true))
+        for t in e.library.themes {
+            let look = SystemLook.expected(for: t, changing: ["macos-appearance"])
+            XCTAssertEqual(look.dark, (t.meta.appearance ?? t.palette.mode) != "light", t.id)
+            XCTAssertNil(look.accent)
+        }
+        XCTAssertTrue(SystemLook.expected(for: try XCTUnwrap(e.library.theme("nord")), changing: []).isEmpty)
+    }
+}
+
+final class LookProbe: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _looks: [SystemLook] = []
+    var looks: [SystemLook] { lock.lock(); defer { lock.unlock() }; return _looks }
+    func record(_ l: SystemLook) { lock.lock(); _looks.append(l); lock.unlock() }
 }
 
 final class CommitProbe: @unchecked Sendable {

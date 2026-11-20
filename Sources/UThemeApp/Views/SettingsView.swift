@@ -116,7 +116,7 @@ struct SettingsView: View {
     /// that follows the content's ideal size makes a window as tall as the whole form, so
     /// nothing scrolls); resizable down to `minSize`, and it remembers its frame.
     static func makeWindow(model: AppModel, tab: Tab) -> NSWindow {
-        let host = NSHostingController(rootView: SettingsView(model: model, initialTab: tab))
+        let host = NSHostingController(rootView: SettingsView(model: model, initialTab: tab).followsAppLook())
         host.sizingOptions = [.minSize]
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 620),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],

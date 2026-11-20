@@ -45,6 +45,7 @@ struct PickerView: View {
     }
 
     var body: some View {
+        let _ = ApplyTiming.rendered("picker")
         Group {
             if state.largePreview != nil {
                 LargePreviewView(model: model, state: state)

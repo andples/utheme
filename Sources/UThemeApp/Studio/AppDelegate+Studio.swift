@@ -75,7 +75,7 @@ extension AppDelegate {
 
         let s = StudioModel(app: model, draft: draft, recipe: recipe, dirty: dirty)
         studio = s
-        let host = NSHostingController(rootView: StudioView(studio: s, app: model))
+        let host = NSHostingController(rootView: StudioView(studio: s, app: model).followsAppLook())
         host.sizingOptions = [.minSize]
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],

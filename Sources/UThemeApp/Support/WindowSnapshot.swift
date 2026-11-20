@@ -1,12 +1,14 @@
 #if os(macOS)
 import AppKit
+import Combine
 import SwiftUI
 import UThemeKit
 
-/// Developer tool: `UThemeApp --window-snapshot <out-dir> [store|settings|perf]...` renders the
-/// Store and Settings windows offscreen (an invisible window, never key, no Dock icon) to
-/// PNGs, and with `perf` times the Store with a 500-theme synthetic catalog (scrolling,
-/// search, preview renders). Use a scratch `UTHEME_HOME`: it reads that home's config and
+/// Developer tool: `UThemeApp --window-snapshot <out-dir> [store|settings|perf|large-preview|
+/// apply-timing]...` renders the Store and Settings windows offscreen (an invisible window,
+/// never key, no Dock icon) to PNGs, and with `perf` times the Store with a 500-theme
+/// synthetic catalog (scrolling, search, preview renders); `large-preview` renders the large
+/// preview at the usual screen sizes; `apply-timing` (UTHEME_TIMING=1) times a switch. Use a scratch `UTHEME_HOME`: it reads that home's config and
 /// themes and changes nothing. Never starts the app.
 @MainActor
 enum WindowSnapshot {
@@ -32,6 +34,8 @@ enum WindowSnapshot {
         if what.contains("store") { store(model, out) }
         if what.contains("settings") { settings(model, out) }
         if what.contains("perf") { perf(model, out) }
+        if what.contains("apply-timing") { applyTiming(model, out) }
+        if what.contains("large-preview") { largePreview(model, out) }
         if what.contains("studio") || what.contains("studio-try") { studio(model, out, tryIt: what.contains("studio-try")) }
         return 0
     }
@@ -141,6 +145,83 @@ enum WindowSnapshot {
         }
         s.discard()
         w.close()
+    }
+
+    // MARK: apply timing (UTHEME_TIMING=1, scratch home only)
+
+    /// Applies a few themes (light and dark in turn) with the picker and the Store open
+    /// offscreen, and prints when each step happened (ApplyTiming): the engine's commit (the
+    /// terminal's reload fires then), the app model hearing of it, the views re-rendering and
+    /// drawing, the menu bar icon, the system look, and the end of the whole apply.
+    static func applyTiming(_ model: AppModel, _ out: URL) {
+        guard model.engine.isScratch else { print("apply-timing needs a scratch UTHEME_HOME; skipped"); return }
+        guard ApplyTiming.enabled else { print("apply-timing needs UTHEME_TIMING=1; skipped"); return }
+        let picker = PickerState(model: model)
+        let pw = window(PickerView(model: model, state: picker).followsAppLook(), size: NSSize(width: 860, height: 640), dark: true)
+        let store = StoreModel(app: model, synthetic: 0)
+        let sw = window(StoreView(store: store, app: model).followsAppLook(), size: NSSize(width: 1240, height: 820), dark: true)
+        // Follow the app's appearance like the real windows do.
+        pw.appearance = nil
+        sw.appearance = nil
+        // The menu bar icon's subscription, as AppDelegate makes it.
+        let icon = model.$currentID.combineLatest(model.$themes)
+            .receive(on: RunLoop.main)
+            .sink { _, _ in if ApplyTiming.shared.has("app model published") { ApplyTiming.shared.mark("menu bar icon") } }
+        spin(1.5)
+        waitForPreviews(20)
+        let ids = ["catppuccin-latte", "tokyo-night", "lupine", "nord", "gruvbox-light", "rose-pine",
+                   "everforest-light", "catppuccin", "white", "tokyo-night-storm"]
+        var lines: [String] = []
+        var rows: [[String: Double]] = []
+        let want = ["engine commit", "app model published", "picker drawn", "store drawn", "menu bar icon", "apply finished"]
+        for id in ids {
+            guard let t = model.theme(id) else { continue }
+            model.apply(t)
+            spin(until: { !model.busy && want.allSatisfy(ApplyTiming.shared.has) }, timeout: 15)
+            spin(0.4)
+            let r = ApplyTiming.shared.report()
+            var row: [String: Double] = [:]
+            for (k, v) in r { row[k] = v }
+            rows.append(row)
+            let line = "\(id): " + r.map { String(format: "%@ %.1f", $0.0, $0.1) }.joined(separator: " · ")
+            print(line); lines.append(line)
+        }
+        func median(_ a: String, _ b: String) -> String {
+            let v = rows.compactMap { r -> Double? in guard let x = r[a], let y = r[b] else { return nil }; return y - x }.sorted()
+            guard !v.isEmpty else { return "\(a) → \(b): n/a" }
+            return String(format: "%@ → %@: median %.1f ms (min %.1f, max %.1f, n=%d)", a, b, v[v.count / 2], v.first!, v.last!, v.count)
+        }
+        lines.append("")
+        for b in ["app model published", "app look", "picker re-render", "picker drawn", "store re-render", "store drawn",
+                  "menu bar icon", "apply finished"] {
+            let l = median("engine commit", b); print(l); lines.append(l)
+        }
+        let l = median("requested", "engine commit"); print(l); lines.append(l)
+        try? lines.joined(separator: "\n").write(to: out.appendingPathComponent("apply-timing.txt"), atomically: true, encoding: .utf8)
+        icon.cancel()
+        pw.close(); sw.close()
+    }
+
+    // MARK: large preview in a real window
+
+    /// The large preview as the picker shows it (LargePreviewStage in a window of the
+    /// screen's size, laid out by AppKit, not ImageRenderer), at the usual screen sizes, for
+    /// each page: catches bars at the edges and anything that only goes wrong in a window.
+    static func largePreview(_ model: AppModel, _ out: URL) {
+        let ids = ProcessInfo.processInfo.environment["THEMES"]?.split(separator: ",").map(String.init) ?? ["lupine", "nord"]
+        let sizes = [(1440, 900), (1512, 982), (1920, 1080), (2560, 1440), (3440, 1440), (1366, 768),
+                     (1024, 768), (5120, 1440), (1500, 1000), (1080, 1920), (2000, 1140)]
+        for id in ids {
+            guard let t = model.theme(id) else { print("no theme \(id)"); continue }
+            for page in ScenePage.allCases {
+                for (w, h) in sizes {
+                    let win = window(LargePreviewStage(theme: t, page: page), size: NSSize(width: w, height: h), dark: !t.isLight)
+                    spin(page == .desktop && t.preferredBackground != nil ? 1.2 : 0.3)
+                    snap(win, out.appendingPathComponent("large-\(id)-\(page.title.lowercased())-\(w)x\(h).png"))
+                    win.close()
+                }
+            }
+        }
     }
 
     // MARK: plumbing

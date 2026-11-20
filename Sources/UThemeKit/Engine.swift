@@ -60,8 +60,10 @@ public final class Engine: @unchecked Sendable {
 
     /// Called (on the applying thread) the moment a switch becomes visible: files are
     /// written and reloads are firing. The app updates its own UI here, so it changes
-    /// together with the terminal instead of after the slow system-wide steps.
-    public var onCommitted: (@Sendable (Theme) -> Void)?
+    /// together with the terminal instead of after the slow system-wide steps; the commit
+    /// says which light/dark and accent macOS is about to get, so the app can paint its own
+    /// windows in them now.
+    public var onCommitted: (@Sendable (Commit) -> Void)?
     var now: () -> Date = Date.init
     /// `templateKeys()`: adapter id → template → palette keys. Cleared by `reload()`.
     var templateKeyCache: [String: [String: Set<String>]]?
@@ -320,7 +322,8 @@ public final class Engine: @unchecked Sendable {
                 (id, rs.compactMap { self.reload($0, timeout: timeout, using: systems[id]) })
             })
         }
-        onCommitted?(theme)
+        let changing = Set(planned.filter { !$0.1.changes.isEmpty }.map { $0.0.info.id })
+        onCommitted?(Commit(theme: theme, look: SystemLook.expected(for: theme, changing: changing)))
 
         for (a, p) in slow { results[a.info.id] = runChanges(a, p, &st, actx) }
         let slowReloads: [(String, [Reload])] = slow.map { ($0.0.info.id, $0.1.reloads) }

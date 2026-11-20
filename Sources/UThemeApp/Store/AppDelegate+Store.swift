@@ -38,7 +38,7 @@ extension AppDelegate {
     }
 
     func makeStoreWindow(_ s: StoreModel) -> NSWindow {
-        let host = NSHostingController(rootView: StoreView(store: s, app: model))
+        let host = NSHostingController(rootView: StoreView(store: s, app: model).followsAppLook())
         host.sizingOptions = [.minSize]
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1240, height: 820),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],

@@ -61,14 +61,31 @@ final class AppModel: ObservableObject {
         engine = Engine()
         // Show the new theme the moment it goes live, with the terminal, not after the
         // slow system-wide steps finish.
-        engine.onCommitted = { [weak self] theme in
-            let id = theme.id
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.currentID = id } }
+        // utheme's own windows take on the light/dark and accent macOS is about to get at
+        // the same moment (AppLook). A scratch home never changes macOS, so there it would
+        // only flash; UTHEME_TIMING still exercises it.
+        let holdsLook = !engine.isScratch || ApplyTiming.enabled
+        engine.onCommitted = { [weak self] commit in
+            let id = commit.theme.id, look = commit.look
+            ApplyTiming.shared.mark("engine commit")
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    if holdsLook { AppLook.shared.hold(look) }
+                    self?.currentID = id
+                    ApplyTiming.shared.mark("app model published")
+                }
+            }
         }
         reload()
     }
 
-    var busy: Bool { applyingID != nil }
+    var busy: Bool { inFlight }
+    /// A switch is running. `applyingID` (the "Applying…" labels) only follows after
+    /// `applyingLabelDelay`, so a quick switch doesn't re-render every window just before
+    /// the commit, when the main thread should be free to show the new theme at once.
+    private var inFlight = false
+    private var inFlightToken = 0
+    static let applyingLabelDelay = 0.25
     var currentTheme: Theme? { themes.first { $0.id == currentID } }
     /// The themes the picker shows: user themes, and built-ins once installed.
     var installedThemes: [Theme] { themes.filter { isInstalled($0) } }
@@ -175,11 +192,15 @@ final class AppModel: ObservableObject {
 
     private func run(_ job: Job) {
         if busy { pending = job; return }  // newest request wins
+        ApplyTiming.shared.begin()
+        ApplyTiming.shared.mark("requested")
+        let label: String
         switch job {
-        case .apply(let id, _), .trial(let id): applyingID = id
-        case .draft(let d): applyingID = d.id
-        case .revert: applyingID = trial?.previousID ?? "revert"
+        case .apply(let id, _), .trial(let id): label = id
+        case .draft(let d): label = d.id
+        case .revert: label = trial?.previousID ?? "revert"
         }
+        begin(label)
         work({ e -> ApplyReport? in
             switch job {
             case .apply(let id, let history): return try e.apply(id, recordHistory: history)
@@ -190,8 +211,25 @@ final class AppModel: ObservableObject {
         }) { [weak self] r in self?.finish(r, job) }
     }
 
+    /// Marks a switch as running; its "Applying…" label shows only if it's still running
+    /// after a moment.
+    private func begin(_ label: String) {
+        inFlight = true
+        inFlightToken += 1
+        let token = inFlightToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.applyingLabelDelay) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.inFlight, self.inFlightToken == token else { return }
+                self.applyingID = label
+            }
+        }
+    }
+
     private func finish(_ r: Result<ApplyReport?, Error>, _ job: Job) {
+        ApplyTiming.shared.mark("apply finished")
+        inFlight = false
         applyingID = nil
+        if engine.isScratch { AppLook.shared.release() } else { AppLook.shared.releaseWhenSystemMatches() }
         switch job {
         case .trial, .draft:
             // A trial that didn't start (nothing to go back to) isn't counted down.
@@ -224,7 +262,7 @@ final class AppModel: ObservableObject {
     func undo() {
         guard !busy else { return }
         cancelTrial()
-        applyingID = history.dropLast().last ?? "undo"
+        begin(history.dropLast().last ?? "undo")
         work({ e -> ApplyReport? in try e.undo() }) { [weak self] r in self?.finish(r, .apply("", history: false)) }
     }
 
@@ -313,7 +351,7 @@ final class AppModel: ObservableObject {
     private func cancelTrial() {
         trialTimer?.invalidate()
         trialTimer = nil
-        trial = nil
+        if trial != nil { trial = nil }  // assigning publishes, and re-renders every window
     }
 
     /// At launch: a trial still recorded in state.json was cut short (utheme quit or

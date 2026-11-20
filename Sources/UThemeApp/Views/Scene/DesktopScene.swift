@@ -26,49 +26,67 @@ enum ScenePage: Int, CaseIterable, Identifiable {
     }
 }
 
-/// One page of the large preview, drawn at a fixed 1440×900 (scale it to fit): the
-/// wallpaper, the menu bar and the page's themed windows. Fed only by a `ScenePalette`
-/// (plus the theme's picture and the preview language), so the picker, the Studio and the
-/// contact sheet draw the same thing.
+/// One page of the large preview: the wallpaper, the menu bar and the page's themed
+/// windows, drawn in points at `size` (scale it to fit). The large preview passes a size
+/// with the screen's shape (`SceneLayout.logicalSize`) so it fills any display; the Store's
+/// cards, the Studio and the contact sheet use the 16:10 default. Window frames come from
+/// `SceneLayout`. Fed only by a `ScenePalette` (plus the theme's picture and the preview
+/// language), so every place draws the same thing.
 struct SceneCanvas: View {
-    static let size = CGSize(width: 1440, height: 900)
+    /// The default (16:10) size.
+    static let size = SceneLayout.reference
 
     let scene: ScenePalette
     let page: ScenePage
     var themeName = ""
     var wallpaper: NSImage?
     var language: PreviewLanguage = .saved
+    var size: CGSize = SceneCanvas.size
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            SceneWallpaper(scene: scene, image: wallpaper)
-            pageContent
+            SceneWallpaper(scene: scene, image: wallpaper, size: size)
+            pageContent(SceneLayout(size: size))
             MenuBarStrip(light: scene.isLight, app: page.app.name, menus: page.app.menus)
+                .frame(width: size.width)
         }
-        .frame(width: Self.size.width, height: Self.size.height)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipped()
         .environment(\.colorScheme, scene.isLight ? .light : .dark)
     }
 
-    @ViewBuilder private var pageContent: some View {
+    @ViewBuilder private func pageContent(_ l: SceneLayout) -> some View {
         switch page {
         case .desktop:
             ZStack(alignment: .topLeading) {
-                DesktopFolders(scene: scene).offset(x: 1440 - 12 - 100, y: 52)
-                NotesTile(scene: scene).frame(width: 480, height: 500).offset(x: 40, y: 66)
-                BrowserTile(scene: scene).frame(width: 390, height: 560).offset(x: 930, y: 86)
-                EditorWindowTile(scene: scene, language: language).frame(width: 610, height: 580).offset(x: 330, y: 236)
+                DesktopFolders(scene: scene).offset(x: l.folders.x, y: l.folders.y)
+                NotesTile(scene: scene).placed(l.notes)
+                BrowserTile(scene: scene).placed(l.browser)
+                if let r = l.desktopTerminal {
+                    TerminalTile(palette: scene.palette, title: "zsh — ~/code/utheme", fontSize: 12.5)
+                        .macWindow(light: scene.isLight).placed(r)
+                }
+                EditorWindowTile(scene: scene, language: language).placed(l.editor)
             }
         case .terminal:
             ZStack(alignment: .topLeading) {
-                TmuxTile(scene: scene, themeName: themeName).frame(width: 900, height: 650).offset(x: 64, y: 62)
-                LazygitTile(scene: scene).frame(width: 600, height: 480).offset(x: 790, y: 300)
+                TmuxTile(scene: scene, themeName: themeName).placed(l.tmux)
+                if let r = l.extraTerminal {
+                    TerminalTile(palette: scene.palette, title: "zsh — ~/code/harbour", fontSize: 12.5)
+                        .macWindow(light: scene.isLight).placed(r)
+                }
+                LazygitTile(scene: scene).placed(l.lazygit)
             }
         case .editor:
-            FullEditorScene(scene: scene, language: language)
-                .frame(width: Self.size.width, height: Self.size.height - 30)
-                .offset(y: 30)
+            FullEditorScene(scene: scene, language: language).placed(l.fullEditor)
         }
+    }
+}
+
+private extension View {
+    /// Sized and placed at `r` inside a top-leading ZStack.
+    func placed(_ r: CGRect) -> some View {
+        frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
     }
 }
 
@@ -77,11 +95,12 @@ struct SceneCanvas: View {
 struct SceneWallpaper: View {
     let scene: ScenePalette
     var image: NSImage?
+    var size: CGSize = SceneCanvas.size
 
     var body: some View {
         if let image {
             Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
-                .frame(width: SceneCanvas.size.width, height: SceneCanvas.size.height)
+                .frame(width: size.width, height: size.height)
                 .clipped()
         } else {
             let b = scene.wallpaperBlooms
@@ -92,7 +111,7 @@ struct SceneWallpaper: View {
                 bloom(b[2], 0.47, at: UnitPoint(x: 0.85, y: 0.05), 0.45)
                 bloom(b[3], 0.4, at: UnitPoint(x: 0.25, y: 1.0), 0.45)
             }
-            .frame(width: SceneCanvas.size.width, height: SceneCanvas.size.height)
+            .frame(width: size.width, height: size.height)
         }
     }
 

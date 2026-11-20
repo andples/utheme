@@ -42,7 +42,7 @@ struct AppearanceAdapter: Adapter {
         var p = AdapterPlan()
         // Auto mode follows macOS; it must not fight it.
         if ctx.config.auto { p.notes.append("Auto mode: following macOS instead of setting it"); return p }
-        let dark = (theme.meta.appearance ?? theme.palette.mode) != "light"
+        let dark = SystemLook.isDark(theme)
         p.changes.append(.custom(name: "set appearance to \(dark ? "dark" : "light")") { actx in
             // Remember the user's mode before the first change, so disable can put it back.
             let now = MacSystem.isDarkMode(actx.system)
