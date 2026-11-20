@@ -132,7 +132,7 @@ USAGE
   utheme undo                             back to the previous theme
   utheme pick                             choose a theme in the terminal (j/k, / search,
                                           tab all/dark/light, ⏎ apply, q quit)
-  utheme open                             open the menu bar app's picker
+  utheme open [store|studio]              open the menu bar app's picker (or the Store, the Studio)
   utheme studio [<theme>]                 open the Theme Studio on a new theme or that one
                                           (built-ins save as a copy)
   utheme auto                             pick the light or dark theme for the current appearance
@@ -153,7 +153,12 @@ USAGE
   utheme new --from-wallpaper [--mode dark|light] [--apply]
                                           a theme from the desktop picture (the app can
                                           follow it: Settings → General)
-  utheme store [--dark|--light] [--json]  every theme utheme has, with installed marks
+  utheme store [<search>] [--dark|--light|--installed] [--collection C]
+               [--sort name|collection|recent] [--json]
+                                          every theme utheme has, with installed marks
+                                          (search looks at names, authors, collections, tags)
+  utheme store --collections [--json]     the libraries themes come from, with counts
+  utheme store --open [<theme>]           open the Store window (on that theme's page)
   utheme add <theme>...                   install themes (show them in the picker)
   utheme remove <theme>...                hide built-in themes again (nothing is deleted)
   utheme code <theme>                     print its share code, to paste anywhere
@@ -178,7 +183,7 @@ func run() throws -> Int32 {
     guard let cmd = argv.first else { print(usage); return 0 }
     argv.removeFirst()
     let a = Args(argv, valued: ["only", "accent", "secondary", "tertiary", "mode", "intensity", "name",
-                                "from-image", "id", "format"])
+                                "from-image", "id", "format", "collection", "sort"])
     if a.has("help") { print(usage); return 0 }
     let engine = Engine()
     if engine.isScratch, !["help", "--help", "-h", "version", "--version"].contains(cmd) {
@@ -199,8 +204,15 @@ func run() throws -> Int32 {
         try listThemes(engine, a, all: a.has("all"))
 
     case "store":
-        try listThemes(engine, a, all: true)
-        if !a.has("json") { print(dim("\nInstall with `utheme add <theme>`; try one first with `utheme show <theme>`.")) }
+        if a.has("open") {
+            let q = a.positional.joined(separator: " ")
+            try openStore(q.isEmpty ? .open : .theme(try resolveTheme(engine, q).id), engine: engine)
+        } else if a.has("collections") {
+            try listCollections(engine, a)
+        } else {
+            try listStore(engine, a)
+            if !a.has("json") { print(dim("Install with `utheme add <theme>`; try one first with `utheme show <theme>`; browse with `utheme store --open`.")) }
+        }
 
     case "add", "install":
         guard !a.positional.isEmpty else { throw CLIError("usage: utheme add <theme>...") }
@@ -257,6 +269,14 @@ func run() throws -> Int32 {
 
     case "open":
         #if os(macOS)
+        if a.positional.first == "store" {
+            try openStore(.open, engine: engine)
+            return 0
+        }
+        if a.positional.first == "studio" {
+            try openStudio(.blank, engine: engine)
+            return 0
+        }
         // Launches the app with --picker; if it's running, the reopen event shows the picker.
         try openApp(["--picker"])
         #else
@@ -490,6 +510,67 @@ func listThemes(_ engine: Engine, _ a: Args, all: Bool) throws {
     for p in engine.library.problems { print(paint("! ", "33") + p) }
 }
 
+/// `store`: the catalog through the Store's index (same search, scopes and sorts as the window).
+func listStore(_ engine: Engine, _ a: Args) throws {
+    let index = StoreIndex(themes: engine.catalog)
+    let installed = Set(engine.installedIDs)
+    var scope = StoreScope.all
+    if a.has("installed") { scope = .installed }
+    if let c = a.flag("collection") {
+        guard let match = index.collections.first(where: { $0.name.lowercased() == c.lowercased() }) else {
+            throw CLIError("no collection “\(c)”; see `utheme store --collections`")
+        }
+        scope = .collection(match.name)
+    }
+    var sort = StoreSort.name
+    if let s = a.flag("sort") {
+        guard let v = StoreSort(rawValue: s.lowercased()) else { throw CLIError("--sort name|collection|recent") }
+        sort = v
+    }
+    var themes = index.query(a.positional.joined(separator: " "), scope: scope, sort: sort, installed: installed)
+    // --dark/--light narrow any listing, a collection or the installed set too.
+    if a.has("dark") { themes = themes.filter { !$0.isLight } }
+    if a.has("light") { themes = themes.filter { $0.isLight } }
+    let cur = engine.state.current
+    if a.has("json") {
+        printJSON(themes.map { t -> [String: Any] in
+            var d: [String: Any] = ["id": t.id, "name": t.name, "mode": t.palette.mode, "origin": t.origin.rawValue,
+                                    "accent": t.palette.accent.hex, "background": t.palette.background.hex,
+                                    "current": t.id == cur, "installed": t.origin == .user || installed.contains(t.id),
+                                    "collection": StoreIndex.collection(of: t)]
+            if let au = t.meta.author { d["author"] = au }
+            if let added = t.meta.added { d["added"] = added }
+            return d
+        })
+        return
+    }
+    let fav = Set(engine.config.favorites)
+    for t in themes {
+        let p = t.palette
+        let marker = t.id == cur ? paint("●", "32") : " "
+        let star = fav.contains(t.id) ? "★" : " "
+        let inst = t.origin == .user || installed.contains(t.id) ? paint("✓ ", "32") : dim("· ")
+        let chips = p.swatches.map { swatch($0, width: 1) }.joined()
+        let by = t.meta.author.map { " · \($0)" } ?? ""
+        print("\(marker)\(star) \(inst)\(swatch(p.background))\(chips) \(t.name.padding(toLength: 22, withPad: " ", startingAt: 0)) \(dim(t.id)) \(dim(p.mode + " · " + StoreIndex.collection(of: t) + by))")
+    }
+    if themes.isEmpty { print(dim("no theme matches")) }
+    print(dim("\n✓ installed (in the picker)   · not installed"))
+    for p in engine.library.problems { print(paint("! ", "33") + p) }
+}
+
+/// `store --collections`: the libraries in the catalog, with counts.
+func listCollections(_ engine: Engine, _ a: Args) throws {
+    let index = StoreIndex(themes: engine.catalog)
+    if a.has("json") {
+        printJSON(index.collections.map { ["name": $0.name, "themes": $0.count, "dark": $0.darkCount, "light": $0.count - $0.darkCount] as [String: Any] })
+        return
+    }
+    for c in index.collections {
+        print("\(c.name.padding(toLength: 22, withPad: " ", startingAt: 0)) \(c.count) \(dim("(\(c.darkCount) dark, \(c.count - c.darkCount) light)"))")
+    }
+}
+
 let appBundleID = "com.andples.utheme"
 
 /// Opens utheme.app with `args`. When the app is already running, `open` only sends it
@@ -528,6 +609,28 @@ func openStudio(_ request: StudioRequest, engine: Engine) throws {
     }
     #else
     throw CLIError("the Studio is part of the macOS app")
+    #endif
+}
+
+/// Asks the app to open the Store window, like `openStudio`.
+func openStore(_ request: StoreRequest, engine: Engine) throws {
+    #if os(macOS)
+    if engine.isScratch {
+        FileHandle.standardError.write(Data((dim("note: the app reads its own home, not this scratch home") + "\n").utf8))
+    }
+    if !NSRunningApplication.runningApplications(withBundleIdentifier: appBundleID).isEmpty {
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name(StoreRequest.notificationName), object: nil,
+            userInfo: request.userInfo, deliverImmediately: true)
+    } else {
+        try openApp(request.arguments)
+    }
+    switch request {
+    case .open: print("opening the Store")
+    case .theme(let id): print("opening \(id) in the Store")
+    }
+    #else
+    throw CLIError("the Store window is part of the macOS app; `utheme store` lists the themes here")
     #endif
 }
 
