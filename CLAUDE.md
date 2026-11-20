@@ -5,7 +5,7 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
 
 ## State (2026-11-20, after merging the centred picker)
 - Engine, CLI, 20+ adapters and the test suite pass on macOS 27 / Swift 6.4 (`swift test`)
-  and on Linux (`./scripts/linux-test.sh`, Docker swift:6.1): 148 tests (147 on Linux) as of 2026-11-20.
+  and on Linux (`./scripts/linux-test.sh`, Docker swift:6.1): 160 tests (159 on Linux) as of 2026-11-20; 417 bundled themes.
   Split text into lines with `splitLines` only (CRLF behaves the same on both platforms).
 - Menu bar app compiles and launches; its UI (picker, settings, maker) hasn't been checked by
   a person yet. See the results table in TESTING.md for what's verified and what's open.
@@ -15,9 +15,9 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   Omarchy template. Tested on Linux; the Settings picker and the Ghostty look need the Mac.
 - Theme store and share codes (2026-10-18, docs/STORE.md): engine and CLI done and tested
   on Linux (`installed` in config.toml, `utheme store/add/remove/code`, `ut1-` codes in
-  `utheme import`, StoreTests). App side written on Linux, never compiled: picker shows
-  installed themes + a "Get themes" card, Settings → Store tab (install/remove/try, Import
-  code… with a live preview), Copy Share Code, maker shows the code. TESTING.md §6b.
+  `utheme import`, StoreTests). The picker shows installed themes + a "Get
+  themes" card that opens the Store window (see the 2026-11-20 entry below; the old
+  Settings → Store tab is gone). Copy Share Code; the maker shows the code. TESTING.md §6b.
 - Picker folders and keys (2026-11-20): `[[folder]]` tables in config.toml (Config.folders,
   FolderTests). Popover: drag to make folders, zoom-open panel, All/Dark/Light filter menu,
   hjkl/arrows/esc via a key monitor (PickerState.handle), closes on click-away, preview
