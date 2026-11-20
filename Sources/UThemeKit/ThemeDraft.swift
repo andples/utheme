@@ -97,9 +97,6 @@ public struct ThemeDraft: Sendable, Equatable, Identifiable {
     public init(theme: Theme, id: String = ThemeDraft.newID()) throws {
         try self.init(directory: theme.directory, origin: theme.origin, id: id)
         themeID = theme.id
-        // Theme.load also reads vscode.json into [native]; compare edits against that.
-        originalMeta = theme.meta
-        meta = theme.meta
     }
 
     /// Loads a theme folder (a library theme, an import, or a Studio scratch folder).
@@ -119,11 +116,10 @@ public struct ThemeDraft: Sendable, Equatable, Identifiable {
         }
         for (k, v) in Palette.parseRaw(text).values { set(k, v) }
 
-        let metaURL = dir.appendingPathComponent("utheme.toml")
-        if let s = try? String(contentsOf: metaURL, encoding: .utf8) {
-            metaSource = s
-            originalMeta = Theme.parseMeta(try TOML.parse(s))
-        }
+        metaSource = try? String(contentsOf: dir.appendingPathComponent("utheme.toml"), encoding: .utf8)
+        // As the library reads it (vscode.json counts as [native] vscode), so edits are
+        // measured against what the picker shows.
+        originalMeta = try Theme.load(from: dir, origin: origin).meta
         meta = originalMeta
 
         let bgDir = dir.appendingPathComponent("backgrounds")
@@ -372,25 +368,38 @@ enum MetaWriter {
             guard t.hasPrefix("["), !t.hasPrefix("[["), let end = t.firstIndex(of: "]") else { return nil }
             return t[t.index(after: t.startIndex)..<end].trimmingCharacters(in: .whitespaces)
         }
+        func blank(_ l: String) -> Bool { l.trimmingCharacters(in: .whitespaces).isEmpty }
+        var at: Int?
         var i = 0
         while i < ls.count {
             if let h = header(ls[i]), h == name || h.hasPrefix(name + ".") {
                 var j = i + 1
                 while j < ls.count, header(ls[j]) == nil { j += 1 }
-                // Leave the next table's leading comments where they are.
+                // Leave the next table's leading comments (and the blank line before them).
                 var end = j
-                while end > i + 1, ls[end - 1].trimmingCharacters(in: .whitespaces).hasPrefix("#") && j < ls.count { end -= 1 }
+                if j < ls.count {
+                    while end > i + 1, ls[end - 1].trimmingCharacters(in: .whitespaces).hasPrefix("#") { end -= 1 }
+                    while end > i + 1, blank(ls[end - 1]) { end -= 1 }
+                }
                 ls.removeSubrange(i..<end)
+                if at == nil { at = i }
             } else {
                 i += 1
             }
         }
-        while let last = ls.last, last.trimmingCharacters(in: .whitespaces).isEmpty { ls.removeLast() }
-        if !lines.isEmpty {
-            if !ls.isEmpty { ls.append("") }
-            ls.append("[\(name)]")
-            ls += lines
+        guard !lines.isEmpty else {
+            while let last = ls.last, blank(last) { ls.removeLast() }
+            return ls.isEmpty ? "" : ls.joined(separator: "\n") + "\n"
         }
-        return ls.isEmpty ? "" : ls.joined(separator: "\n") + "\n"
+        let table = ["[\(name)]"] + lines
+        if let at {
+            // Where the old table was, so a comment above it stays its heading.
+            ls.insert(contentsOf: table, at: at)
+        } else {
+            while let last = ls.last, blank(last) { ls.removeLast() }
+            if !ls.isEmpty { ls.append("") }
+            ls += table
+        }
+        return ls.joined(separator: "\n") + "\n"
     }
 }
