@@ -43,6 +43,11 @@ public struct ScenePick: Sendable, Equatable {
 
     public var colors: [RGB] { candidates.map(\.color) }
 
+    /// Every colour on the canvas that `key` paints (its own, plus roles made from it).
+    public func colors(of key: String) -> [RGB] {
+        candidates.filter { $0.keys.contains(key) }.map(\.color)
+    }
+
     /// The keys that paint `color`, best first for `context`; empty when no key does.
     public func keys(for color: RGB, context: Context = .app, tolerance: Int = 2) -> [String] {
         guard let c = candidates.min(by: { Self.diff($0.color, color) < Self.diff($1.color, color) }),
@@ -113,15 +118,22 @@ public struct SceneBitmap: Sendable, Equatable {
     /// a black veil of `alpha` everywhere else: laid over the scene, it shows where a key
     /// lands. Also returns how many pixels matched.
     public func veil(except color: RGB, alpha: UInt8 = 150) -> (rgba: [UInt8], matched: Int) {
+        veil(except: [color], alpha: alpha)
+    }
+
+    /// The same for several colours (a key and the roles the scene makes from it, like the
+    /// macOS accent made from `accent`).
+    public func veil(except colors: [RGB], alpha: UInt8 = 150) -> (rgba: [UInt8], matched: Int) {
         var out = [UInt8](repeating: 0, count: width * height * 4)
         var matched = 0
         let t = Self.tolerance
-        let (r, g, b) = (Int(color.r), Int(color.g), Int(color.b))
+        let cs = colors.map { (Int($0.r), Int($0.g), Int($0.b)) }
         rgba.withUnsafeBufferPointer { src in
             out.withUnsafeMutableBufferPointer { dst in
                 for i in 0..<(width * height) {
                     let o = i * 4
-                    if abs(Int(src[o]) - r) <= t && abs(Int(src[o + 1]) - g) <= t && abs(Int(src[o + 2]) - b) <= t {
+                    let (pr, pg, pb) = (Int(src[o]), Int(src[o + 1]), Int(src[o + 2]))
+                    if cs.contains(where: { abs(pr - $0.0) <= t && abs(pg - $0.1) <= t && abs(pb - $0.2) <= t }) {
                         matched += 1
                     } else {
                         dst[o + 3] = alpha

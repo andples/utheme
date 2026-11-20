@@ -158,7 +158,7 @@ struct PickableScene<Content: View>: View {
     /// The keys painting the scene point `p`, best first.
     private func keys(at p: CGPoint) -> [String] {
         guard let b = ensureBitmap() else { return [] }
-        let pick = ScenePick(scene: ScenePalette(palette: studio.palette))
+        let pick = ScenePick(scene: ScenePalette(palette: studio.palette, accentOverride: studio.draft.meta.accent))
         let x = Int(p.x * CGFloat(b.width) / size.width), y = Int(p.y * CGFloat(b.height) / size.height)
         return pick.keys(at: x, y, in: b, context: context(p))
     }
@@ -177,9 +177,12 @@ struct PickableScene<Content: View>: View {
             try? await Task.sleep(for: .milliseconds(250))
             if Task.isCancelled { return }
         }
-        guard let b = ensureBitmap(), let c = studio.color(key) else { veil = nil; return }
-        let v = b.veil(except: c, alpha: 165)
-        veil = Self.image(rgba: v.rgba, width: b.width, height: b.height)
+        guard let b = ensureBitmap(), studio.color(key) != nil else { veil = nil; return }
+        let cs = ScenePick(scene: ScenePalette(palette: studio.palette, accentOverride: studio.draft.meta.accent)).colors(of: key)
+        // The pixel pass takes a while in debug builds; keep it off the main thread.
+        let rgba = await Task.detached(priority: .userInitiated) { b.veil(except: cs, alpha: 165).rgba }.value
+        if Task.isCancelled { return }
+        veil = Self.image(rgba: rgba, width: b.width, height: b.height)
     }
 
     /// The scene as 8-bit sRGB pixels, the same values the palette holds.

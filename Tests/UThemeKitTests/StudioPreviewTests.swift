@@ -196,5 +196,12 @@ final class StudioPreviewTests: XCTestCase {
         XCTAssertEqual(v.matched, 10)
         XCTAssertEqual(v.rgba[(5 * 10 + 5) * 4 + 3], 0)
         XCTAssertEqual(v.rgba[(5 * 10 + 1) * 4 + 3], 100)
+        XCTAssertEqual(b.veil(except: [red, rim]).matched, 20)
+
+        // A key's colours include the roles made from it (the macOS accent from accent).
+        let scene = ScenePalette(palette: Palette.resolve(raw: ["background": "#101010", "foreground": "#e0e0e0", "accent": "#e06c75"]))
+        let pick = ScenePick(scene: scene)
+        XCTAssertTrue(pick.colors(of: "accent").contains(scene.accent))
+        XCTAssertTrue(pick.colors(of: "accent").contains(scene.macAccentColor))
     }
 }
