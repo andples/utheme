@@ -289,6 +289,53 @@ rendered the window to PNG; nobody has clicked through it yet. Use a scratch hom
 - Known: launching the app and sending `utheme studio` within the same second can lose
       the request (the notification arrives before the app listens); run it again.
 
+### 6c-2. Studio phase 2, everywhere previews. VERIFY all (eyes)
+
+docs/STUDIO.md phase 2. Built 2026-11-20; the window was rendered offscreen to PNG with a
+temporary snapshot flag (not committed) for Tokyo Night and Catppuccin Latte (canvas pages,
+highlight, Files view, an overridden `color1`) and looked at. Nobody has clicked through it.
+Engine side: StudioPreviewTests.
+
+- [ ] **Canvas pages**: the bar above the canvas has Previews | Files, then All / Close-up /
+      Desktop / Terminal / Editor (remembered). All stacks the four, captioned. They are the
+      large preview's own tiles (menu bar, folders, notes, Zen, editor window; tmux + btop,
+      lazygit; full VS Code-style editor) drawn from the draft: drag a slider and every page
+      follows live. The Swift ▾ menu switches the code language everywhere. The picker's
+      large preview looks exactly as before (§6d).
+- [ ] **What is this?**: pointing at anything coloured shows a chip with the key that paints
+      it ("color4 also blue, accent"); a click selects it in the Roles list and Inspector;
+      clicking the same thing again steps to the next key with that colour. On the Terminal
+      page (and the close-up's left half) `color0–15` come first, elsewhere the named keys.
+      The editor tile's language button still works. Anti-aliased text picks the text, not
+      the background around it (most of the time; try small text).
+- [ ] **Highlight**: the Highlight toggle veils everything not painted in the selected key's
+      colour (the macOS accent counts for `accent`); hovering a row in the Roles list (or an
+      ANSI cell) does the same while the pointer is there. Does it feel slow after an edit
+      on a big screen? (Each scene is re-rendered once after edits stop, ~60–90 ms debug.)
+- [ ] **Files view**: Previews | Files → integrations (enabled first, green dot), "All
+      integrations" adds the rest (not installed ones say so). Each shows its files as
+      rendered from the real templates, with Rendered / vs. saved / vs. live now; diffs are
+      green/red, lines holding the selected colour are marked yellow with a count. A theme
+      with its own `ghostty.conf` etc. says "using the theme's own …". "Also, when applied"
+      lists the changes and reloads. Edits refresh it (½ s). Nothing is applied, no file
+      outside `~/.local/state/utheme/studio/.plan-*` (removed straight away) is written.
+- [ ] **Used by → Files**: in the Inspector, a "Used by" row opens that integration's files
+      (switching on All integrations when it's off).
+- [ ] **Style toggle**: Claude Code shows palette | exact with "(your setting)"; switching
+      re-renders `claude.json` (dark-ansi vs. exact colours) and the list badge, and
+      config.toml / `utheme style claude-code` are unchanged afterwards.
+- [ ] **ANSI overrides (owner's answer Q2)**: select `color1`, change it: the grid cell gets
+      a dot, "Overridden: 1 · Reset All" appears under the grid, the Inspector says
+      Overridden with "Omarchy would derive #…" and Reset to Derived; colors.toml after
+      saving has `color1 = …` last. Setting it back to the derived hex removes the line
+      (no dot). Right-click a cell → Reset to Derived. Undo works for all of these.
+- Known: Ghostty's and kitty's templates write the palette from the named colours (as
+      Omarchy's do), so a `color1` override reaches only the apps "Used by" lists (iTerm2,
+      Neovim, Warp, WezTerm, Zed); the scene's terminal tiles paint with `color0–15`, so
+      they show the override where Ghostty wouldn't. The Files view is the ground truth.
+- Known: shaded artwork (folder icons, the wallpaper, gradients) has no single key colour,
+      so it isn't picked or highlighted.
+
 ## 6d. Large live preview. VERIFY all (eyes)
 
 docs/NEXT.md track C. Built on the Mac on 2026-11-20; every page was rendered for every

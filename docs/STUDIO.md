@@ -1,8 +1,8 @@
-# Theme Studio: a full-screen place to make themes (plan, not built)
+# Theme Studio: a full-screen place to make themes (phases 1–2 built)
 
 Planned 2026-11-20 at the owner's request: "lean more into theme creation, with more
 previews and better tools, in a full-screen app; it must not be the main way people use
-utheme, but they should be able to work through it too." Nothing here is built yet.
+utheme, but they should be able to work through it too." Phases 1 and 2 are built (see "Phases").
 
 ## Purpose
 
@@ -234,10 +234,34 @@ handling for `--studio`.
 2. **Everywhere previews.** TUI, Zed/VS Code chrome, desktop tiles; click-to-select
    key; "used by"; per-integration rendered files and diffs (`Engine.plan(draft:)`);
    style toggle.
+
+   *Built 2026-11-20 (TESTING.md §6c-2), as decided while building:*
+   - The canvas shows the large preview's tiles (`SceneCanvas` pages + the phase 1
+     close-up) from a `ScenePalette` of the live draft; no Studio-only tile code. Zed's
+     own chrome isn't a separate tile: the VS Code-style editor page stands for editor chrome.
+   - **Click-to-select by colour, not by tagging views.** The scene is rendered to a bitmap
+     (`ImageRenderer`) and `ScenePick` (UThemeKit) maps the pixel under the pointer to the
+     keys with that colour, ordered by context (terminal: `color0–15` first). Repeated
+     clicks step through keys that share the colour. The tiles are untouched, so the
+     picker's large preview can't be affected. Shaded artwork isn't pickable.
+   - Hover in the Roles list (or the Highlight toggle) veils everything not painted in the
+     key's colours: "hovering a key highlights everywhere it's used".
+   - **Files view** (`Engine.studioFiles`): rendered / vs. saved (the source folder rendered
+     under the same id and styles) / vs. live (`current/`); enabled integrations, or all.
+     "Used by" rows open it. `plan(draft:)` now renders from a hidden, removed-after
+     folder instead of the draft's scratch folder, so a dry run never shows up as an
+     unsaved draft.
+   - **Style toggle** is a preview override (`styles:` on `plan`), never written to config.
+   - **Q2**: `ThemeDraft.setColor` writes `color0–15` only when they differ from the
+     derived value (setting one back removes the line); `isOverridden`, `derivedValue`,
+     `resetToDerived`; the Roles grid and Inspector show "overridden" with Reset.
+   - Q4–Q6 as answered: maker separate, no override editing, one shared syntax
+     approximation (the language menu switches all editor tiles).
 3. **Try and compare.** Try-on-system for unsaved drafts, A/B compare and split,
    history strip, wallpaper management and extraction.
 4. **Pairs and overrides.** Pairing flow with linked keys and auto-mode wiring;
-   override-file editor with `override_deny` checks; harmonies; full keyboard model.
+   ~~override-file editor with `override_deny` checks~~ (dropped: Q5, overrides stay
+   import-only); harmonies; full keyboard model.
 
 ## Open questions for the owner
 
