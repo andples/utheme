@@ -167,7 +167,7 @@ old. ctui has no update notice.
   while the Studio is open). Overrule if wanted.
 - Track C: OK or changes on the large live preview draft.
 
-- Studio open questions 2, 4, 5 and 6 (before phase 2).
+- ~~Studio open questions~~ answered 2026-11-20 (STUDIO.md): all the proposed answers.
 - Store: `utheme favorite` on a theme that isn't installed [install it]; removing a theme
   auto mode uses [refuse, and say why].
 - Which integrations from the shortlist (track E).

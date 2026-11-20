@@ -241,6 +241,10 @@ handling for `--studio`.
 
 ## Open questions for the owner
 
+Answered 2026-11-20: Q1 save a copy, Q2 write `color0–15` only when changed (flagged
+"overridden"), Q3 Dock icon while open, Q4 the maker stays separate, Q5 overrides stay
+import-only, Q6 one shared syntax approximation.
+
 1. Editing a built-in: save a copy (proposed) or allow "edit in place" by shadowing it
    in `~/.config/utheme/themes` with the same id?
 2. Should the Studio write `color0–15` explicitly when a user edits them, given Omarchy
