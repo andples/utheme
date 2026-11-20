@@ -1,8 +1,8 @@
-# Theme Studio: a full-screen place to make themes (phases 1–2 built)
+# Theme Studio: a full-screen place to make themes (phases 1–3 built)
 
 Planned 2026-11-20 at the owner's request: "lean more into theme creation, with more
 previews and better tools, in a full-screen app; it must not be the main way people use
-utheme, but they should be able to work through it too." Phases 1 and 2 are built (see "Phases").
+utheme, but they should be able to work through it too." Phases 1–3 are built (see "Phases").
 
 ## Purpose
 
@@ -259,6 +259,34 @@ handling for `--studio`.
      approximation (the language menu switches all editor tiles).
 3. **Try and compare.** Try-on-system for unsaved drafts, A/B compare and split,
    history strip, wallpaper management and extraction.
+
+   *Built 2026-11-20 (TESTING.md §6c-3, StudioTryTests), as decided while building:*
+   - **Trials are journaled in state.json** (`State.trial`: what was tried, the theme to go
+     back to, the draft id). `Engine.tryTheme` / `tryDraft` / `revertTrial`; any other full
+     apply clears it. The app reverts a leftover trial at launch (crash) and reverts before
+     quitting and when the Studio window closes. Library trials (picker/Store "Try") got the
+     same crash safety. Chained trials go back to the theme from before the first one.
+     `utheme trial [--revert]` shows or ends one.
+   - A draft is tried from `~/.local/state/utheme/studio/.trial/` (not its autosave folder),
+     under the id it would be saved as; no history, not installed. Try needs a theme applied
+     first (there must be something to go back to).
+   - Draft trials count down from **30 s** (library trials keep 10 s); each re-apply after an
+     edit (debounced 1 s) restarts it. **Keep and Save** saves, then applies the saved theme
+     for real, even in Auto mode (Keep means "now").
+   - **Compare**: B defaults to the theme as saved, else the applied one; any library theme
+     can be picked. Side by side or split with a draggable divider; Space or ⇄ swaps sides;
+     "N differ" lists `ThemeCompare.differences` (OKLab distance). B isn't pickable; in split
+     only A's side picks. Controls live on a row of their own under the canvas header.
+   - **History strip** (`DraftHistory`, `.history.json` beside the autosave): a timeline, not
+     the undo stack: every edit, undo, redo and save adds a snapshot (same-label edits within
+     3 s merge; 80 kept, the first and saved ones longest); going back is itself an undoable
+     step. Snapshots hold colours, locks, light.mode and the name; pictures stay with undo.
+   - **Pictures** are hard-linked/copied into `studio/.pictures/<draft-id>/` when added (the
+     original can go), written into `backgrounds/` on save. A non-name order is written as
+     `01-`, `02-` prefixes (the folder's order is name order for utheme and Omarchy alike);
+     `[macos] wallpaper` follows the renamed file. The ★ always names the file explicitly.
+   - **Palette from a picture** = `WallpaperTheme.analyze` → recipe → `regenerate` (unlocked
+     keys only), keeping light/dark unless the panel's toggle is off; one undo step.
 4. **Pairs and overrides.** Pairing flow with linked keys and auto-mode wiring;
    ~~override-file editor with `override_deny` checks~~ (dropped: Q5, overrides stay
    import-only); harmonies; full keyboard model.

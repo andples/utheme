@@ -150,14 +150,21 @@ old. ctui has no update notice.
 
 ## Wave 2: in order
 
-- **Studio phases 2–4** (STUDIO.md "Phases"; phase 2 done 2026-11-20, `cc58b73`): everywhere previews (TUI, editor chrome,
+- **Studio phases 2–4** (STUDIO.md "Phases"; phase 2 done 2026-11-20, `cc58b73`; phase 3
+  done 2026-11-20 on its own branch, eyeball list TESTING.md §6c-3): everywhere previews (TUI, editor chrome,
   desktop; per-integration rendered files and diffs) → Try on system for unsaved drafts,
-  A/B compare, history → pairs (light partner for auto mode) and overrides. Each phase
+  A/B compare, history, pictures → pairs (light partner for auto mode) and overrides.
+  Next: phase 4 (pairing flow with linked keys, harmonies, full keyboard model). Each phase
   splits into an engine track and an app track like phase 1.
 - **TESTING.md eyeball pass with the owner**: the picker, the store UI, Settings, the
   Studio, and the integrations marked "eyes" (Zen CSS coverage, Xcode, accent pickup).
 
 ## Waiting on the owner
+
+- **Studio phase 3 decisions** (STUDIO.md phase 3; overrule if wanted): draft trials last
+  30 s and every edit restarts the countdown; Keep and Save applies even in Auto mode; trials
+  (library ones too) are journaled in state.json and reverted at the next launch after a
+  crash; a reordered picture list is saved with `01-` name prefixes.
 
 - **Studio phase 1 follow-ups** (TESTING.md §6c Known): a copy of a built-in keeps the
   original's `[native]` names and `vscode.json`, so colour edits don't reach Neovim, Helix

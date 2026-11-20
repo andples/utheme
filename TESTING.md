@@ -362,6 +362,53 @@ Engine side: StudioPreviewTests.
 - Known: shaded artwork (folder icons, the wallpaper, gradients) has no single key colour,
       so it isn't picked or highlighted.
 
+### 6c-3. Studio phase 3, try and compare. VERIFY all (eyes)
+
+docs/STUDIO.md phase 3. Built 2026-11-20. Engine side: StudioTryTests (trial applies and
+reverts byte for byte, a trial cut short is reverted by the next process, any other apply
+ends it, chained trials go back to the first theme, pictures, extraction, compare, history).
+Rendered offscreen with `UTHEME_HOME=<scratch> .build/debug/UThemeApp --window-snapshot
+<dir> studio` (base, history + scrubbed snapshot, compare side by side / split / swapped /
+1100 pt wide, pictures panel, palette from a picture, trial banner) and looked at; `studio-try`
+also really tried and reverted a draft in the scratch home. Offscreen renders draw bordered
+buttons as blank boxes and drop banner opacity, so button labels and colours need eyes.
+**Use a scratch home or be ready for your apps to change: Try applies to the real apps.**
+
+- [ ] **Try** (toolbar, ⌘T; disabled before any theme was applied): every enabled app takes
+      the draft at once, nothing is saved (no new theme in the picker, no folder in
+      `~/.config/utheme/themes`). An orange banner says "Trying … back to <theme> in 30 s".
+      `utheme trial` in a terminal shows it; `utheme current` names the draft "(on trial)".
+- [ ] **Edits while trying** reach the apps about a second after you stop (a slider drag
+      doesn't re-theme on every frame) and restart the countdown.
+- [ ] **Revert** (or the countdown running out) puts back exactly what was there: compare
+      Ghostty/VS Code/wallpaper/light-dark/accent to before, and `~/.local/share/utheme/current`
+      matches the old theme. History (`utheme undo`) has no entry for the trial.
+- [ ] **Keep and Save** saves the draft (built-ins as a copy) and applies the saved theme for
+      real; the trial ends; the theme is in the picker. The picker's and the Store's trial
+      banners say "Keep and Save" for a draft and do the same.
+- [ ] **Safe exits**: closing the Studio window while trying reverts; ⌘Q while trying reverts
+      before quitting; `kill -9` the app while trying, relaunch: it goes back and says
+      "utheme quit while you were trying …".
+- [ ] **Compare** (canvas header toggle): a row with Side by Side | Split, `B:` menu (As
+      Saved / Applied Now / your themes / All Themes), swap ⇄ (and **Space**, except while
+      typing in a field), "N differ" with a list of keys and both colours (click selects the
+      key). Side by side: A and B labelled, every page; Split: drag the round handle, A's side
+      still picks keys on click, B's side doesn't. Narrow windows keep the side columns.
+- [ ] **History** (toolbar, ⌘Y): a strip under the canvas with a snapshot per edit (runs of
+      the same edit within 3 s merge), undo/redo and saves (green tick). Pointing at one shows
+      it on the canvas ("history preview" in A's label); clicking goes back to it as one
+      undoable step. Keep as Draft / quit, restore the draft: the strip comes back with it.
+- [ ] **Pictures** (toolbar): Add Pictures… (several), drop files on the panel, Use Desktop
+      Picture (reads only); rows with thumbnail, ★ for the wallpaper, eyedropper, remove;
+      drag rows to reorder. All undoable. The canvas backdrop follows the ★. Delete the
+      original file before saving: the saved theme still has it. Saved order shows as
+      `01-…`, `02-…` in `backgrounds/` (only when it isn't name order), `[macos] wallpaper`
+      names the starred one.
+- [ ] **Take colours from a picture** (eyedropper): unlocked colours change, locked ones stay,
+      light/dark stays unless the panel's toggle is off; a note says how many changed; ⌘Z.
+- Known: B is drawn without picking or highlight; the history strip holds colours, locks,
+      light.mode and the name, not pictures (undo covers pictures).
+
 ## 6d. Large live preview. VERIFY all (eyes)
 
 docs/NEXT.md track C. Built on the Mac on 2026-11-20; every page was rendered for every
@@ -498,6 +545,7 @@ person looking at the screen are marked **eyes**.
 | 6b store / share codes (app) | VERIFY | Written on Linux 2026-10-18, never compiled. The Store is now a window (6e). |
 | 6e store window | eyes | 2026-11-20: compiles; rendered offscreen and looked at (fixes made: banner layout, detail stage letterboxing, footers); 500-theme timings in STORE.md. Clicking, keys, full screen, Dock icon: eyes. |
 | 6c theme studio | eyes | 2026-11-20: compiles; driven by a throwaway script in a scratch home (edit, warning + fix, undo/redo, lock + regenerate, save as copy, save in place with backup, autosave on quit, restore banner, `--studio-draft` from `utheme new --studio`, the running-app notification from `utheme studio nord`); window rendered to PNG and looked right. Clicking, sliders, full screen, Dock icon, close sheet: eyes. |
+| 6c-3 studio try/compare | eyes | 2026-11-20: compiles; StudioTryTests (13) on macOS and Linux; window rendered offscreen in a scratch home for every new state and looked at (fix made: the canvas header overflowed and pushed the side columns off narrow windows); a real Try → Revert in a scratch home via `--window-snapshot … studio-try`. Clicking, drag reorder, drops, real apps during Try, kill -9 recovery: eyes. |
 | 6d large preview | eyes | 2026-11-20: compiles; all three pages rendered for all 22 bundled themes with the contact sheet and looked at (layout fixes made: windows no longer hide the browser's tabs; lazygit's selected line kept readable). ScenePaletteTests cover contrast, light, monochrome and missing keys. Opening it, keys, full-screen window: eyes. |
 | 7 safety | ✅ after fixes | Ghostty, Zed, Zen, Claude Code, ttyp, ctui, .zshrc, Terminal prefs, Xcode/accent defaults, wallpaper and appearance: enable → 3 switches → disable/uninstall gives the original back byte for byte. Kept-own-pick (Zed) ✅, backups per edit ✅, `chmod 444` refused with "left untouched for safety" ✅. VS Code/VSCodium/Helix in a scratch home. **Release-blocking bugs found and fixed, each with a SafetyTests case:** (1) a TOML/conf key edit dropped a trailing comment and reformatted the line, so Helix's `theme = "x"  # mine` came back without the comment; (2) CRLF files lost their final newline on every edit type (`"\r\n"` is one Character, so `hasSuffix("\n")` is false); (3) VS Code's `extensions.json` (every installed extension) was re-serialised with `atomicWrite`, bypassing the guard; now a guarded one-entry edit (`EditKind.arrayEntry`); (4) Terminal.app rewrote all profiles from a possibly empty read, with no backup or check; now refused/backed up/verified, and utheme's profile is removed on disable. |
 | 8 robustness | ✅ | Symlinked config: target edited, link kept. 8 concurrent `set`s: no errors, doctor clean. `kill -9` mid-switch ×5: `current` always valid, doctor clean. App + CLI sharing state: eyes. |
