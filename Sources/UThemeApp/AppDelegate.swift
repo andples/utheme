@@ -26,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// The Theme Studio, while its window is open (AppDelegate+Studio.swift).
     var studio: StudioModel?
     var studioObservers = Set<AnyCancellable>()
+    /// The Studio's plain keys (Space swaps A/B), outside text fields.
+    var studioKeyMonitor: Any?
     /// The Store window's state and keys, while it's open (AppDelegate+Store.swift).
     var storeModel: StoreModel?
     var storeKeyMonitor: Any?
@@ -80,6 +82,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(storeRequested(_:)),
             name: Notification.Name(StoreRequest.notificationName), object: nil)
+
+        // A trial cut short by a crash (or a quit that couldn't finish) goes back now.
+        model.recoverTrial()
 
         // Give the first reload a moment, then decide whether to onboard.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in

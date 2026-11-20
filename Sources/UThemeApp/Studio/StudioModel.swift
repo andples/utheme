@@ -19,12 +19,15 @@ final class StudioModel: ObservableObject {
         var locked: Set<String>
         var meta: ThemeMeta
         var lightModeFile: Bool
+        /// The pictures, in order (adding, removing and reordering are undoable).
+        var backgrounds: [URL]
 
         init(_ d: ThemeDraft) {
             colors = d.colors
             locked = d.locked
             meta = d.meta
             lightModeFile = d.lightModeFile
+            backgrounds = d.backgrounds
         }
 
         func restore(into d: inout ThemeDraft) {
@@ -34,6 +37,7 @@ final class StudioModel: ObservableObject {
             d.locked = locked
             d.meta = meta
             d.lightModeFile = lightModeFile
+            d.backgrounds = backgrounds
         }
     }
 
@@ -81,6 +85,26 @@ final class StudioModel: ObservableObject {
     private var filesTimer: Timer?
     private var filesRequest = 0
 
+    // Phase 3: try, compare, history, pictures (StudioModel+Try.swift).
+
+    /// The history strip: snapshots of the colours over time, autosaved with the draft.
+    @Published var history = DraftHistory()
+    @Published var showHistory = false
+    /// A snapshot the pointer is over in the strip: the canvas shows it instead of the draft.
+    @Published var previewItem: DraftHistory.Item?
+    /// A/B compare: off, side by side, or a split with a draggable divider.
+    @Published var compareMode: CompareMode = .off
+    /// What the draft is compared with (B), loaded on the worker.
+    @Published var compareSide: CompareSide?
+    @Published var compareSource: CompareSource = .saved
+    /// The draft shows on the right (B on the left) when swapped.
+    @Published var compareSwapped = false
+    /// Split view: where the divider is, 0…1 of the width.
+    @Published var splitAt: CGFloat = 0.5
+    /// Pictures: extracting a palette from one (on a background queue).
+    @Published var extracting: URL?
+    var trialTimer: Timer?
+
     /// The values as last saved (or as opened); `isDirty` compares against it. Nil for a
     /// draft that has never been saved (always dirty).
     private var baseline: Snapshot?
@@ -95,8 +119,12 @@ final class StudioModel: ObservableObject {
         self.recipe = recipe
         baseline = Self.baseline(for: draft, dirty: dirty)
         undoManager.levelsOfUndo = 200
+        startHistory(dirty: dirty)
         refreshUsedBy()
         loadAutosaved()
+        app.keepDraftTrial = { [weak self] in self?.keepTrial() }
+        loadCompare()
+        ThemeDraft.prunePictures(paths: app.engine.paths, keep: [draft.id])
     }
 
     // MARK: - reading
@@ -142,7 +170,10 @@ final class StudioModel: ObservableObject {
         guard d != draft else { return }
         let before = Snapshot(draft)
         draft = d
-        if gestureStart == nil { registerUndo(back: before, name: name) }
+        if gestureStart == nil {
+            registerUndo(back: before, name: name)
+            recordHistory(name)
+        }
         changed()
     }
 
@@ -153,7 +184,10 @@ final class StudioModel: ObservableObject {
     func endGesture(_ name: String) {
         guard let start = gestureStart else { return }
         gestureStart = nil
-        if start != Snapshot(draft) { registerUndo(back: start, name: name) }
+        if start != Snapshot(draft) {
+            registerUndo(back: start, name: name)
+            recordHistory(name)
+        }
         revision += 1
     }
 
@@ -161,10 +195,12 @@ final class StudioModel: ObservableObject {
         undoManager.registerUndo(withTarget: self) { m in
             MainActor.assumeIsolated {
                 let now = Snapshot(m.draft)
+                let undoing = m.undoManager.isUndoing
                 var d = m.draft
                 to.restore(into: &d)
                 m.draft = d
                 m.registerUndo(back: now, name: name)  // the redo
+                m.recordHistory((undoing ? "Undo " : "Redo ") + name)
                 m.changed()
             }
         }
@@ -231,6 +267,7 @@ final class StudioModel: ObservableObject {
 
     private func changed() {
         revision += 1
+        if isTrying { scheduleTrialRefresh() }
         // The undo group closes at the end of this event; refresh the undo buttons after it.
         DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.revision += 1 } }
         savedCode = nil
@@ -339,16 +376,16 @@ final class StudioModel: ObservableObject {
     func autosaveNow() {
         autosaveTimer?.invalidate()
         autosaveTimer = nil
-        let d = draft, dirty = isDirty
+        let d = draft, dirty = isDirty, h = history
         app.work({ e in
-            if dirty { try d.writeScratch(paths: e.paths) } else { d.discardScratch(paths: e.paths) }
+            if dirty { try d.writeScratch(paths: e.paths, history: h) } else { d.discardScratch(paths: e.paths) }
         }) { _ in }
     }
 
     /// For quitting: the same, synchronously (the worker may not get to run).
     func autosaveBeforeQuit() {
         guard isDirty else { return }
-        _ = try? draft.writeScratch(paths: app.engine.paths)
+        _ = try? draft.writeScratch(paths: app.engine.paths, history: history)
     }
 
     /// Closing without saving: forget the draft.
@@ -380,6 +417,7 @@ final class StudioModel: ObservableObject {
 
     /// Switches to another draft; undo history starts over.
     func replace(with d: ThemeDraft, recipe: ThemeRecipe? = nil, dirty: Bool) {
+        if isTrying { app.revertTrial() }
         undoManager.removeAllActions()
         draft = d
         self.recipe = recipe
@@ -387,9 +425,13 @@ final class StudioModel: ObservableObject {
         savedCode = nil
         if !StudioRoles.keys.contains(selectedKey) { selectedKey = "background" }
         revision += 1
+        previewItem = nil
+        startHistory(dirty: dirty)
         refreshUsedBy()
         if centre == .files { refreshFiles() }
         if dirty { scheduleAutosave() }
+        compareSource = .saved
+        loadCompare()
     }
 
     // MARK: - saving
@@ -397,7 +439,9 @@ final class StudioModel: ObservableObject {
     /// Saves into `~/.config/utheme/themes` (built-ins and other folders as a copy, user
     /// themes in place with a backup), then reloads the library. The draft then points at
     /// the saved theme, so the next save goes to the same place.
-    func save(apply: Bool = false, done: (@MainActor (Bool) -> Void)? = nil) {
+    /// - Parameter keepTrial: the draft is on trial (Try → Keep): apply the saved theme, which
+    ///   ends the trial and records it in history.
+    func save(apply: Bool = false, keepTrial: Bool = false, done: (@MainActor (Bool) -> Void)? = nil) {
         guard !saving else { return }
         saving = true
         autosaveTimer?.invalidate()
@@ -424,14 +468,17 @@ final class StudioModel: ObservableObject {
                 }
                 self.draft = merged
                 self.baseline = Snapshot(next)
+                self.history.record(next, label: "Saved", saved: true)
+                if self.compareSource == .saved { self.loadCompare() }
                 self.savedCode = theme.map { ShareCode.encode($0) }
                 self.revision += 1
                 self.app.reload()
                 self.app.flash("Saved “\(next.name)”")
-                if apply, let theme { self.app.apply(theme) }
+                if keepTrial, let theme { self.app.keepDraft(theme) } else if apply, let theme { self.app.apply(theme) }
                 done?(true)
             case .failure(let error):
                 self.app.flash("Couldn't save: \(error)")
+                if keepTrial { self.app.revertTrial() }
                 done?(false)
             }
         }

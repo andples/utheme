@@ -15,6 +15,7 @@ struct StudioView: View {
         VStack(spacing: 0) {
             StudioToolbar(studio: studio, app: app)
             Divider()
+            if let t = app.trial, t.draftID == studio.draft.id { StudioTrialBanner(studio: studio, app: app, trial: t) }
             if !studio.autosaved.isEmpty { restoreBanner }
             HStack(spacing: 0) {
                 StudioRolesList(studio: studio)
@@ -38,6 +39,8 @@ struct StudioView: View {
         .background {
             Button("") { studio.save() }.keyboardShortcut("s", modifiers: .command)
             Button("") { studio.save(apply: true) }.keyboardShortcut("s", modifiers: [.command, .option])
+            Button("") { studio.tryOnSystem() }.keyboardShortcut("t", modifiers: .command)
+            Button("") { studio.showHistory.toggle() }.keyboardShortcut("y", modifiers: .command)
         }
     }
 
@@ -77,6 +80,7 @@ struct StudioToolbar: View {
     @ObservedObject var app: AppModel
     @State private var name = ""
     @State private var showRegenerate = false
+    @State private var showPictures = false
     @FocusState private var nameFocused: Bool
 
     var body: some View {
@@ -126,8 +130,27 @@ struct StudioToolbar: View {
                     RegeneratePanel(studio: studio) { showRegenerate = false }
                 }
 
-            Button { studio.copyShareCode() } label: { Label("Share Code", systemImage: "link") }
+            Button { showPictures = true } label: {
+                Label(studio.draft.backgrounds.isEmpty ? "Pictures" : "Pictures (\(studio.draft.backgrounds.count))", systemImage: "photo.on.rectangle")
+            }
+            .help("The theme's wallpapers: add, order, choose one, take colours from a picture")
+            .popover(isPresented: $showPictures, arrowEdge: .bottom) {
+                StudioPicturesPanel(studio: studio)
+            }
+
+            Toggle(isOn: $studio.showHistory) { Label("History", systemImage: "clock.arrow.circlepath") }
+                .toggleStyle(.button)
+                .help("Snapshots of the colours over time: point to preview, click to go back (⌘Y)")
+
+            Button { studio.copyShareCode() } label: { Image(systemName: "link") }
                 .help("Copy this theme's share code (ut1-…)")
+
+            Button { studio.tryOnSystem() } label: {
+                Label(studio.isTrying ? "Trying…" : "Try", systemImage: "play.circle")
+            }
+            .help(studio.isTrying ? "On your Mac now; click to apply the latest edits again (⌘T)"
+                  : "Apply this draft to your apps for \(AppModel.draftTrialSeconds) s without saving it; it goes back unless you keep it (⌘T)")
+            .disabled(app.currentID == nil && app.trial == nil)
 
             Menu {
                 Button("Save and Apply") { studio.save(apply: true) }
@@ -148,6 +171,37 @@ struct StudioToolbar: View {
             .help("Save to your themes (⌘S); ⌥⌘S saves and applies")
         }
         .padding(.horizontal, 14).padding(.vertical, 9)
+    }
+}
+
+/// While the draft is on trial: what's happening, the countdown, Revert and Keep.
+@MainActor
+struct StudioTrialBanner: View {
+    @ObservedObject var studio: StudioModel
+    @ObservedObject var app: AppModel
+    let trial: Trial
+
+    var body: some View {
+        let back = app.theme(trial.previousID)?.name ?? trial.previousID ?? "the theme from before"
+        HStack(spacing: 10) {
+            Image(systemName: "play.circle.fill").foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Trying “\(studio.draft.name)” on your Mac: back to \(back) in \(trial.secondsLeft) s")
+                    .font(.callout.weight(.medium))
+                Text("Not saved. Edits apply to your apps a second after you make them, and restart the countdown.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if app.busy { ProgressView().controlSize(.small) }
+            Button("Revert") { studio.revertTrial() }
+                .help("Go back to \(back) now")
+            Button("Keep and Save") { studio.keepTrial() }
+                .keyboardShortcut(.defaultAction)
+                .help(studio.saveNote + ", then apply it for real")
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .background(Color.orange.opacity(0.14))
     }
 }
 

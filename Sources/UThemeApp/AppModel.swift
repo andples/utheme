@@ -4,11 +4,18 @@ import Combine
 import SwiftUI
 import UThemeKit
 
-/// A theme on trial: applied with a countdown, reverted unless kept (⌥-click).
+/// A theme on trial: applied with a countdown, reverted unless kept (⌥-click, T, or the
+/// Studio's Try for an unsaved draft). The engine records it in state.json too, so a trial
+/// cut short by a crash or a quit is reverted at the next launch.
 struct Trial: Equatable {
     var themeID: String
+    var name: String
     var previousID: String?
     var secondsLeft: Int
+    /// Set for a Studio draft (Keep saves it first).
+    var draftID: String? = nil
+
+    var isDraft: Bool { draftID != nil }
 }
 
 /// The app's state. All engine work runs on one serial background queue, so
@@ -37,8 +44,17 @@ final class AppModel: ObservableObject {
     @Published var hovered: Theme?
     @Published var trial: Trial?
 
-    private var pending: (id: String, history: Bool)?
+    /// One switch at a time; while one runs, the newest request waits (older ones are dropped).
+    private enum Job {
+        case apply(String, history: Bool)
+        case trial(String)
+        case draft(ThemeDraft)
+        case revert
+    }
+    private var pending: Job?
     private var trialTimer: Timer?
+    /// The Studio's Keep for a draft on trial: saves the draft, then applies it.
+    var keepDraftTrial: (() -> Void)?
     private var messageTimer: Timer?
 
     init() {
@@ -154,19 +170,39 @@ final class AppModel: ObservableObject {
             }
         }
         cancelTrial()
-        run(theme.id, history: true)
+        run(.apply(theme.id, history: true))
     }
 
-    private func run(_ id: String, history: Bool) {
-        if busy { pending = (id, history); return }  // newest request wins
-        applyingID = id
-        work({ e in try e.apply(id, recordHistory: history) }) { [weak self] r in self?.finish(r) }
+    private func run(_ job: Job) {
+        if busy { pending = job; return }  // newest request wins
+        switch job {
+        case .apply(let id, _), .trial(let id): applyingID = id
+        case .draft(let d): applyingID = d.id
+        case .revert: applyingID = trial?.previousID ?? "revert"
+        }
+        work({ e -> ApplyReport? in
+            switch job {
+            case .apply(let id, let history): return try e.apply(id, recordHistory: history)
+            case .trial(let id): return try e.tryTheme(id)
+            case .draft(let d): return try e.tryDraft(d)
+            case .revert: return try e.revertTrial()
+            }
+        }) { [weak self] r in self?.finish(r, job) }
     }
 
-    private func finish(_ r: Result<ApplyReport, Error>) {
+    private func finish(_ r: Result<ApplyReport?, Error>, _ job: Job) {
         applyingID = nil
+        switch job {
+        case .trial, .draft:
+            // A trial that didn't start (nothing to go back to) isn't counted down.
+            if case .failure = r { cancelTrial() }
+        default:
+            break
+        }
         switch r {
-        case .success(let report):
+        case .success(nil):
+            break
+        case .success(let report?):
             currentID = report.theme.id
             results = report.results
             let failed = report.results.filter { $0.status == .failed }
@@ -181,7 +217,7 @@ final class AppModel: ObservableObject {
         refreshStatuses()
         if let p = pending {
             pending = nil
-            run(p.id, history: p.history)
+            run(p)
         }
     }
 
@@ -189,7 +225,7 @@ final class AppModel: ObservableObject {
         guard !busy else { return }
         cancelTrial()
         applyingID = history.dropLast().last ?? "undo"
-        work({ e in try e.undo() }) { [weak self] r in self?.finish(r) }
+        work({ e -> ApplyReport? in try e.undo() }) { [weak self] r in self?.finish(r, .apply("", history: false)) }
     }
 
     /// Next (1) or previous (-1) theme: around the installed favourites, else every installed theme.
@@ -202,11 +238,37 @@ final class AppModel: ObservableObject {
 
     // MARK: - trial (⌥-click)
 
+    /// Seconds a Studio draft stays on trial; every edit while trying starts it again.
+    static let draftTrialSeconds = 30
+
     func tryTheme(_ theme: Theme) {
-        let previous = trial?.previousID ?? currentID
+        guard let previous = trial?.previousID ?? currentID else {
+            flash("Apply a theme first: Try goes back to the theme you had before.")
+            return
+        }
         cancelTrial()
-        run(theme.id, history: false)
-        trial = Trial(themeID: theme.id, previousID: previous, secondsLeft: 10)
+        run(.trial(theme.id))
+        startTrial(Trial(themeID: theme.id, name: theme.name, previousID: previous, secondsLeft: 10))
+    }
+
+    /// Tries an unsaved Studio draft on the system (Engine.tryDraft): nothing is saved, and
+    /// it goes back to the theme from before unless kept. Calling it again while the same
+    /// draft is on trial re-applies the edits and restarts the countdown.
+    func tryDraft(_ draft: ThemeDraft) {
+        guard let previous = trial?.previousID ?? currentID else {
+            flash("Apply a theme first: Try goes back to the theme you had before.")
+            return
+        }
+        let previousName = theme(previous)?.name ?? previous
+        trialTimer?.invalidate()
+        run(.draft(draft))
+        startTrial(Trial(themeID: draft.id, name: draft.name, previousID: previous,
+                         secondsLeft: Self.draftTrialSeconds, draftID: draft.id))
+        if message == nil { flash("Trying “\(draft.name)” on your Mac. It goes back to \(previousName) unless you keep it.") }
+    }
+
+    private func startTrial(_ t: Trial) {
+        trial = t
         trialTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, var t = self.trial else { return }
@@ -216,23 +278,72 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Stops the countdown (while Keep saves a draft); the trial stays applied.
+    func pauseTrial() {
+        trialTimer?.invalidate()
+        trialTimer = nil
+    }
+
     func keepTrial() {
         guard let t = trial else { return }
+        if t.isDraft {
+            // The Studio saves the draft, then applies the saved theme (which ends the trial).
+            pauseTrial()
+            if let keep = keepDraftTrial { keep() } else { revertTrial() }
+            return
+        }
         cancelTrial()
         // Record it in history now that it's a real choice.
-        run(t.themeID, history: true)
+        run(.apply(t.themeID, history: true))
+    }
+
+    /// Keep for a Studio draft, once it's saved: apply the saved theme for real (history,
+    /// installed), which also ends the trial in the engine.
+    func keepDraft(_ theme: Theme) {
+        cancelTrial()
+        run(.apply(theme.id, history: true))
     }
 
     func revertTrial() {
-        guard let t = trial else { return }
+        guard trial != nil else { return }
         cancelTrial()
-        if let prev = t.previousID { run(prev, history: false) }
+        run(.revert)
     }
 
     private func cancelTrial() {
         trialTimer?.invalidate()
         trialTimer = nil
         trial = nil
+    }
+
+    /// At launch: a trial still recorded in state.json was cut short (utheme quit or
+    /// crashed while trying), so go back to the theme from before it.
+    func recoverTrial() {
+        work({ e -> (TrialRecord, ApplyReport?)? in
+            guard let t = e.pendingTrial else { return nil }
+            return (t, try e.revertTrial())
+        }) { [weak self] r in
+            guard let self else { return }
+            switch r {
+            case .success(let (t, report)?):
+                if let report { self.currentID = report.theme.id; self.results = report.results }
+                self.flash("utheme quit while you were trying “\(t.name)”, so it went back to \(self.theme(t.previous)?.name ?? t.previous ?? "the theme from before").")
+                self.refreshStatuses()
+            case .success(nil):
+                break
+            case .failure(let error):
+                self.flash("\(error)")
+            }
+        }
+    }
+
+    /// Quitting mid-trial: go back now (synchronously: the app is about to exit), so the
+    /// trial never outlives the app. Waits for the worker's current job first.
+    func revertTrialBeforeQuit() {
+        guard trial != nil else { return }
+        cancelTrial()
+        let e = engine
+        worker.sync { _ = try? e.revertTrial() }
     }
 
     // MARK: - auto mode
@@ -252,7 +363,8 @@ final class AppModel: ObservableObject {
         let dark = Self.systemIsDark
         work({ e in e.autoTheme(dark: dark)?.id }) { [weak self] r in
             guard let self, case .success(let id?) = r, id != self.currentID else { return }
-            self.run(id, history: true)
+            self.cancelTrial()
+            self.run(.apply(id, history: true))
         }
     }
 
@@ -286,7 +398,7 @@ final class AppModel: ObservableObject {
             switch r {
             case .success(true?):
                 self.reload()
-                self.run(WallpaperTheme.themeID, history: true)
+                self.run(.apply(WallpaperTheme.themeID, history: true))
             case .success: break
             case .failure(let e): self.flash("Couldn't make a theme from the wallpaper: \(e)")
             }
@@ -304,7 +416,7 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             if case .failure(let e) = r { self.flash("Couldn't make a theme from the wallpaper: \(e)"); return }
             self.reload()
-            self.run(WallpaperTheme.themeID, history: true)
+            self.run(.apply(WallpaperTheme.themeID, history: true))
         }
     }
 

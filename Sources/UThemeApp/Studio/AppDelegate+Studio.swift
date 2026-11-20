@@ -104,6 +104,15 @@ extension AppDelegate {
             }
         }.store(in: &studioObservers)
 
+        // Space swaps A and B while comparing (not while typing in a field).
+        studioKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak w] event in
+            guard let self, let w, event.window === w, w.attachedSheet == nil, let s = self.studio,
+                  event.keyCode == 49, event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+                  s.compareMode != .off, !(w.firstResponder is NSText) else { return event }
+            s.swapCompare()
+            return nil
+        }
+
         // A Dock icon and ⌘-Tab while the Studio is open (STUDIO.md Q3, proposed yes).
         updateActivationPolicy()
         frontStudio()    }
@@ -120,6 +129,15 @@ extension AppDelegate {
 
     func studioWillClose() {
         studioObservers.removeAll()
+        if let m = studioKeyMonitor { NSEvent.removeMonitor(m) }
+        studioKeyMonitor = nil
+        if let s = studio {
+            // A draft on trial goes back when its window closes (Keep is the way to keep it).
+            s.revertTrial()
+            model.keepDraftTrial = nil
+            let paths = model.engine.paths
+            model.work({ _ in ThemeDraft.prunePictures(paths: paths, keep: []) }) { _ in }
+        }
         studio = nil
         DispatchQueue.main.async { [weak self] in self?.updateActivationPolicy() }
     }
@@ -200,6 +218,8 @@ extension AppDelegate {
     /// Quitting with the Studio open: unsaved changes survive as an autosaved draft.
     func applicationWillTerminate(_ notification: Notification) {
         studio?.autosaveBeforeQuit()
+        // A trial never outlives the app (a crash is caught at the next launch instead).
+        model.revertTrialBeforeQuit()
     }
 }
 #endif

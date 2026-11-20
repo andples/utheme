@@ -102,6 +102,9 @@ struct PickableScene<Content: View>: View {
     let token: String
     /// Which keys come first at a point (terminals paint with `color0–15`).
     var context: (CGPoint) -> ScenePick.Context = { _ in .app }
+    /// The part of the width (0…1) where pointing and clicking pick keys (the draft's half
+    /// of a split compare).
+    var pickRange: ClosedRange<CGFloat> = 0...1
     @ViewBuilder let content: () -> Content
 
     @State private var bitmap: SceneBitmap?
@@ -157,7 +160,7 @@ struct PickableScene<Content: View>: View {
 
     /// The keys painting the scene point `p`, best first.
     private func keys(at p: CGPoint) -> [String] {
-        guard let b = ensureBitmap() else { return [] }
+        guard pickRange.contains(p.x / size.width), let b = ensureBitmap() else { return [] }
         let pick = ScenePick(scene: ScenePalette(palette: studio.palette, accentOverride: studio.draft.meta.accent))
         let x = Int(p.x * CGFloat(b.width) / size.width), y = Int(p.y * CGFloat(b.height) / size.height)
         return pick.keys(at: x, y, in: b, context: context(p))

@@ -32,7 +32,115 @@ enum WindowSnapshot {
         if what.contains("store") { store(model, out) }
         if what.contains("settings") { settings(model, out) }
         if what.contains("perf") { perf(model, out) }
+        if what.contains("studio") || what.contains("studio-try") { studio(model, out, tryIt: what.contains("studio-try")) }
         return 0
+    }
+
+    // MARK: studio (phase 3: try, compare, history, pictures)
+
+    /// The Studio on Tokyo Night with a few edits: the plain window, the history strip (and
+    /// a scrubbed snapshot), A/B side by side and split (and swapped), the pictures panel,
+    /// a palette taken from a picture, and the trial banner. With `studio-try` (scratch home
+    /// only) it also really tries the draft and reverts it, printing what happened.
+    static func studio(_ model: AppModel, _ out: URL, tryIt: Bool) {
+        guard let t = model.themes.first(where: { $0.id == "tokyo-night" }) ?? model.themes.first,
+              let draft = try? ThemeDraft(theme: t) else { return }
+        let s = StudioModel(app: model, draft: draft)
+        let w = window(StudioView(studio: s, app: model), size: NSSize(width: 1440, height: 900), dark: true)
+        spin(1.0)
+        snap(w, out.appendingPathComponent("studio-base.png"))
+
+        // A few edits for the history strip.
+        s.setColor("accent", RGB(0xff, 0x9e, 0x64))
+        spin(0.2)
+        s.setColor("red", RGB(0xff, 0x55, 0x77))
+        spin(0.2)
+        s.setColor("background", RGB(0x14, 0x16, 0x22))
+        spin(0.2)
+        s.undo()
+        spin(0.2)
+        s.showHistory = true
+        spin(0.8)
+        snap(w, out.appendingPathComponent("studio-history.png"))
+        s.previewItem = s.history.items.first
+        spin(0.8)
+        snap(w, out.appendingPathComponent("studio-history-preview.png"))
+        s.previewItem = nil
+
+        // A/B compare against the saved theme.
+        s.compareMode = .sideBySide
+        spin(until: { s.compareSide != nil }, timeout: 5)
+        spin(1.0)
+        snap(w, out.appendingPathComponent("studio-compare-side.png"))
+        w.setContentSize(NSSize(width: 1100, height: 720))
+        spin(1.0)
+        snap(w, out.appendingPathComponent("studio-compare-small.png"))
+        w.setContentSize(NSSize(width: 1440, height: 900))
+        s.compareMode = .split
+        s.splitAt = 0.4
+        spin(1.0)
+        snap(w, out.appendingPathComponent("studio-compare-split.png"))
+        s.compareSwapped = true
+        spin(0.8)
+        snap(w, out.appendingPathComponent("studio-compare-swapped.png"))
+        s.compareSwapped = false
+        s.compareMode = .off
+        s.showHistory = false
+
+        // Pictures: two generated ones, one starred, then colours taken from a picture.
+        var pics: [URL] = []
+        for (i, id) in ["rose-pine", "everforest"].enumerated() {
+            guard let src = model.themes.first(where: { $0.id == id }) else { continue }
+            let u = out.appendingPathComponent("pic-\(i + 1)-\(id).png")
+            try? WallpaperGenerator.png(for: src.palette).write(to: u)
+            pics.append(u)
+        }
+        s.addPictures(pics)
+        if let second = s.draft.backgrounds.last { s.setPreferredPicture(second) }
+        spin(0.5)
+        // A popover gives the panel its background; here the window does.
+        let panel = window(StudioPicturesPanel(studio: s).background(Color(nsColor: .windowBackgroundColor)),
+                           size: NSSize(width: 400, height: 360), dark: true)
+        spin(1.0)
+        snap(panel, out.appendingPathComponent("studio-pictures.png"))
+        panel.close()
+        s.toggleLock("background")
+        if let pic = s.draft.backgrounds.last {
+            s.extractPalette(from: pic)
+            spin(until: { s.extracting == nil }, timeout: 5)
+        }
+        spin(1.0)
+        snap(w, out.appendingPathComponent("studio-extracted.png"))
+        print("extracted: background \(s.draft["background"] ?? "-") (locked), accent \(s.draft["accent"] ?? "-"), message: \(model.message ?? "")")
+
+        // The trial banner (drawn only: nothing is applied here).
+        let previous = model.currentID ?? "nord"
+        if !tryIt {
+            model.trial = Trial(themeID: s.draft.id, name: s.draft.name, previousID: previous, secondsLeft: 27, draftID: s.draft.id)
+            spin(0.5)
+            snap(w, out.appendingPathComponent("studio-trying.png"))
+            model.trial = nil
+        } else if model.engine.isScratch {
+            // A real try in the scratch home (ScratchSystem keeps the real Mac as it is).
+            if model.currentID == nil {
+                _ = try? model.engine.apply("nord")
+                model.reload()
+                spin(until: { model.currentID != nil }, timeout: 5)
+            }
+            s.tryOnSystem()
+            spin(until: { !model.busy && model.trial != nil }, timeout: 20)
+            spin(0.5)
+            print("trying: state.trial = \(model.engine.pendingTrial.map { "\($0.name) → back to \($0.previous ?? "-")" } ?? "none"), current \(model.engine.state.current ?? "-")")
+            snap(w, out.appendingPathComponent("studio-trying.png"))
+            s.revertTrial()
+            spin(until: { !model.busy }, timeout: 20)
+            spin(0.5)
+            print("reverted: state.trial = \(model.engine.pendingTrial == nil ? "none" : "still set"), current \(model.engine.state.current ?? "-")")
+        } else {
+            print("studio-try needs a scratch UTHEME_HOME; skipped the real try")
+        }
+        s.discard()
+        w.close()
     }
 
     // MARK: plumbing

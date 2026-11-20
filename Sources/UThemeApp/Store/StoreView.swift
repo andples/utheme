@@ -107,10 +107,10 @@ struct StoreView: View {
     private func trialBanner(_ t: Trial) -> some View {
         HStack {
             Image(systemName: "timer")
-            Text("Trying \(app.theme(t.themeID)?.name ?? t.themeID): reverting in \(t.secondsLeft) s").font(.callout)
+            Text("Trying \(t.name): reverting in \(t.secondsLeft) s").font(.callout)
             Spacer()
             Button("Revert") { app.revertTrial() }
-            Button(app.theme(t.themeID).map { app.isInstalled($0) } == true ? "Keep" : "Keep and Install") { app.keepTrial() }
+            Button(t.isDraft ? "Keep and Save" : app.theme(t.themeID).map { app.isInstalled($0) } == true ? "Keep" : "Keep and Install") { app.keepTrial() }
                 .keyboardShortcut(.defaultAction)
         }
         .padding(.horizontal, 20).padding(.vertical, 7)

@@ -655,11 +655,11 @@ struct PickerView: View {
 
     private func trialBanner(_ t: Trial) -> some View {
         HStack {
-            Text("Keep \(model.theme(t.themeID)?.name ?? t.themeID)? Reverting in \(t.secondsLeft)s")
+            Text("Keep \(t.name)? Reverting in \(t.secondsLeft)s")
                 .font(.callout)
             Spacer()
             Button("Revert") { model.revertTrial() }
-            Button("Keep") { model.keepTrial() }.keyboardShortcut(.defaultAction)
+            Button(t.isDraft ? "Keep and Save" : "Keep") { model.keepTrial() }.keyboardShortcut(.defaultAction)
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(.yellow.opacity(0.15))

@@ -15,6 +15,10 @@ struct StudioCentreView: View {
             case .previews: StudioCanvas(studio: studio)
             case .files: StudioFilesView(studio: studio)
             }
+            if studio.showHistory {
+                Divider()
+                StudioHistoryStrip(studio: studio)
+            }
             StudioIssuesBar(studio: studio)
         }
     }
@@ -31,11 +35,23 @@ struct StudioCanvas: View {
     @AppStorage("studioCanvasPage") private var page = StudioPage.all
     @State private var language = PreviewLanguage.saved
     @State private var wallpaper: NSImage?
+    @State private var compareWallpaper: NSImage?
+    @State private var showDifferences = false
 
     var body: some View {
         let _ = studio.revision
         VStack(spacing: 0) {
-            header
+            // In scroll views, so a narrow window scrolls the bars instead of widening the column.
+            ScrollView(.horizontal, showsIndicators: false) { header }
+            if studio.compareMode != .off {
+                Divider()
+                ScrollView(.horizontal, showsIndicators: false) {
+                    compareBar
+                        .controlSize(.small)
+                        .padding(.horizontal, 12).padding(.vertical, 5)
+                }
+                .background(.bar)
+            }
             Divider()
             GeometryReader { geo in
                 ScrollView {
@@ -45,9 +61,7 @@ struct StudioCanvas: View {
                                 if page == .all {
                                     Text(p.caption).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                                 }
-                                scene(p)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                    .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+                                compared(p)
                             }
                         }
                     }
@@ -57,9 +71,100 @@ struct StudioCanvas: View {
                 .background(Color(nsColor: .underPageBackgroundColor))
             }
         }
-        .onAppear(perform: loadWallpaper)
+        .onAppear { loadWallpaper(); loadCompareWallpaper() }
         .onChange(of: studio.draft.backgrounds) { _, _ in loadWallpaper() }
         .onChange(of: studio.draft.meta.wallpaper) { _, _ in loadWallpaper() }
+        .onChange(of: studio.compareSide?.wallpaper) { _, _ in loadCompareWallpaper() }
+    }
+
+    // MARK: A/B compare
+
+    /// A page as the compare mode wants it: the draft alone, the draft beside B, or one
+    /// scene split down a draggable divider (the draft on one side, B on the other).
+    @ViewBuilder private func compared(_ p: StudioPage) -> some View {
+        let b = studio.compareMode == .off ? nil : studio.compareSide
+        switch (studio.compareMode, b) {
+        case (.sideBySide, let b?):
+            HStack(alignment: .top, spacing: 14) {
+                let a = VStack(alignment: .leading, spacing: 4) { sideLabel(nil); framed(scene(p)) }
+                let bb = VStack(alignment: .leading, spacing: 4) { sideLabel(b); framed(staticScene(p, b)) }
+                if studio.compareSwapped { bb; a } else { a; bb }
+            }
+        case (.split, let b?):
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    if studio.compareSwapped { sideLabel(b); Spacer(); sideLabel(nil) } else { sideLabel(nil); Spacer(); sideLabel(b) }
+                }
+                framed(SplitScene(studio: studio, size: size(of: p), draft: scene(p, pickRange: pickRange),
+                                  other: staticScene(p, b)))
+            }
+        default:
+            framed(scene(p))
+        }
+    }
+
+    /// Where clicks pick keys in the split view: the draft's side only.
+    private var pickRange: ClosedRange<CGFloat> {
+        studio.compareMode != .split ? 0...1 : studio.compareSwapped ? studio.splitAt...1 : 0...studio.splitAt
+    }
+
+    private func framed<V: View>(_ v: V) -> some View {
+        v.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+    }
+
+    private func sideLabel(_ b: CompareSide?) -> some View {
+        HStack(spacing: 5) {
+            Text(b == nil ? "A" : "B").font(.caption2.weight(.bold).monospaced())
+                .padding(.horizontal, 4).padding(.vertical, 1)
+                .background(RoundedRectangle(cornerRadius: 3).fill(b == nil ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.2)))
+            Text(b?.name ?? studio.draft.name).font(.caption.weight(.medium)).lineLimit(1)
+            Text(b?.caption ?? (studio.previewItem != nil ? "history preview" : studio.isDirty ? "draft, edited" : "draft"))
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+    }
+
+    private func size(of p: StudioPage) -> CGSize { p.scene == nil ? CloseUpScene.size : SceneCanvas.size }
+
+    /// B, drawn by the same tiles, scaled to fit; not pickable.
+    @ViewBuilder private func staticScene(_ p: StudioPage, _ b: CompareSide) -> some View {
+        let sz = size(of: p)
+        ScaledScene(size: sz) {
+            if let page = p.scene {
+                SceneCanvas(scene: ScenePalette(palette: b.palette, accentOverride: b.accentOverride), page: page,
+                            themeName: b.name, wallpaper: compareWallpaper, language: language)
+            } else {
+                CloseUpScene(palette: b.palette, wallpaper: compareWallpaper, select: { _ in }, selected: "")
+                    .id(language)
+            }
+        }
+    }
+
+    private var compareBar: some View {
+        HStack(spacing: 8) {
+            Text("Compare").font(.caption.weight(.semibold))
+            Picker("", selection: $studio.compareMode) {
+                ForEach(CompareMode.allCases.filter { $0 != .off }) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .help("Both side by side, or one split down a divider you can drag")
+            if studio.compareMode != .off {
+                CompareSourceMenu(studio: studio)
+                Button { studio.swapCompare() } label: { Image(systemName: "arrow.left.arrow.right") }
+                    .help("Swap sides (Space)")
+                let diffs = studio.compareDifferences
+                Button { showDifferences = true } label: {
+                    Text(diffs.isEmpty ? "Same colours" : "\(diffs.count) differ")
+                }
+                .disabled(diffs.isEmpty)
+                .help("The colours that differ between A and B")
+                .popover(isPresented: $showDifferences, arrowEdge: .bottom) {
+                    CompareDifferencesList(studio: studio, differences: diffs) { showDifferences = false }
+                }
+            }
+            Button { studio.compareMode = .off } label: { Image(systemName: "xmark") }
+                .buttonStyle(.borderless).help("Stop comparing")
+        }
     }
 
     private var header: some View {
@@ -72,6 +177,12 @@ struct StudioCanvas: View {
             .labelsHidden()
             .fixedSize()
             .help("Which previews to show")
+            Toggle(isOn: Binding(get: { studio.compareMode != .off },
+                                 set: { studio.compareMode = $0 ? .sideBySide : .off })) {
+                Label("Compare", systemImage: "rectangle.split.2x1")
+            }
+            .toggleStyle(.button)
+            .help("Compare the draft (A) with another theme (B): side by side or split")
             Spacer()
             Menu {
                 ForEach(PreviewLanguage.allCases) { l in
@@ -94,19 +205,20 @@ struct StudioCanvas: View {
         .padding(.horizontal, 12).padding(.vertical, 7)
     }
 
-    @ViewBuilder private func scene(_ p: StudioPage) -> some View {
-        let palette = studio.palette
-        let token = "\(studio.revision)|\(p.rawValue)|\(language.rawValue)|\(wallpaper == nil ? 0 : 1)"
+    @ViewBuilder private func scene(_ p: StudioPage, pickRange: ClosedRange<CGFloat> = 0...1) -> some View {
+        // A snapshot being scrubbed in the history strip shows instead of the draft.
+        let palette = studio.displayPalette
+        let token = "\(studio.revision)|\(p.rawValue)|\(language.rawValue)|\(wallpaper == nil ? 0 : 1)|\(studio.previewItem?.id ?? 0)"
         if let page = p.scene {
             let scene = ScenePalette(palette: palette, accentOverride: studio.draft.meta.accent)
             PickableScene(studio: studio, size: SceneCanvas.size, token: token,
-                          context: { _ in page == .terminal ? .terminal : .app }) {
+                          context: { _ in page == .terminal ? .terminal : .app }, pickRange: pickRange) {
                 SceneCanvas(scene: scene, page: page, themeName: studio.draft.name, wallpaper: wallpaper, language: language)
             }
         } else {
             let w = CloseUpScene.size.width
             PickableScene(studio: studio, size: CloseUpScene.size, token: token,
-                          context: { pt in pt.x < w / 2 ? .terminal : .app }) {
+                          context: { pt in pt.x < w / 2 ? .terminal : .app }, pickRange: pickRange) {
                 CloseUpScene(palette: palette, wallpaper: wallpaper, select: studio.select, selected: studio.selectedKey)
                     .id(language)
             }
@@ -115,14 +227,155 @@ struct StudioCanvas: View {
 
     /// `[macos] wallpaper` when it names one of the backgrounds, else the first.
     private func loadWallpaper() {
-        let d = studio.draft
-        let named = d.meta.wallpaper.map { ($0 as NSString).lastPathComponent }
-        guard let url = d.backgrounds.first(where: { $0.lastPathComponent == named }) ?? d.backgrounds.first else {
+        guard let url = studio.draft.preferredBackground else {
             wallpaper = nil
             return
         }
         if let img = Thumbnails.shared.cached(url) { wallpaper = img; return }
         Thumbnails.shared.load(url, maxPixel: 1800) { img in wallpaper = img }
+    }
+
+    private func loadCompareWallpaper() {
+        guard let url = studio.compareSide?.wallpaper else { compareWallpaper = nil; return }
+        if let img = Thumbnails.shared.cached(url) { compareWallpaper = img; return }
+        Thumbnails.shared.load(url, maxPixel: 1800) { img in compareWallpaper = img }
+    }
+}
+
+/// A fixed-size scene scaled to fit the width offered (B in the compare views).
+struct ScaledScene<Content: View>: View {
+    let size: CGSize
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        GeometryReader { geo in
+            let s = geo.size.width / size.width
+            content()
+                .frame(width: size.width, height: size.height)
+                .scaleEffect(s, anchor: .topLeading)
+                .frame(width: size.width * s, height: size.height * s, alignment: .topLeading)
+        }
+        .aspectRatio(size.width / size.height, contentMode: .fit)
+        .allowsHitTesting(false)
+    }
+}
+
+/// One scene split down the middle: the draft on one side of a draggable divider, B on
+/// the other (swapped with Space).
+@MainActor
+struct SplitScene<A: View, B: View>: View {
+    @ObservedObject var studio: StudioModel
+    let size: CGSize
+    let draft: A
+    let other: B
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, x = w * studio.splitAt
+            ZStack(alignment: .topLeading) {
+                draft
+                other
+                    .mask(alignment: .leading) {
+                        HStack(spacing: 0) {
+                            if studio.compareSwapped {
+                                Rectangle().frame(width: x)
+                                Spacer(minLength: 0)
+                            } else {
+                                Color.clear.frame(width: x)
+                                Rectangle()
+                            }
+                        }
+                    }
+                    .allowsHitTesting(false)
+                // The divider and its handle.
+                Rectangle().fill(.white).frame(width: 2).shadow(color: .black.opacity(0.5), radius: 2)
+                    .frame(maxHeight: .infinity)
+                    .offset(x: x - 1)
+                    .allowsHitTesting(false)
+                Circle().fill(.white).frame(width: 26, height: 26)
+                    .overlay(Image(systemName: "arrow.left.and.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.black))
+                    .shadow(color: .black.opacity(0.4), radius: 3)
+                    .offset(x: x - 13, y: geo.size.height / 2 - 13)
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                        studio.splitAt = max(0.02, min(0.98, v.location.x / max(1, w)))
+                    })
+                    .help("Drag to move the split")
+            }
+        }
+        .aspectRatio(size.width / size.height, contentMode: .fit)
+    }
+}
+
+/// B: the theme as saved (default), the one applied now, or any theme in the library.
+@MainActor
+struct CompareSourceMenu: View {
+    @ObservedObject var studio: StudioModel
+
+    var body: some View {
+        let app = studio.app
+        Menu {
+            Button(studio.draft.sourceDirectory == nil ? "Applied Theme" : "As Saved") { studio.compare(with: .saved) }
+            if let cur = app.currentTheme {
+                Button("Applied Now: \(cur.name)") { studio.compare(with: .theme(cur.id)) }
+            }
+            Divider()
+            Section("Your Themes") {
+                ForEach(app.installedThemes) { t in Button(t.name) { studio.compare(with: .theme(t.id)) } }
+            }
+            Menu("All Themes") {
+                ForEach(app.themes.sorted { $0.name.lowercased() < $1.name.lowercased() }) { t in
+                    Button(t.name) { studio.compare(with: .theme(t.id)) }
+                }
+            }
+        } label: {
+            Text("B: " + (studio.compareSide?.name ?? "…"))
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("What to compare the draft with")
+    }
+}
+
+/// The keys whose colours differ between A and B, most different first.
+@MainActor
+struct CompareDifferencesList: View {
+    @ObservedObject var studio: StudioModel
+    let differences: [ThemeCompare.Difference]
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("\(differences.count) colour\(differences.count == 1 ? "" : "s") differ").font(.headline)
+            Text("A is the draft, B is \(studio.compareSide?.name ?? "the other theme"). Click a row to select the key.")
+                .font(.caption).foregroundStyle(.secondary)
+            ScrollView {
+                VStack(spacing: 2) {
+                    ForEach(differences) { d in
+                        Button {
+                            studio.select(d.key)
+                            close()
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text(d.key).font(.system(size: 11, design: .monospaced)).frame(width: 140, alignment: .leading)
+                                Swatch(color: d.a, size: 14)
+                                Text(d.a?.hex ?? "—").font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
+                                Image(systemName: "arrow.left.arrow.right").font(.system(size: 8)).foregroundStyle(.tertiary)
+                                Swatch(color: d.b, size: 14)
+                                Text(d.b?.hex ?? "—").font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
+                                Spacer()
+                                Text(String(format: "Δ %.0f", d.distance)).font(.system(size: 10)).foregroundStyle(.secondary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+            .frame(maxHeight: 320)
+        }
+        .padding(14)
+        .frame(width: 430)
     }
 }
 
