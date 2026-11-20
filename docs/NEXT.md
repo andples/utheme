@@ -36,7 +36,7 @@ Everything below starts from the merged `main`.
 
 | Track | Work | Touches | Depends on |
 |---|---|---|---|
-| **A** | Studio phase 1, engine | `Sources/UThemeKit` (new files), tests | Wave 0 |
+| **A** | Studio phase 1, engine (done, `3185762`, `12e96a1`) | `Sources/UThemeKit` (new files), tests | Wave 0 |
 | **B** | Studio phase 1, app | new `Sources/UThemeApp/Studio/`, AppDelegate, CLI | A's API (first commit of A) |
 | **C** | Large live preview + shared scene tiles | new `Sources/UThemeApp/Views/Scene/`, PickerView | Wave 0 |
 | **D** | Bug: scratch `UTHEME_HOME` runs change the real wallpaper (done, `2c569ca`) | wallpaper adapter / LiveSystem, tests | Wave 0 |

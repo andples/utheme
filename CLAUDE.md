@@ -5,7 +5,7 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
 
 ## State (2026-11-20, after merging the centred picker)
 - Engine, CLI, 20+ adapters and the test suite pass on macOS 27 / Swift 6.4 (`swift test`)
-  and on Linux (`./scripts/linux-test.sh`, Docker swift:6.1): 112 tests (111 on Linux) as of 2026-11-20.
+  and on Linux (`./scripts/linux-test.sh`, Docker swift:6.1): 128 tests (127 on Linux) as of 2026-11-20.
   Split text into lines with `splitLines` only (CRLF behaves the same on both platforms).
 - Menu bar app compiles and launches; its UI (picker, settings, maker) hasn't been checked by
   a person yet. See the results table in TESTING.md for what's verified and what's open.
@@ -41,6 +41,12 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
 - Scratch homes (2026-11-20): with `UTHEME_HOME` not the real home, `Engine` wraps the live
   system in `ScratchSystem` (fake `defaults`/appearance/wallpaper in the scratch state dir,
   reloads skipped), so test runs leave the real Mac alone. ScratchSystemTests.
+
+- Theme Studio engine (2026-11-20, phase 1 track A): `ThemeDraft` (byte-identical
+  round-trip of every bundled theme, locked keys, save in place for user themes with a
+  backup in `state/backups/themes`, built-ins save as a " (mine)" copy, scratch drafts in
+  `Paths.studioDir`), `ThemeCheck.issues` with fixes, `ThemeGenerator.regenerate`,
+  `Engine.plan(draft:)`, `Engine.usedBy`. StudioTests. The Studio app (track B) is next.
 
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file
