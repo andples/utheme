@@ -1,0 +1,12 @@
+name = "Kanagawa Dragon"
+family = "kanagawa"
+collection = "Kanagawa"
+author = "Tommaso Laurenzi (rebelot)"
+license = "MIT"
+source = "https://github.com/rebelot/kanagawa.nvim"
+tags = ["japanese", "muted", "warm"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "kanagawa-dragon"
+neovim = { colorscheme = "kanagawa-dragon", plugin = "rebelot/kanagawa.nvim" }

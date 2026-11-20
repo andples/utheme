@@ -99,7 +99,7 @@ DUPLICATES = {
     "github", "github-dark", "github-dark-dimmed", "primer-dark", "primer-dark-dimmed", "primer-light",
     "ayu-dark", "ayu-light", "ayu-mirage",
     # Others with a curated version
-    "vesper", "oxocarbon-dark", "zenbones", "spaceduck",
+    "oxocarbon-dark", "zenbones", "spaceduck",
 }
 SKIP_AUTHORS = ("FredHappyface",)
 

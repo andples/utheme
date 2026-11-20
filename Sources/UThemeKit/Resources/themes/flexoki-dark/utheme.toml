@@ -1,0 +1,13 @@
+name = "Flexoki Dark"
+family = "flexoki"
+variant_of = "flexoki-light"
+collection = "Flexoki"
+author = "Steph Ango"
+license = "MIT"
+source = "https://github.com/kepano/flexoki"
+tags = ["warm", "paper", "muted"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "flexoki_dark"
+neovim = { colorscheme = "flexoki-dark", plugin = "kepano/flexoki-neovim" }

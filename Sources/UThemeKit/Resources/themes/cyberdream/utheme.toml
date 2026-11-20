@@ -1,0 +1,11 @@
+name = "Cyberdream"
+family = "cyberdream"
+collection = "Cyberdream"
+author = "Scott McKendry"
+license = "MIT"
+source = "https://github.com/scottmckendry/cyberdream.nvim"
+tags = ["neon", "high-contrast"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+neovim = { colorscheme = "cyberdream", plugin = "scottmckendry/cyberdream.nvim" }

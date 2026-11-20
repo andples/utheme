@@ -1,0 +1,12 @@
+name = "Nightfox"
+family = "nightfox"
+collection = "Nightfox"
+author = "EdenEast (James Simpson)"
+license = "MIT"
+source = "https://github.com/EdenEast/nightfox.nvim"
+tags = ["blue", "cool"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "nightfox"
+neovim = { colorscheme = "nightfox", plugin = "EdenEast/nightfox.nvim" }

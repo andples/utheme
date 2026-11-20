@@ -1,4 +1,5 @@
 name = "Lupine"
+author = "Bjarne Øverli (bjarneo)"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/lupine"
 license = "MIT (Omarchy); palette from its upstream theme"
 

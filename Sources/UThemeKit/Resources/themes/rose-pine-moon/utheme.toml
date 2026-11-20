@@ -1,0 +1,12 @@
+name = "Rosé Pine Moon"
+family = "rose-pine"
+collection = "Rosé Pine"
+author = "Rosé Pine (mvllow)"
+license = "MIT"
+source = "https://github.com/rose-pine/rose-pine-palette"
+tags = ["muted", "purple"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "rose_pine_moon"
+neovim = { colorscheme = "rose-pine-moon", plugin = "rose-pine/neovim" }

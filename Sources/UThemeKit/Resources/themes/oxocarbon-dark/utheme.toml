@@ -1,0 +1,11 @@
+name = "Oxocarbon Dark"
+family = "oxocarbon"
+collection = "Oxocarbon"
+author = "Nyoom Engineering"
+license = "MIT"
+source = "https://github.com/nyoom-engineering/oxocarbon.nvim"
+tags = ["high-contrast", "cool", "minimal"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+neovim = { colorscheme = "oxocarbon", plugin = "nyoom-engineering/oxocarbon.nvim" }

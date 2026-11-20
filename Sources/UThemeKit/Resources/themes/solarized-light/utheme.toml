@@ -1,0 +1,17 @@
+name = "Solarized Light"
+family = "solarized"
+variant_of = "solarized-dark"
+collection = "Solarized"
+author = "Ethan Schoonover"
+license = "MIT"
+source = "https://github.com/altercation/solarized"
+tags = ["warm", "muted"]
+
+# Body text is base01 (Solarized's emphasized-content tone) rather than base00, which
+# reads at only 4.1:1 on base3; the panel is base2.
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "solarized_light"
+bat = "Solarized (light)"
+neovim = { colorscheme = "solarized", plugin = "altercation/vim-colors-solarized" }

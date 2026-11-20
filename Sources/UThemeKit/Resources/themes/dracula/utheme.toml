@@ -1,0 +1,13 @@
+name = "Dracula"
+family = "dracula"
+collection = "Dracula"
+author = "Dracula Theme (Zeno Rocha)"
+license = "MIT"
+source = "https://github.com/dracula/dracula-theme"
+tags = ["purple", "neon"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "dracula"
+bat = "Dracula"
+neovim = { colorscheme = "dracula", plugin = "dracula/vim" }

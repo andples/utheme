@@ -1,0 +1,11 @@
+name = "Embark"
+family = "embark"
+collection = "Embark"
+author = "embark-theme"
+license = "MIT"
+source = "https://github.com/embark-theme/vim"
+tags = ["purple", "neon", "pastel"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+neovim = { colorscheme = "embark", plugin = "embark-theme/vim" }

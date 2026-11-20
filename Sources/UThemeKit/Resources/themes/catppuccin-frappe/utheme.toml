@@ -1,0 +1,13 @@
+name = "Catppuccin Frappé"
+family = "catppuccin"
+collection = "Catppuccin"
+author = "Catppuccin"
+license = "MIT"
+source = "https://github.com/catppuccin/catppuccin"
+tags = ["pastel", "cool"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "catppuccin_frappe"
+bat = "Catppuccin Frappe"
+neovim = { colorscheme = "catppuccin-frappe", plugin = "catppuccin/nvim" }

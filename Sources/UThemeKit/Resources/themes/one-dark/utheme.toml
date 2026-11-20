@@ -1,0 +1,13 @@
+name = "One Dark"
+family = "one"
+collection = "Atom One"
+author = "GitHub (Atom)"
+license = "MIT"
+source = "https://github.com/atom/atom/tree/master/packages/one-dark-syntax"
+tags = ["cool", "blue"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "onedark"
+zed = "One Dark"
+neovim = { colorscheme = "onedark", plugin = "navarasu/onedark.nvim" }

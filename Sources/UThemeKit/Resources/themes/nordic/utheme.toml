@@ -1,0 +1,11 @@
+name = "Nordic"
+family = "nordic"
+collection = "Nordic"
+author = "Alexander van Zyl"
+license = "MIT"
+source = "https://github.com/AlexvZyl/nordic.nvim"
+tags = ["cool", "muted"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+neovim = { colorscheme = "nordic", plugin = "AlexvZyl/nordic.nvim" }

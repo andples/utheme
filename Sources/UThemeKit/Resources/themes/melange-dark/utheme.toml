@@ -1,0 +1,11 @@
+name = "Melange Dark"
+family = "melange"
+collection = "Melange"
+author = "savq"
+license = "MIT"
+source = "https://github.com/savq/melange-nvim"
+tags = ["warm", "muted"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+neovim = { colorscheme = "melange", plugin = "savq/melange-nvim" }

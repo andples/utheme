@@ -1,4 +1,5 @@
 name = "Vantablack"
+author = "Bjarne Øverli (bjarneo)"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/vantablack"
 license = "MIT (Omarchy); palette from its upstream theme"
 tags = ["minimal", "black"]

@@ -1,4 +1,5 @@
 name = "Miasma"
+author = "Omarchy contributors"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/miasma"
 license = "MIT (Omarchy); palette from its upstream theme"
 

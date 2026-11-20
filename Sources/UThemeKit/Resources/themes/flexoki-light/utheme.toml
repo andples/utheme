@@ -1,5 +1,6 @@
 name = "Flexoki Light"
 family = "flexoki"
+author = "Steph Ango"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/flexoki-light"
 license = "MIT (Omarchy); palette from its upstream theme"
 tags = ["paper"]

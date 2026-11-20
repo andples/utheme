@@ -1,0 +1,16 @@
+name = "Tokyo Night Day"
+family = "tokyo-night"
+variant_of = "tokyo-night"
+collection = "Tokyo Night"
+author = "Folke Lemaitre"
+license = "Apache-2.0"
+source = "https://github.com/folke/tokyonight.nvim"
+tags = ["blue", "cool"]
+
+# Sidebars use the main background (tokyonight's sidebars = "normal" style): text
+# on its default bg_dark #d0d5e3 is just under 4:1.
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "tokyonight_day"
+neovim = { colorscheme = "tokyonight-day", plugin = "folke/tokyonight.nvim" }

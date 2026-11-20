@@ -12,12 +12,73 @@ upstream theme's licence. Each theme's `utheme.toml` links its Omarchy folder.
 ## Hand-made from upstream palettes
 
 <!-- curated:begin -->
+54 themes made by hand from each project's own terminal colours (2026-11-20). Where an
+upstream colour is translucent it was mixed over the theme's background. Two small readability
+adjustments, each to another colour of the same theme, are explained in that theme's utheme.toml
+(Solarized Light, Tokyo Night Day).
+
+| Theme | id | Collection | Author | Licence | Upstream | Colours taken from |
+|---|---|---|---|---|---|---|
+| Catppuccin Frappé | `catppuccin-frappe` | Catppuccin | Catppuccin | MIT | https://github.com/catppuccin/catppuccin | [file](https://raw.githubusercontent.com/catppuccin/ghostty/main/themes/catppuccin-frappe.conf) |
+| Catppuccin Macchiato | `catppuccin-macchiato` | Catppuccin | Catppuccin | MIT | https://github.com/catppuccin/catppuccin | [file](https://raw.githubusercontent.com/catppuccin/ghostty/main/themes/catppuccin-macchiato.conf) |
+| Rosé Pine | `rose-pine-main` | Rosé Pine | Rosé Pine (mvllow) | MIT | https://github.com/rose-pine/rose-pine-palette | [file](https://raw.githubusercontent.com/rose-pine/ghostty/main/dist/rose-pine) |
+| Rosé Pine Moon | `rose-pine-moon` | Rosé Pine | Rosé Pine (mvllow) | MIT | https://github.com/rose-pine/rose-pine-palette | [file](https://raw.githubusercontent.com/rose-pine/ghostty/main/dist/rose-pine-moon) |
+| Tokyo Night Storm | `tokyo-night-storm` | Tokyo Night | Folke Lemaitre | Apache-2.0 | https://github.com/folke/tokyonight.nvim | [file](https://raw.githubusercontent.com/folke/tokyonight.nvim/main/extras/ghostty/tokyonight_storm) |
+| Tokyo Night Moon | `tokyo-night-moon` | Tokyo Night | Folke Lemaitre | Apache-2.0 | https://github.com/folke/tokyonight.nvim | [file](https://raw.githubusercontent.com/folke/tokyonight.nvim/main/extras/ghostty/tokyonight_moon) |
+| Tokyo Night Day | `tokyo-night-day` | Tokyo Night | Folke Lemaitre | Apache-2.0 | https://github.com/folke/tokyonight.nvim | [file](https://raw.githubusercontent.com/folke/tokyonight.nvim/main/extras/ghostty/tokyonight_day) |
+| Kanagawa Dragon | `kanagawa-dragon` | Kanagawa | Tommaso Laurenzi (rebelot) | MIT | https://github.com/rebelot/kanagawa.nvim | [file](https://raw.githubusercontent.com/rebelot/kanagawa.nvim/master/extras/ghostty/kanagawa-dragon) |
+| Kanagawa Lotus | `kanagawa-lotus` | Kanagawa | Tommaso Laurenzi (rebelot) | MIT | https://github.com/rebelot/kanagawa.nvim | [file](https://raw.githubusercontent.com/rebelot/kanagawa.nvim/master/extras/ghostty/kanagawa-lotus) |
+| Everforest Light | `everforest-light` | Everforest | sainnhe | MIT | https://github.com/sainnhe/everforest | [file](https://raw.githubusercontent.com/sainnhe/everforest/master/colors/everforest.vim) |
+| Gruvbox Material Light | `gruvbox-material-light` | Gruvbox Material | sainnhe | MIT | https://github.com/sainnhe/gruvbox-material | [file](https://raw.githubusercontent.com/sainnhe/gruvbox-material/master/colors/gruvbox-material.vim) |
+| Nightfox | `nightfox` | Nightfox | EdenEast (James Simpson) | MIT | https://github.com/EdenEast/nightfox.nvim | [file](https://raw.githubusercontent.com/EdenEast/nightfox.nvim/main/extra/nightfox/nightfox.ghostty) |
+| Dayfox | `dayfox` | Nightfox | EdenEast (James Simpson) | MIT | https://github.com/EdenEast/nightfox.nvim | [file](https://raw.githubusercontent.com/EdenEast/nightfox.nvim/main/extra/dayfox/dayfox.ghostty) |
+| Dawnfox | `dawnfox` | Nightfox | EdenEast (James Simpson) | MIT | https://github.com/EdenEast/nightfox.nvim | [file](https://raw.githubusercontent.com/EdenEast/nightfox.nvim/main/extra/dawnfox/dawnfox.ghostty) |
+| Duskfox | `duskfox` | Nightfox | EdenEast (James Simpson) | MIT | https://github.com/EdenEast/nightfox.nvim | [file](https://raw.githubusercontent.com/EdenEast/nightfox.nvim/main/extra/duskfox/duskfox.ghostty) |
+| Nordfox | `nordfox` | Nightfox | EdenEast (James Simpson) | MIT | https://github.com/EdenEast/nightfox.nvim | [file](https://raw.githubusercontent.com/EdenEast/nightfox.nvim/main/extra/nordfox/nordfox.ghostty) |
+| Terafox | `terafox` | Nightfox | EdenEast (James Simpson) | MIT | https://github.com/EdenEast/nightfox.nvim | [file](https://raw.githubusercontent.com/EdenEast/nightfox.nvim/main/extra/terafox/terafox.ghostty) |
+| Carbonfox | `carbonfox` | Nightfox | EdenEast (James Simpson) | MIT | https://github.com/EdenEast/nightfox.nvim | [file](https://raw.githubusercontent.com/EdenEast/nightfox.nvim/main/extra/carbonfox/carbonfox.ghostty) |
+| Solarized Dark | `solarized-dark` | Solarized | Ethan Schoonover | MIT | https://github.com/altercation/solarized | [file](https://raw.githubusercontent.com/altercation/solarized/master/xresources/solarized) |
+| Solarized Light | `solarized-light` | Solarized | Ethan Schoonover | MIT | https://github.com/altercation/solarized | [file](https://raw.githubusercontent.com/altercation/solarized/master/xresources/solarized) |
+| Iceberg Dark | `iceberg-dark` | Iceberg | cocopon | MIT | https://github.com/cocopon/iceberg.vim | [file](https://raw.githubusercontent.com/cocopon/iceberg.vim/master/colors/iceberg.vim) |
+| Iceberg Light | `iceberg-light` | Iceberg | cocopon | MIT | https://github.com/cocopon/iceberg.vim | [file](https://raw.githubusercontent.com/cocopon/iceberg.vim/master/colors/iceberg.vim) |
+| Srcery | `srcery` | Srcery | Daniel Berg (roosta) and Srcery contributors | MIT | https://github.com/srcery-colors/srcery-vim | [file](https://raw.githubusercontent.com/srcery-colors/srcery-terminal/master/ghostty/srcery) |
+| Embark | `embark` | Embark | embark-theme | MIT | https://github.com/embark-theme/vim | [file](https://raw.githubusercontent.com/embark-theme/ghostty/main/embark-theme) |
+| Spaceduck | `spaceduck` | Spaceduck | Guillermo Rodriguez (pineapplegiant) | MIT | https://github.com/pineapplegiant/spaceduck | [file](https://raw.githubusercontent.com/pineapplegiant/spaceduck-terminal/main/spaceduck.itermcolors) |
+| Dracula | `dracula` | Dracula | Dracula Theme (Zeno Rocha) | MIT | https://github.com/dracula/dracula-theme | [file](https://raw.githubusercontent.com/dracula/ghostty/main/dracula) |
+| Alucard | `alucard` | Dracula | Dracula Theme (Zeno Rocha) | MIT | https://github.com/dracula/dracula-theme | [file](https://raw.githubusercontent.com/dracula/foot/master/alucard.ini) |
+| One Dark | `one-dark` | Atom One | GitHub (Atom) | MIT | https://github.com/atom/atom/tree/master/packages/one-dark-syntax | [file](https://raw.githubusercontent.com/navarasu/onedark.nvim/master/lua/onedark/palette.lua) |
+| One Light | `one-light` | Atom One | GitHub (Atom) | MIT | https://github.com/atom/atom/tree/master/packages/one-light-syntax | [file](https://raw.githubusercontent.com/navarasu/onedark.nvim/master/lua/onedark/palette.lua) |
+| GitHub Dark | `github-dark` | GitHub | GitHub (Primer) | MIT | https://github.com/primer/github-vscode-theme | [file](https://open-vsx.org/api/GitHub/github-vscode-theme/6.3.5/file/GitHub.github-vscode-theme-6.3.5.vsix#extension/themes/dark-default.json) |
+| GitHub Light | `github-light` | GitHub | GitHub (Primer) | MIT | https://github.com/primer/github-vscode-theme | [file](https://open-vsx.org/api/GitHub/github-vscode-theme/6.3.5/file/GitHub.github-vscode-theme-6.3.5.vsix#extension/themes/light-default.json) |
+| GitHub Dark Dimmed | `github-dark-dimmed` | GitHub | GitHub (Primer) | MIT | https://github.com/primer/github-vscode-theme | [file](https://open-vsx.org/api/GitHub/github-vscode-theme/6.3.5/file/GitHub.github-vscode-theme-6.3.5.vsix#extension/themes/dark-dimmed.json) |
+| Ayu Dark | `ayu-dark` | Ayu | Konstantin Pschera (ayu-theme) | MIT | https://github.com/ayu-theme/ayu-colors | [file](https://raw.githubusercontent.com/ayu-theme/vscode-ayu/master/ayu-dark.json) |
+| Ayu Mirage | `ayu-mirage` | Ayu | Konstantin Pschera (ayu-theme) | MIT | https://github.com/ayu-theme/ayu-colors | [file](https://raw.githubusercontent.com/ayu-theme/vscode-ayu/master/ayu-mirage.json) |
+| Ayu Light | `ayu-light` | Ayu | Konstantin Pschera (ayu-theme) | MIT | https://github.com/ayu-theme/ayu-colors | [file](https://raw.githubusercontent.com/ayu-theme/vscode-ayu/master/ayu-light.json) |
+| Night Owl | `night-owl` | Night Owl | Sarah Drasner | MIT | https://github.com/sdras/night-owl-vscode-theme | [file](https://raw.githubusercontent.com/sdras/night-owl-vscode-theme/main/themes/Night%20Owl-color-theme.json) |
+| Night Owl Light | `light-owl` | Night Owl | Sarah Drasner | MIT | https://github.com/sdras/night-owl-vscode-theme | [file](https://raw.githubusercontent.com/sdras/night-owl-vscode-theme/main/themes/Night%20Owl-Light-color-theme.json) |
+| Poimandres | `poimandres` | Poimandres | drcmda (Paul Henschel, pmndrs) | MIT | https://github.com/drcmda/poimandres-theme | [file](https://raw.githubusercontent.com/drcmda/poimandres-theme/main/themes/poimandres-color-theme.json) |
+| SynthWave '84 | `synthwave-84` | SynthWave '84 | Robb Owen | MIT | https://github.com/robb0wen/synthwave-vscode | [file](https://raw.githubusercontent.com/robb0wen/synthwave-vscode/master/themes/synthwave-color-theme.json) |
+| Oxocarbon Dark | `oxocarbon-dark` | Oxocarbon | Nyoom Engineering | MIT | https://github.com/nyoom-engineering/oxocarbon.nvim | [file](https://raw.githubusercontent.com/nyoom-engineering/oxocarbon-alacritty/main/oxocarbon-dark.toml) |
+| Flexoki Dark | `flexoki-dark` | Flexoki | Steph Ango | MIT | https://github.com/kepano/flexoki | [file](https://raw.githubusercontent.com/kepano/flexoki/main/kitty/flexoki_dark.conf) |
+| Melange Dark | `melange-dark` | Melange | savq | MIT | https://github.com/savq/melange-nvim | [file](https://raw.githubusercontent.com/savq/melange-nvim/master/term/ghostty/melange_dark) |
+| Melange Light | `melange-light` | Melange | savq | MIT | https://github.com/savq/melange-nvim | [file](https://raw.githubusercontent.com/savq/melange-nvim/master/term/ghostty/melange_light) |
+| Zenbones Dark | `zenbones-dark` | Zenbones | Michael Chris Lopez | MIT | https://github.com/zenbones-theme/zenbones.nvim | [file](https://raw.githubusercontent.com/zenbones-theme/zenbones.nvim/main/extras/ghostty/zenbones_dark) |
+| Zenbones Light | `zenbones-light` | Zenbones | Michael Chris Lopez | MIT | https://github.com/zenbones-theme/zenbones.nvim | [file](https://raw.githubusercontent.com/zenbones-theme/zenbones.nvim/main/extras/ghostty/zenbones_light) |
+| Zenwritten Dark | `zenwritten-dark` | Zenbones | Michael Chris Lopez | MIT | https://github.com/zenbones-theme/zenbones.nvim | [file](https://raw.githubusercontent.com/zenbones-theme/zenbones.nvim/main/extras/ghostty/zenwritten_dark) |
+| Zenwritten Light | `zenwritten-light` | Zenbones | Michael Chris Lopez | MIT | https://github.com/zenbones-theme/zenbones.nvim | [file](https://raw.githubusercontent.com/zenbones-theme/zenbones.nvim/main/extras/ghostty/zenwritten_light) |
+| Moonfly | `moonfly` | Moonfly | bluz71 | MIT | https://github.com/bluz71/vim-moonfly-colors | [file](https://raw.githubusercontent.com/bluz71/vim-moonfly-colors/master/extras/moonfly-ghostty.conf) |
+| Nightfly | `nightfly` | Nightfly | bluz71 | MIT | https://github.com/bluz71/vim-nightfly-colors | [file](https://raw.githubusercontent.com/bluz71/vim-nightfly-colors/master/extras/nightfly-ghostty.conf) |
+| Cyberdream | `cyberdream` | Cyberdream | Scott McKendry | MIT | https://github.com/scottmckendry/cyberdream.nvim | [file](https://raw.githubusercontent.com/scottmckendry/cyberdream.nvim/main/extras/ghostty/cyberdream) |
+| Cyberdream Light | `cyberdream-light` | Cyberdream | Scott McKendry | MIT | https://github.com/scottmckendry/cyberdream.nvim | [file](https://raw.githubusercontent.com/scottmckendry/cyberdream.nvim/main/extras/ghostty/cyberdream-light) |
+| Nordic | `nordic` | Nordic | Alexander van Zyl | MIT | https://github.com/AlexvZyl/nordic.nvim | [file](https://raw.githubusercontent.com/AlexvZyl/nordic.nvim/main/platforms/kitty/nordic.conf) |
+| Sonokai | `sonokai` | Sonokai | sainnhe | MIT | https://github.com/sainnhe/sonokai | [file](https://raw.githubusercontent.com/sainnhe/sonokai/master/colors/sonokai.vim) |
+| Mellow | `mellow` | Mellow | Rohit K Viswanath | MIT | https://github.com/mellow-theme/mellow.nvim | [file](https://raw.githubusercontent.com/mellow-theme/mellow.nvim/main/lua/mellow/colors.lua) |
 <!-- curated:end -->
 
 ## Base16 and Base24
 
 <!-- base16:begin -->
-Generated by `scripts/make-base16-themes.py` from [tinted-theming/schemes](https://github.com/tinted-theming/schemes) at commit `1bd5ad4c2c55`: 269 Base16 and 71 Base24 themes. Licence for all of them: MIT, Copyright (c) 2022 Tinted Theming; each scheme's author is credited below as upstream lists them.
+Generated by `scripts/make-base16-themes.py` from [tinted-theming/schemes](https://github.com/tinted-theming/schemes) at commit `1bd5ad4c2c55`: 270 Base16 and 71 Base24 themes. Licence for all of them: MIT, Copyright (c) 2022 Tinted Theming; each scheme's author is credited below as upstream lists them.
 
 | Theme | id | Collection | Author | Upstream file |
 |---|---|---|---|---|
@@ -347,6 +408,7 @@ Generated by `scripts/make-base16-themes.py` from [tinted-theming/schemes](https
 | Unikitty Reversible | `unikitty-reversible` | Base16 | Josh W Lewis (@joshwlewis) | [base16/unikitty-reversible](https://github.com/tinted-theming/schemes/blob/1bd5ad4c2c554c9c8e288b56deab2364ac8dada0/base16/unikitty-reversible.yaml) |
 | UwUnicorn | `uwunicorn` | Base16 | Fernando Marques (https://github.com/RakkiUwU) and Gabriel Fontes (https://github.com/Misterio77) | [base16/uwunicorn](https://github.com/tinted-theming/schemes/blob/1bd5ad4c2c554c9c8e288b56deab2364ac8dada0/base16/uwunicorn.yaml) |
 | Valua | `valua` | Base16 | Nonetrix (https://github.com/nonetrix) | [base16/valua](https://github.com/tinted-theming/schemes/blob/1bd5ad4c2c554c9c8e288b56deab2364ac8dada0/base16/valua.yaml) |
+| Vesper | `vesper` | Base16 | FormalSnake (https://github.com/formalsnake) | [base16/vesper](https://github.com/tinted-theming/schemes/blob/1bd5ad4c2c554c9c8e288b56deab2364ac8dada0/base16/vesper.yaml) |
 | vice | `vice` | Base16 | Thomas Leon Highbaugh thighbaugh@zoho.com | [base16/vice](https://github.com/tinted-theming/schemes/blob/1bd5ad4c2c554c9c8e288b56deab2364ac8dada0/base16/vice.yaml) |
 | Windows 10 | `windows-10` | Base16 | Fergus Collins (https://github.com/ferguscollins) | [base16/windows-10](https://github.com/tinted-theming/schemes/blob/1bd5ad4c2c554c9c8e288b56deab2364ac8dada0/base16/windows-10.yaml) |
 | Windows 95 | `windows-95` | Base16 | Fergus Collins (https://github.com/ferguscollins) | [base16/windows-95](https://github.com/tinted-theming/schemes/blob/1bd5ad4c2c554c9c8e288b56deab2364ac8dada0/base16/windows-95.yaml) |
@@ -362,5 +424,5 @@ Generated by `scripts/make-base16-themes.py` from [tinted-theming/schemes](https
 | Yesterday Night | `yesterday-night` | Base16 | FroZnShiva (https://github.com/FroZnShiva) | [base16/yesterday-night](https://github.com/tinted-theming/schemes/blob/1bd5ad4c2c554c9c8e288b56deab2364ac8dada0/base16/yesterday-night.yaml) |
 | Zenburn | `zenburn` | Base16 | elnawe | [base16/zenburn](https://github.com/tinted-theming/schemes/blob/1bd5ad4c2c554c9c8e288b56deab2364ac8dada0/base16/zenburn.yaml) |
 
-Not generated (249): schemes that duplicate a bundled theme, schemes whose text is hard to read (foreground contrast under 4.5:1), and the Base24 ports of iTerm2-Color-Schemes by FredHappyface (mixed origins).
+Not generated (248): schemes that duplicate a bundled theme, schemes whose text is hard to read (foreground contrast under 4.5:1), and the Base24 ports of iTerm2-Color-Schemes by FredHappyface (mixed origins).
 <!-- base16:end -->

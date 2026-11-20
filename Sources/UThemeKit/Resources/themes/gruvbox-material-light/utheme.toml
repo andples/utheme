@@ -1,0 +1,13 @@
+name = "Gruvbox Material Light"
+family = "gruvbox"
+variant_of = "gruvbox"
+collection = "Gruvbox Material"
+author = "sainnhe"
+license = "MIT"
+source = "https://github.com/sainnhe/gruvbox-material"
+tags = ["warm", "retro", "paper"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "gruvbox_material_light_medium"
+neovim = { colorscheme = "gruvbox-material", plugin = "sainnhe/gruvbox-material" }

@@ -1,4 +1,5 @@
 name = "Osaka Jade"
+author = "Justin Lowry (Justikun)"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/osaka-jade"
 license = "MIT (Omarchy); palette from its upstream theme"
 tags = ["green"]

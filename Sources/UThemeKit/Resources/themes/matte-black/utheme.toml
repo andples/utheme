@@ -1,4 +1,5 @@
 name = "Matte Black"
+author = "tahayvr"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/matte-black"
 license = "MIT (Omarchy); palette from its upstream theme"
 tags = ["minimal"]

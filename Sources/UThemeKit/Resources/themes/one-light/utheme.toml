@@ -1,0 +1,14 @@
+name = "One Light"
+family = "one"
+variant_of = "one-dark"
+collection = "Atom One"
+author = "GitHub (Atom)"
+license = "MIT"
+source = "https://github.com/atom/atom/tree/master/packages/one-light-syntax"
+tags = ["paper", "minimal"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "onelight"
+zed = "One Light"
+neovim = { colorscheme = "onelight", plugin = "olimorris/onedarkpro.nvim" }

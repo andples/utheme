@@ -1,0 +1,12 @@
+name = "Carbonfox"
+family = "nightfox"
+collection = "Nightfox"
+author = "EdenEast (James Simpson)"
+license = "MIT"
+source = "https://github.com/EdenEast/nightfox.nvim"
+tags = ["high-contrast", "minimal"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "carbonfox"
+neovim = { colorscheme = "carbonfox", plugin = "EdenEast/nightfox.nvim" }
