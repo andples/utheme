@@ -32,10 +32,10 @@ enum PreviewLanguage: String, CaseIterable, Identifiable {
 
     fileprivate var keywords: Set<String> {
         switch self {
-        case .swift: return ["struct", "let", "var", "func", "guard", "else", "return", "import"]
-        case .rust: return ["struct", "impl", "fn", "let", "if", "return", "use", "pub", "mut"]
+        case .swift: return ["struct", "let", "var", "func", "guard", "else", "return", "import", "extension", "static", "in"]
+        case .rust: return ["struct", "impl", "fn", "let", "if", "return", "use", "pub", "mut", "for"]
         case .python: return ["class", "def", "return", "if", "not", "import", "from", "for", "in"]
-        case .typescript: return ["export", "class", "const", "let", "return", "if", "import", "from"]
+        case .typescript: return ["export", "class", "const", "let", "return", "if", "import", "from", "function", "for", "of"]
         case .shell: return ["if", "then", "fi", "for", "in", "do", "done", "local", "return", "echo", "set"]
         }
     }
@@ -73,6 +73,42 @@ enum PreviewLanguage: String, CaseIterable, Identifiable {
         ]
         }
     }
+
+    /// `code` and a few more lines, for the large preview's full-size editors.
+    var longCode: [String] {
+        switch self {
+        case .swift: return code + [
+            "", "extension Greeter {", "    // Greets everyone, one line each",
+            "    static func greetAll(_ names: [String]) -> [String] {",
+            "        names.map { Greeter(name: $0).greet() }", "    }", "",
+            "    static let team = [\"Ada\", \"Linus\", \"Grace\"]", "}", "",
+            "let greeter = Greeter(name: \"utheme\", count: 3)", "print(greeter.greet())",
+        ]
+        case .rust: return code + [
+            "    }", "", "    // Greets everyone, one line each",
+            "    pub fn greet_all(names: &[&str]) -> Vec<String> {",
+            "        names.iter().map(|n| format!(\"Hi, {}!\", n)).collect()", "    }", "}", "",
+            "impl fmt::Display for Greeter {", "    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {",
+            "        write!(f, \"Greeter({})\", self.name)", "    }", "}",
+        ]
+        case .python: return code + [
+            "", "    # Greets everyone, one line each", "    @staticmethod",
+            "    def greet_all(names: list[str]) -> list[str]:", "        return [f\"Hi, {n}!\" for n in names]",
+            "", "", "TEAM = [\"Ada\", \"Linus\", \"Grace\"]", "", "if __name__ == \"__main__\":",
+            "    for line in Greeter.greet_all(TEAM):", "        print(line)",
+        ]
+        case .typescript: return code + [
+            "", "// Greets everyone, one line each", "export function greetAll(names: string[]): string[] {",
+            "  return names.map((n) => `Hi, ${n}!`);", "}", "", "const team = [\"Ada\", \"Linus\", \"Grace\"];",
+            "for (const line of greetAll(team)) {", "  log(line);", "}",
+        ]
+        case .shell: return code + [
+            "", "# Greets everyone, one line each", "greet_all() {", "  for n in \"$@\"; do",
+            "    echo \"Hi, $n!\"", "  done", "}", "", "team=(Ada Linus Grace)", "greet",
+            "greet_all \"${team[@]}\"",
+        ]
+        }
+    }
 }
 
 /// A small editor painted in a palette: line numbers, git marks, a cursor line, an
@@ -84,39 +120,14 @@ struct CodePreview: View {
     var onNextLanguage: () -> Void
 
     private func c(_ key: String) -> Color { Color(palette.rgb(key)) }
-    private let mono = Font.system(size: 11.5, design: .monospaced)
 
     var body: some View {
-        let lines = language.code
-        let cursor = lines.count - 4
-        let hint = lines.firstIndex { $0.contains("count") }
         VStack(spacing: 0) {
             tabBar
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { i, src in
-                    HStack(spacing: 0) {
-                        Rectangle().fill(mark(i, cursor: cursor)).frame(width: 2)
-                        Text("\(i + 1)")
-                            .foregroundColor(i == cursor ? c("foreground") : c("muted"))
-                            .frame(width: 22, alignment: .trailing)
-                            .padding(.trailing, 10)
-                        (tokens(src).reduce(Text("")) { $0 + $1 }
-                         + (i == hint ? Text("  ● never read").italic().foregroundColor(c("yellow")) : Text("")))
-                            .lineLimit(1)
-                        if i == cursor {
-                            Rectangle().fill(c("accent")).frame(width: 1.5, height: 14)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .font(mono)
-                    .frame(height: 18)
-                    .background(i == cursor ? c("lighter_background") : .clear)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(c("background"))
+            CodeLines(palette: palette, language: language)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(c("background"))
         }
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08)))
@@ -153,6 +164,53 @@ struct CodePreview: View {
         .frame(height: 30)
         .background(c("dark_background"))
         .overlay(alignment: .bottom) { Rectangle().fill(c("selection")).frame(height: 1) }
+    }
+
+}
+
+/// The highlighted lines of a code sample: git marks, line numbers, a cursor line, an inline
+/// warning, and code in the syntax colours integrations get. The detail column's preview
+/// and the large preview's editors share it (sizes differ, colours don't).
+@MainActor
+struct CodeLines: View {
+    let palette: Palette
+    let language: PreviewLanguage
+    /// The lines to show; the short sample by default.
+    var lines: [String]?
+    var fontSize: CGFloat = 11.5
+    var lineHeight: CGFloat = 18
+    var gutterWidth: CGFloat = 22
+    /// The cursor line (0-based); four from the end by default.
+    var cursorLine: Int?
+
+    private func c(_ key: String) -> Color { Color(palette.rgb(key)) }
+
+    var body: some View {
+        let lines = self.lines ?? language.code
+        let cursor = cursorLine ?? lines.count - 4
+        let hint = lines.firstIndex { $0.contains("count") }
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { i, src in
+                HStack(spacing: 0) {
+                    Rectangle().fill(mark(i, cursor: cursor)).frame(width: 2)
+                    Text("\(i + 1)")
+                        .foregroundColor(i == cursor ? c("foreground") : c("muted"))
+                        .frame(width: gutterWidth, alignment: .trailing)
+                        .padding(.trailing, gutterWidth * 0.45)
+                    (tokens(src).reduce(Text("")) { $0 + $1 }
+                     + (i == hint ? Text("  ● never read").italic().foregroundColor(c("yellow")) : Text("")))
+                        .lineLimit(1)
+                    if i == cursor {
+                        Rectangle().fill(c("accent")).frame(width: 1.5, height: lineHeight * 0.78)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .font(.system(size: fontSize, design: .monospaced))
+                .frame(height: lineHeight)
+                .background(i == cursor ? c("lighter_background") : .clear)
+            }
+            Spacer(minLength: 0)
+        }
     }
 
     /// Git marks in the gutter: two added lines at the cursor, one changed comment.

@@ -7,6 +7,11 @@ import AppKit
 // main thread, so assume the isolation the AppKit calls need.
 MainActor.assumeIsolated {
     let app = NSApplication.shared
+    // Developer tool: render the large preview for every bundled theme, then quit
+    // (scripts/scene-contact-sheet.sh). Never starts the app.
+    if CommandLine.arguments.contains(SceneContactSheet.flag) {
+        exit(SceneContactSheet.run(CommandLine.arguments))
+    }
     let delegate = AppDelegate()
     app.delegate = delegate
     app.run()
