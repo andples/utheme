@@ -83,7 +83,7 @@ exists and is honest"):
 `ScenePalette` (UThemeKit, ScenePaletteTests), tiles in `Views/Scene/` (MenuBarStrip,
 DesktopFolders, NotesTile, BrowserTile, EditorWindowTile, TmuxTile + BtopPane,
 LazygitTile, FullEditorScene, SceneCanvas, PreviewPill, PageDots), `LargePreviewView`
-wired from the picker (space / click the code / ⤢), `scripts/scene-contact-sheet.sh`.
+wired from the picker (P / click the code / ⤢), `scripts/scene-contact-sheet.sh`.
 The Studio canvas still uses B's TerminalTile/EditorTile; switching it to SceneCanvas
 pages is a small follow-up.
 

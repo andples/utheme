@@ -279,13 +279,13 @@ final class StoreModel: ObservableObject {
 
         if let lp = largePreview {
             guard mods.isEmpty else { return true }
-            if esc || space || chars == "q" { closeLargePreview(); return true }
+            if esc || chars == "p" || chars == "P" || chars == "q" { closeLargePreview(); return true }
             if left || chars == "h" { stepLargePreview(-1); return true }
             if right || chars == "l" { stepLargePreview(1); return true }
             if up || chars == "k" { if let p = ScenePage(rawValue: lp.page.rawValue - 1) { setLargePreviewPage(p) }; return true }
             if down || chars == "j" { if let p = ScenePage(rawValue: lp.page.rawValue + 1) { setLargePreviewPage(p) }; return true }
             if ["1", "2", "3"].contains(chars) { setLargePreviewPage(ScenePage(rawValue: Int(chars)! - 1) ?? .desktop); return true }
-            if ret, let t = theme(lp.themeID) {
+            if ret || space, let t = theme(lp.themeID) {
                 if isSynthetic(t) { primaryAction(t) } else { app.apply(t) }
                 return true
             }
@@ -321,9 +321,9 @@ final class StoreModel: ObservableObject {
             if up || chars == "k" { if let p = ScenePage(rawValue: detailPage.rawValue - 1) { setDetailPage(p) }; return true }
             if down || chars == "j" { if let p = ScenePage(rawValue: detailPage.rawValue + 1) { setDetailPage(p) }; return true }
             if ["1", "2", "3"].contains(chars) { setDetailPage(ScenePage(rawValue: Int(chars)! - 1) ?? .desktop); return true }
-            if space { openLargePreview(id); return true }
+            if chars == "p" || chars == "P" { openLargePreview(id); return true }
             if let t = theme(id) {
-                if ret { primaryAction(t); return true }
+                if ret || space { primaryAction(t); return true }
                 if chars == "t" { tryTheme(t); return true }
                 if chars == "e", !isSynthetic(t) { AppDelegate.shared?.showStudio(.theme(t)); return true }
             }
@@ -351,8 +351,8 @@ final class StoreModel: ObservableObject {
             if ret || space { move(dx: 1); return true }
             return false
         }
-        if space { openLargePreview(t.id); return true }
-        if ret { primaryAction(t); return true }
+        if chars == "p" || chars == "P" { openLargePreview(t.id); return true }
+        if ret || space { primaryAction(t); return true }
         switch chars {
         case "o", "i": openDetail(t.id); return true
         case "t": tryTheme(t); return true

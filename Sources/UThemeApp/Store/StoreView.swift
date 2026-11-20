@@ -240,7 +240,7 @@ struct StoreGrid: View {
 // MARK: - card
 
 /// One theme: a picture of its desktop scene, name, collection / author, and Install,
-/// Installed ✓ or (on hover) Remove. Click for its page; space for the large preview.
+/// Installed ✓ or (on hover) Remove. Click for its page; p for the large preview.
 @MainActor
 struct StoreCard: View {
     let theme: Theme
@@ -292,7 +292,7 @@ struct StoreCard: View {
         }
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
         .contextMenu { StoreThemeMenu(theme: theme, store: store, app: app) }
-        .help(theme.name + (installed ? " (installed)" : "") + ": click for details, space for the large preview")
+        .help(theme.name + (installed ? " (installed)" : "") + ": click for details, P for the large preview")
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(theme.name), \(subtitle)\(installed ? ", installed" : "")")
     }

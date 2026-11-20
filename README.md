@@ -48,18 +48,19 @@ Install `utheme` Command.
 ## Use
 
 - Click the dots in the menu bar, or press **⌃⌘T** anywhere. Move with the arrow keys
-  or **h j k l**, Return applies, **/** searches, **Tab** cycles All / Dark / Light,
-  **P** (or ⌘P) hides the preview, **Esc** closes, **?** lists every key (undo, settings,
+  or **h j k l**, **Return** or **Space** applies, **P** opens the large preview,
+  **/** searches, **Tab** cycles All / Dark / Light, **⌘P** hides the detail column, **Esc** closes, **?** lists every key (undo, settings,
   next/previous, wallpaper, folder rename/ungroup…). Clicking another app closes it too.
   The picker opens in the middle of the screen under the mouse with the rest dimmed
   (like Peek), so it works over full-screen apps and with the menu bar icon hidden.
   The right-hand column shows the hovered theme large, with all its colours and actions;
-  **P** hides it for a wider grid.
-- **Large preview:** **Space** (or a click on the code preview) shows the theme on a whole
+  **⌘P** hides it for a wider grid.
+- **Large preview:** **P** (or a click on the code preview, or ⤢) shows the theme on a whole
   Mac desktop filling the screen: wallpaper, menu bar, accent-coloured folders and themed
   apps (desktop), tmux, btop and lazygit (terminal), and a full editor. **↑ ↓** switch
-  pages, **← →** the previous/next theme in the picker's order, **Return** applies,
-  **Esc** or **Space** go back.
+  pages, **← →** the previous/next theme in the picker's order, **Return** or **Space**
+  applies, **P** or **Esc** go back. It's drawn at your screen's real size (as sharp as
+  real windows) on any display.
 - Settings: **⌘1–⌘5** switch pages (Integrations, Appearance, Themes, General, Maintenance). Maker: **⌘S** save, **⏎** save & apply, **⌘D** dark/light,
   **⌘R** shuffle, **⌘O** image, **⇧⌘W** wallpaper. **⌘W** / **Esc** close windows.
 - **Folders:** drag a theme onto another to make a folder, onto a folder to add it,
@@ -101,7 +102,8 @@ Nord, Everforest, Kanagawa, Rosé Pine); the rest are in the **Theme Store**, fr
 picker's **+** card, **Get Themes…** in the menu bar menu, or `utheme store --open`. It's
 its own window: a daily featured theme, shelves per collection, search by name, author or
 collection, sorting, a page per theme with its desktop / terminal / editor previews,
-licence and source, and **Space** for the full-size preview. Switching to a theme
+licence and source, and **P** for the full-size preview (**Space** / **Return** install
+or apply). Switching to a theme
 installs it, and removing one only hides it. A share code is a theme's colours in
 one short line (`ut1-…`) you can paste in a chat; it carries nothing but colours, so
 importing one is safe. Details in [docs/STORE.md](docs/STORE.md).

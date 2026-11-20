@@ -54,7 +54,7 @@ struct StoreDetailView: View {
                 Spacer()
                 HStack(spacing: 8) {
                     Text(store.detailPage.title).font(.system(size: 11, weight: .semibold))
-                    Text("↑ ↓ pages · ← → themes · space: full size").font(.system(size: 11)).opacity(0.75)
+                    Text("↑ ↓ pages · ← → themes · P: full size").font(.system(size: 11)).opacity(0.75)
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 10).padding(.vertical, 5)
@@ -70,7 +70,7 @@ struct StoreDetailView: View {
         .frame(maxWidth: 1000)
         .frame(maxWidth: .infinity)
         .onTapGesture(count: 2) { store.openLargePreview(theme.id) }
-        .help("Double-click or press space for the full-size preview")
+        .help("Double-click or press P for the full-size preview")
     }
 
     // MARK: title and actions

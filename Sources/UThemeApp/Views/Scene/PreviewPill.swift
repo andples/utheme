@@ -3,7 +3,7 @@ import SwiftUI
 import UThemeKit
 
 /// The large preview's floating controls: ‹ theme › with the page name (and on the desktop
-/// page, the macOS accent utheme will pick), Apply ⏎ and esc.
+/// page, the macOS accent utheme will pick), Apply (⏎ or space) and esc (or P).
 struct PreviewPill: View {
     let scene: ScenePalette
     let themeName: String
@@ -42,14 +42,14 @@ struct PreviewPill: View {
             }
             .buttonStyle(.plain)
             .disabled(isApplied || isApplying)
-            .help(isApplied ? "This theme is on" : "Apply this theme (⏎)")
+            .help(isApplied ? "This theme is on" : "Apply this theme (⏎ or space)")
             Button(action: onClose) {
                 Text("esc").font(.system(size: 13))
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(Capsule().fill(chrome.chip))
             }
             .buttonStyle(.plain)
-            .help("Back to the picker (esc)")
+            .help("Back (P or esc)")
         }
         .foregroundStyle(chrome.hudText)
         .padding(.leading, 8).padding(.trailing, 6).padding(.vertical, 6)

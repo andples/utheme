@@ -42,22 +42,22 @@ path as `StudioRequest`).
   Sort: Name, Collection, Recently Added. Search looks at name, id, author, collection,
   family, mode and tags (every word must match); names that match come first.
 - **A theme's page** (click a card, or `o`): the large preview's three pages at the top
-  (↑ ↓, 1–3 or the dots; double-click or space for full size), then name, collection ·
+  (↑ ↓, 1–3 or the dots; double-click or P for full size), then name, collection ·
   author · mode, Install / Remove, Try (the ten-second trial), Apply, and a ··· menu (Copy
   Share Code, Open in Studio, Open Source Page, Show in Finder). About: collection (a link
   to it), author, licence, source (a web link when `source` is http(s), opened in the
   browser), mode, the macOS accent utheme will pick, wallpapers, tags, share code (Copy).
   Colours: the five named swatches with hex, and colour0–15. Its family (the light/dark
   partner via `variant_of`, or the same `family`) and "More from <collection>".
-- **Large preview:** space on a selected card, or on a theme's page: the same stage as
-  the picker's (pill with ‹ ›, Apply, esc; page dots) filling the Store window, or the
+- **Large preview:** P on a selected card, or on a theme's page: the same stage as
+  the picker's (pill with ‹ ›, Apply ⏎ / space, esc / P; page dots) filling the Store window, or the
   screen in full screen. ← → walk the grid's order (or the shelf).
 - **Import Code:** paste (or the Paste button) a `ut1-` code: the theme appears on the
   large preview's desktop / terminal / editor pages before anything is written, with
   **Install**. Bad codes say why inline. Files, folders and git URLs import as before
   (Choose File…). The field keeps its text while you look around the Store.
-- **Keys:** arrows / hjkl move (Discover: along a shelf, ↑ ↓ between shelves), ⏎ installs
-  (applies when already installed), space large preview, `o` the theme's page, `t` try,
+- **Keys:** arrows / hjkl move (Discover: along a shelf, ↑ ↓ between shelves), ⏎ or space
+  installs (applies when already installed), P large preview, `o` the theme's page, `t` try,
   `e` Open in Studio, ⌘C copy share code, `/` or ⌘F search (↓ / ⏎ back to the grid),
   esc backs out (search → selection → close the window).
 - A trial shows a banner (Revert / Keep and Install); messages show under the header.

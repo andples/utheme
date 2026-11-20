@@ -114,7 +114,7 @@ struct PickerView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 10, weight: .bold))
                             Text("Large preview").font(.system(size: 11, weight: .medium))
-                            KeyHint("space")
+                            KeyHint("P")
                         }
                         .foregroundStyle(.white)
                         .padding(.leading, 9).padding(.trailing, 5).padding(.vertical, 4)
@@ -125,7 +125,7 @@ struct PickerView: View {
                     }
                 }
                 .animation(.easeOut(duration: 0.12), value: codeHovered)
-                .help("Open the large preview (space)")
+                .help("Open the large preview (P)")
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 7) {
                     Text(t.name).font(.system(size: 19, weight: .bold)).lineLimit(1)
@@ -144,7 +144,7 @@ struct PickerView: View {
                 ApplyChipButton(palette: p, isApplied: t.id == model.currentID,
                                 isApplying: model.applyingID == t.id && t.id != model.currentID) { model.apply(t) }
                 Spacer()
-                iconButton("arrow.up.left.and.arrow.down.right", "Large preview · Space") { state.openLargePreview(t.id) }
+                iconButton("arrow.up.left.and.arrow.down.right", "Large preview · P") { state.openLargePreview(t.id) }
                 iconButton("timer", "Try for 10 s · T") { model.tryTheme(t) }
                 iconButton(fav ? "star.fill" : "star", "Favourite · F", tint: fav ? .yellow : nil) { model.toggleFavorite(t) }
                 iconButton("link", "Copy share code · C") { model.copyShareCode(t) }
@@ -335,7 +335,7 @@ struct PickerView: View {
                     .frame(width: 22, height: 22)
             }
             .buttonStyle(.borderless)
-            .help(state.showPreview ? "Hide the preview (P or ⌘P)" : "Show the preview (P or ⌘P)")
+            .help(state.showPreview ? "Hide the detail column (⌘P)" : "Show the detail column (⌘P)")
         }
         .padding(12)
     }
@@ -683,8 +683,8 @@ struct PickerView: View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
                 hint("hjkl", "move")
-                hint("⏎", returnHint)
-                hint("space", "preview")
+                hint("⏎ space", returnHint)
+                hint("p", "preview")
                 hint("esc", state.openFolder == nil ? "close" : "back")
                 hint("?", "keys")
             }

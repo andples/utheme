@@ -51,12 +51,12 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   undo, Roles, Inspector, canvas, autosave/restore, Dock icon while open), scene tiles in
   `Views/Scene/`, entry points (picker ⌘E/menus, maker, status menu, `utheme studio`,
   `utheme new --studio` via `StudioRequest`). Driven by script, not yet eyeballed (TESTING
-  §6c). - Large live preview (2026-11-20, track C): space / ⤢ / clicking the code preview opens a
-  full-screen 1440×900 scene (Desktop, Terminal, Editor pages; ↑↓ pages, ←→ themes, ⏎
-  apply, esc back). `ScenePalette` (UThemeKit, ScenePaletteTests) feeds the tiles in
+  §6c). - Large live preview (2026-11-20, track C): P / ⤢ / clicking the code preview opens a
+  full-screen scene laid out at the screen's own size, drawn unscaled (Desktop, Terminal,
+  Editor pages; ↑↓ pages, ←→ themes, ⏎/space apply, P/esc back). `ScenePalette` (UThemeKit, ScenePaletteTests) feeds the tiles in
   `Views/Scene/`; the macOS accent comes from `MacSystem.accent(for:)`, shared with the
-  accent adapter. `scripts/scene-contact-sheet.sh` renders every theme. Space now opens
-  the preview (⏎ applies). Not yet eyeballed (TESTING §6d).
+  accent adapter. `scripts/scene-contact-sheet.sh` renders every theme. Keys (2026-11-21):
+  space and ⏎ both apply, P opens the preview, ⌘P hides the detail column. Not yet eyeballed (TESTING §6d).
 - Studio phase 2 (2026-11-20): canvas shows the large-preview scenes from the live draft,
   click-to-select by colour (`ScenePick`), Files view (`Engine.studioFiles`, diffs vs saved
   and live), preview-only style toggle, `color0–15` written only when changed

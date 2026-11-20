@@ -73,9 +73,10 @@ open build/utheme.app
 - [ ] **⌃⌘T** toggles the popover from any app; **⌃⌘]** / **⌃⌘[** cycle themes. `utheme open` shows it too.
 - [ ] Clicking another app, or the desktop, closes the popover.
 - [ ] Hovering a card updates the preview pane instantly and changes nothing on the system.
-- [ ] ↑↓←→ and hjkl move the selection ring, g/G jump, Return applies, Esc closes. / focuses
+- [ ] ↑↓←→ and hjkl move the selection ring, g/G jump, Return and Space apply, Esc closes. / focuses
       search; Return in search keeps the results and hands back to mouse/hjkl; Esc clears, then closes. Tab cycles All/Dark/Light (also the filter menu).
-- [ ] P or ⌘P hides and shows the preview, animated; the choice is remembered (default on).
+- [ ] ⌘P hides and shows the detail column, animated; the choice is remembered (default on).
+      P alone opens the large preview (2026-11-21; §6d).
 - [ ] No "n themed" status dots in the footer; key hints instead.
 - [ ] Drag a theme onto another: the target swells with a folder badge; dropping makes a folder.
       Drop on a folder adds to it. Folders survive a relaunch (`[[folder]]` in config.toml).
@@ -129,7 +130,7 @@ open build/utheme.app
       Apply shows the theme's colour chip; while applying it spins, then pops with a tick
       and reads "Applied". Try / Favourite / Copy code are bare icons (grey, white on hover,
       tooltips with keys); ⋯ has Make Your Own, Move to Folder, Slack/Ghostty, Finder.
-      P hides the column and the grid goes from 4 to 6 columns.
+      ⌘P hides the column and the grid goes from 4 to 6 columns.
 - [ ] `?` in the picker shows the key sheet; every key listed does what it says. ⌘1–4 /
       ⌘[ ⌘] switch Settings tabs; ⌘W, ⌘Q, ⌘V (share-code box) work in Settings; maker ⌘S,
       ⌘D, ⌘R, ⌘O, ⇧⌘W, ⌘=, ⌘-, Esc.
@@ -421,26 +422,31 @@ bundled theme with `./scripts/scene-contact-sheet.sh` (PNGs in `build/contact-sh
 it from the picker, the keys and the full-screen window have **not** been tried by a
 person. Use a scratch home (`UTHEME_HOME=/tmp/ut .build/debug/UThemeApp --picker`).
 
-- [ ] **Ways in**: space on a selected theme; a click on the detail column's code preview
-      (a "Large preview · space" hint shows on hover; the language button inside still
-      switches language and doesn't open it); the ⤢ button beside Try. Space on a folder
-      still opens the folder; space on the "Get themes" card opens the Store.
+- [ ] **Ways in** (keys changed 2026-11-21, owner's request): P on a selected theme; a
+      click on the detail column's code preview (a "Large preview · P" hint shows on
+      hover; the language button inside still switches language and doesn't open it); the
+      ⤢ button beside Try. P on a folder or the "Get themes" card does nothing. Space now
+      does what ⏎ does everywhere: applies the theme, opens/closes a folder, opens the
+      Store from the "Get themes" card.
 - [ ] **Window**: fills the screen the picker is on, covering the real menu bar and Dock,
-      with no rounded corners; esc or space shrinks it back to the picker where it was,
+      with no rounded corners; esc or P shrinks it back to the picker where it was,
       with the theme you ended on selected. Clicking another app or the hotkey closes it
       like the picker. Reopening the picker shows the grid, not the preview.
 - [ ] **Keys**: ↑ ↓ (k j) pages, clamped at the ends; 1 2 3 jump; ← → (h l) previous/next
       theme in the grid's order (search results and the light/dark filter respected,
-      wraps at the ends, an open folder's themes included); ⏎ applies (the pill shows
+      wraps at the ends, an open folder's themes included); ⏎ or space applies (the pill shows
       Applying… then Applied); t tries; L changes the code language; ⌘W closes everything.
 - [ ] **Pill and dots**: ‹ › and the dots are clickable; the pill shows the macOS accent
       utheme will set on the desktop page; it sits above the editor's status bar on page 3.
 - [ ] **Fills any screen** (2026-11-21, SceneLayout): no bars on any display, the wallpaper
       reaches every edge, the menu bar spans the width, the folders sit in the top-right
       corner. Try the MacBook screen, a 16:9 external, and an ultrawide if there is one
-      (21:9 and wider get a fourth window, a terminal). The scene is 900 pt tall with the
-      screen's shape (at least 1100 wide), then scaled; at 16:10 it's the old layout. Text
-      is sharp on a Retina display and on an external monitor (scaled up).
+      (21:9 and wider get a fourth window, a terminal). Since 2026-11-21 the scene is
+      laid out at the screen's own point size and drawn at scale 1 (no upscaling): windows
+      are real-size, so a big screen shows more wallpaper around them; at 1440×900 it's
+      the old layout. **Text is as sharp as a real window** on the MacBook screen (the
+      owner's "grainy" report: before, a 900-pt scene was scaled ×1.24 to 1117 pt) and on
+      every external display.
 - [ ] **Page 1, desktop**: a theme with a picture shows it as the wallpaper (`[macos]
       wallpaper` or the first in `backgrounds/`); others get colour blooms. Menu bar light
       or dark per `mode`. **Folders** (fixed 2026-11-21): icon, a gap, then the name under
@@ -515,8 +521,10 @@ scratch home: `UTHEME_HOME=/tmp/ut .build/debug/UThemeApp --store`, and once wit
       with Revert / Keep and Install, reverts after 10 s); `e` opens it in the Studio;
       ··· menu works; the source link opens the browser; family and "More from" cards
       open their pages; esc or ‹ goes back with the card still selected.
-- [ ] **Large preview**: space on a card or on a page: fills the window (the screen in
-      full screen); ← → themes, ↑ ↓ pages, ⏎ applies, esc / space back.
+- [ ] **Large preview**: P on a card or on a page: fills the window (the screen in
+      full screen), drawn at the window's size (crisp); ← → themes, ↑ ↓ pages, ⏎ or space
+      applies, esc / P back. Space on a card or a page installs (applies when installed),
+      like ⏎.
 - [ ] **Keyboard on grids**: arrows and hjkl move the selection ring and scroll to it;
       on Discover ↑ ↓ jump between the banner and shelves; `[` `]` change section.
 - [ ] **Import Code**: paste `utheme code rose-pine` output: the theme appears on the scene
