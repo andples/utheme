@@ -5,7 +5,7 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
 
 ## State (2026-11-20, after merging the centred picker)
 - Engine, CLI, 20+ adapters and the test suite pass on macOS 27 / Swift 6.4 (`swift test`)
-  and on Linux (`./scripts/linux-test.sh`, Docker swift:6.1): 108 tests (107 on Linux) as of 2026-11-20.
+  and on Linux (`./scripts/linux-test.sh`, Docker swift:6.1): 112 tests (111 on Linux) as of 2026-11-20.
   Split text into lines with `splitLines` only (CRLF behaves the same on both platforms).
 - Menu bar app compiles and launches; its UI (picker, settings, maker) hasn't been checked by
   a person yet. See the results table in TESTING.md for what's verified and what's open.
@@ -37,6 +37,10 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   the installed app is built from `main`. `center-picker` is kept until the owner has used
   the merged build. Next big item: the Theme Studio (docs/STUDIO.md), in parallel tracks
   per docs/NEXT.md "Wave 1".
+
+- Scratch homes (2026-11-20): with `UTHEME_HOME` not the real home, `Engine` wraps the live
+  system in `ScratchSystem` (fake `defaults`/appearance/wallpaper in the scratch state dir,
+  reloads skipped), so test runs leave the real Mac alone. ScratchSystemTests.
 
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file

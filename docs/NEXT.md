@@ -39,7 +39,7 @@ Everything below starts from the merged `main`.
 | **A** | Studio phase 1, engine | `Sources/UThemeKit` (new files), tests | Wave 0 |
 | **B** | Studio phase 1, app | new `Sources/UThemeApp/Studio/`, AppDelegate, CLI | A's API (first commit of A) |
 | **C** | Large live preview + shared scene tiles | new `Sources/UThemeApp/Views/Scene/`, PickerView | Wave 0 |
-| **D** | Bug: scratch `UTHEME_HOME` runs change the real wallpaper | wallpaper adapter / LiveSystem, tests | Wave 0 |
+| **D** | Bug: scratch `UTHEME_HOME` runs change the real wallpaper (done, `2c569ca`) | wallpaper adapter / LiveSystem, tests | Wave 0 |
 | **E** | Next integrations | `adapters/<id>/` data files | owner's pick from the shortlist |
 | **F** | ttyp update check (done upstream: `CHECK_EVERY` is an hour, ttyp 2.8.1) | other repo (andples/tui-type) | nothing |
 
@@ -87,7 +87,12 @@ recoloured. Esc goes back. Build the tiles as standalone views fed by a `Palette
 Studio canvas reuses them. Draft the look in the design canvas first and get the
 owner's OK before building, as with the detail column.
 
-### D: scratch runs touch the real desktop
+### D: scratch runs touch the real desktop (done)
+
+Merged 2026-11-20 (`2c569ca`): `ScratchSystem` wraps the live system when `UTHEME_HOME` is
+not the real home (fake `defaults`, appearance, wallpaper; reloads skipped and noted).
+Still open: run the app itself under `UTHEME_HOME` (TESTING.md §4).
+
 
 TESTING.md §4 "Known": with `UTHEME_HOME` set, the wallpaper integration still changes
 the real desktop picture (and light/dark and accent go to the real `defaults`). Make
