@@ -152,7 +152,7 @@ USAGE
                                           (--studio: open it unsaved in the Studio)
   utheme new --from-wallpaper [--mode dark|light] [--apply]
                                           a theme from the desktop picture (the app can
-                                          follow it: Settings → General)
+                                          follow it: Settings → Appearance)
   utheme store [<search>] [--dark|--light|--installed] [--collection C]
                [--sort name|collection|recent] [--json]
                                           every theme utheme has, with installed marks

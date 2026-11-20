@@ -389,8 +389,8 @@ final class PickerState: ObservableObject {
         ("Folders", [("drag onto a theme", "make a folder"), ("r", "rename in place (⏎ save, esc cancel)"), ("x", "take out of its folder"),
                      ("X", "ungroup"), ("esc  ⌫", "close")]),
         ("App", [("p  ⌘P", "preview on / off"), ("L", "preview language"), ("w", "theme from wallpaper now"), ("W", "follow wallpaper on / off"),
-                 ("A", "auto light / dark on / off"), (",  ⌘,", "settings"), ("⌘1–4", "settings tab"),
-                 ("+  ⌘I", "get themes / import a code"), ("n  ⌘N", "make your own"), ("?", "these keys"),
+                 ("A", "auto light / dark on / off"), (",  ⌘,", "settings"), ("⌘1–5", "settings page"),
+                 ("+  ⌘I", "the Theme Store"), ("n  ⌘N", "make your own"), ("?", "these keys"),
                  ("esc  q  ⌘W", "close"), ("⌘Q", "quit")]),
     ]
 
@@ -422,7 +422,7 @@ final class PickerState: ObservableObject {
             case "e": if let t = selectedTheme { AppDelegate.shared?.showStudio(.theme(t)) }
             case "c": copyCode()
             case "i": AppDelegate.shared?.showStore()
-            case "1", "2", "3":
+            case "1", "2", "3", "4", "5":
                 let tabs = SettingsView.Tab.allCases
                 AppDelegate.shared?.showSettings(tab: tabs[min(tabs.count - 1, Int(chars)! - 1)])
             case "q": NSApp.terminate(nil)

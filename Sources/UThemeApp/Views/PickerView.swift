@@ -8,19 +8,18 @@ enum ModeFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// Search and the dark/light filter, shared by the picker and the Store.
+/// The picker's search and dark/light filter. Searches the same fields as the Store
+/// (`StoreIndex.searchText`: name, id, author, collection, family, mode, tags).
 enum ThemeSearch {
     static func filter(_ themes: [Theme], query: String, mode: ModeFilter) -> [Theme] {
-        let q = query.lowercased().trimmingCharacters(in: .whitespaces)
+        let q = query.trimmingCharacters(in: .whitespaces)
         return themes.filter { t in
             switch mode {
             case .all: break
             case .dark: if t.isLight { return false }
             case .light: if !t.isLight { return false }
             }
-            guard !q.isEmpty else { return true }
-            let hay = ([t.name, t.id, t.meta.family ?? "", t.palette.mode] + t.meta.tags).joined(separator: " ").lowercased()
-            return q.split(separator: " ").allSatisfy { hay.contains($0) }
+            return q.isEmpty || StoreIndex.matches(t, query: q)
         }
     }
 }

@@ -187,7 +187,7 @@ struct MakerView: View {
             Toggle("Keep following my wallpaper", isOn: Binding(get: { model.config.followWallpaper },
                                                                 set: { v in model.updateConfig { $0.followWallpaper = v } }))
                 .font(.caption)
-                .help("Remake and apply a theme whenever the desktop picture changes (also in Settings → General)")
+                .help("Remake and apply a theme whenever the desktop picture changes (also in Settings → Appearance)")
         }
         .frame(maxWidth: .infinity)
         .padding(14)
