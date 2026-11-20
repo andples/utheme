@@ -80,12 +80,17 @@ exists and is honest"):
 ### C: large live preview (a whole Mac desktop)
 
 Draft: design canvas (https://claude.ai/artifact/Txo84dsM2Zki4G1HfAX4kx), artboard
-"C · Desktop preview (draft)", 1440×900. The owner liked the idea and asked for a full
-desktop instead of floating windows (2026-11-20): menu bar (light/dark as utheme would
-set it), wallpaper (the theme's background picture, else a gradient of its colours),
-desktop folders tinted with the accent, a Dock, and real-looking app windows: editor in
-front, terminal, browser, mini music player. No chat window. A pill at the top: theme
-name, ← → other themes, Apply ⏎, esc back. Waiting on the owner's OK of this draft.
+"C · Desktop preview (draft)", 1440×900, interactive. Owner's direction (2026-11-20):
+three full-screen pages per theme, ↑ ↓ between pages, ← → between themes, opening on
+page 1; must look like a Mac; no fake Dock.
+1. **Desktop**: what macOS itself changes. Wallpaper, light/dark menu bar, a Finder
+   window (accent sidebar icons and selection), accent-tinted desktop folders, a widget.
+2. **Apps**: Ghostty with a tmux status bar, Zen-style browser with side tabs, an
+   Obsidian-style notes window (apps utheme themes).
+3. **Editor**: a full-window VS Code-style editor (explorer, tabs, code, terminal panel,
+   accent status bar).
+A pill at the bottom: ← theme →, page name, Apply ⏎, esc; page dots on the right.
+Waiting on the owner's OK of this draft.
 
 How to build it so it holds for every theme:
 - **One role mapping, in UThemeKit** (Linux-tested): `ScenePalette(palette:)` turns the
