@@ -50,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
 
         picker = PickerState(model: model)
-        pickerWindow = PickerWindow(root: PickerView(model: model, state: picker))
+        pickerWindow = PickerWindow(root: PickerView(model: model, state: picker).followsAppLook())
         pickerWindow.onClose = { [weak self] in
             self?.model.hovered = nil
             self?.picker.largePreview = nil
@@ -147,6 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: - status item
 
     func updateIcon() {
+        if ApplyTiming.shared.has("app model published") { ApplyTiming.shared.mark("menu bar icon") }
         statusItem?.button?.image = StatusIcon.image(for: model.currentTheme)
         statusItem?.button?.toolTip = model.currentTheme.map { "utheme: \($0.name)" } ?? "utheme"
     }
@@ -276,7 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         w.title = title
         w.titlebarAppearsTransparent = true
         w.isReleasedWhenClosed = false
-        w.contentViewController = NSHostingController(rootView: view())
+        w.contentViewController = NSHostingController(rootView: view().followsAppLook())
         w.setContentSize(size)
         w.center()
         w.delegate = self

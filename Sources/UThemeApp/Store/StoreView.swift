@@ -13,6 +13,7 @@ struct StoreView: View {
     @FocusState private var searchFocus: Bool
 
     var body: some View {
+        let _ = ApplyTiming.rendered("store")
         HStack(spacing: 0) {
             StoreSidebar(store: store, app: app)
                 .frame(width: 215)
