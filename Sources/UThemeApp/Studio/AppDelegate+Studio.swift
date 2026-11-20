@@ -41,6 +41,8 @@ extension AppDelegate {
         case .blank:
             recipe = Self.defaultRecipe
             draft = ThemeDraft(recipe: recipe!)
+            // Nothing worth keeping until it's edited (no autosave, no "save changes?").
+            dirty = false
         case .theme(let t):
             if let s = studio, s.draft.sourceDirectory?.standardizedFileURL == t.directory.standardizedFileURL {
                 return frontStudio()
@@ -104,13 +106,16 @@ extension AppDelegate {
 
         // A Dock icon and ⌘-Tab while the Studio is open (STUDIO.md Q3, proposed yes).
         NSApp.setActivationPolicy(.regular)
-        frontStudio()
-    }
+        frontStudio()    }
 
     private func frontStudio() {
         guard let w = windows[Self.studioWindowID] else { return }
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
+        // Don't start in the name field: typing and ⌘Z belong to the Studio until you click it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak w] in
+            MainActor.assumeIsolated { _ = w?.makeFirstResponder(nil) }
+        }
     }
 
     func studioWillClose() {

@@ -236,6 +236,59 @@ so the starter set applies.
 - [ ] **Favourites**: the Store's context menu offers Add to Favourites only on installed
       themes. ⌃⌥⌘] / ⌃⌥⌘[ only cycle installed themes (favourites first if 2+).
 
+## 6c. Theme Studio (phase 1). VERIFY all (eyes)
+
+docs/STUDIO.md. Built and driven on the Mac on 2026-11-20 in a scratch home with a
+temporary script (not committed) that edited, undid, fixed, regenerated and saved, and
+rendered the window to PNG; nobody has clicked through it yet. Use a scratch home
+(`UTHEME_HOME=/tmp/ut .build/debug/UThemeApp --studio nord`) or the installed app.
+
+- [ ] **Ways in**: picker right-click → Open in Studio; the card's ··· menu; ⌘E on the
+      selected card (and it's in the `?` sheet); maker → Open in Studio (carries the dots,
+      mode, intensity and picture; the maker closes); status menu → Theme Studio…;
+      `utheme studio`, `utheme studio nord`, `utheme new --studio --accent '#e06c75'`
+      both with the app running (distributed notification) and not running (launch args).
+      Opening a theme that's already open just brings the window forward.
+- [ ] **Window**: resizable, the green button goes full screen, a Dock icon and ⌘-Tab entry
+      while it's open, gone again after closing (utheme back to a menu bar app). Title is
+      "<name> — Theme Studio" with the close button's edited dot while there are unsaved changes.
+- [ ] **Not in the name field at start**: typing doesn't rename and ⌘Z undoes Studio edits.
+      Renaming (⏎ or clicking away) is one undo step.
+- [ ] **Roles list**: Base / Accent / ANSI / Bright rows with swatch, value, a `derived`
+      badge for keys with no line in colors.toml, a lock for locked keys, ⚠ on keys with a
+      warning; ANSI 16 as a 2×8 grid (dot = set in the file). Clicking selects.
+- [ ] **Inspector**: hex field (⏎ or leaving it applies, bad input beeps and reverts),
+      system colour picker, Lightness / Chroma / Hue sliders move the previews live and a
+      whole drag is **one** undo step; contrast readout with ✓/⚠ against the target;
+      warnings with a "Lighten red to 2.3:1" button that fixes it; Derived and Locked
+      switches; "Also changes" (e.g. red → color1, bright_red when derived); "Used by"
+      lists integrations (enabled ones first, green dot).
+- [ ] **Canvas**: terminal and editor tiles recolour on every edit (Track C will add more
+      tiles); swatch strip selects keys; the warning bar at the bottom has Fix buttons.
+      The editor's language switch works. Narrow windows stack the tiles.
+- [ ] **Undo / redo**: toolbar arrows enable right after an edit, ⌘Z / ⇧⌘Z and Edit ▸ Undo
+      work, action names show in the tooltips. Undo still works after a save and doesn't
+      turn the saved copy back into the built-in.
+- [ ] **Dark / Light** segmented control writes `mode`; Regenerate (popover with the maker's
+      pad, intensity) changes only unlocked colours: lock `background`, regenerate, it stays.
+- [ ] **Save** (⌘S, ⌥⌘S saves and applies): a built-in saves as "Nord (mine)" in
+      `~/.config/utheme/themes/nord-mine`, the built-in folder is untouched; saving again
+      saves in place with the old folder in `~/.local/state/utheme/backups/themes/<id>/`.
+      The share code shows in the toolbar with Copy; the theme is in the picker and applies.
+- [ ] **Unsaved changes**: closing asks Save / Keep as Draft / Discard Changes / Cancel.
+      Keep as Draft (and quitting with ⌘Q) leaves the draft in
+      `~/.local/state/utheme/studio/<draft-id>/`; next time the Studio opens, a banner offers
+      Restore / Discard. Discard removes the folder. A blank draft you never touched closes
+      without asking and isn't kept.
+- [ ] **Nothing else changes while editing**: no integration file, `defaults` or wallpaper
+      changes until you Save & Apply (compare `utheme doctor` and the integrations' files).
+- Known: a copy of a built-in keeps its `[native]` names and `vscode.json` from Track A's
+      save, so editors that use native themes (Neovim's tokyonight, VS Code) still show the
+      original, not your edits. Needs an owner decision (drop `[native]` on copies whose
+      colours changed?).
+- Known: launching the app and sending `utheme studio` within the same second can lose
+      the request (the notification arrives before the app listens); run it again.
+
 ## 7. Safety (the most important section). Read SAFETY.md first
 
 For each of Ghostty, VS Code, Zed, VSCodium, Helix and Zen, starting from a real config with
@@ -278,6 +331,7 @@ person looking at the screen are marked **eyes**.
 | 5 integrations | see notes | **ghostty** ✅ SIGUSR2 reloads live on macOS (Ghostty 1.3.2), absolute `config-file` path works; disable now signals too, so the user's colours come back at once. **zed** ✅ settings + theme object round trip; no theme errors in Zed's log; live look: eyes. **zen** ✅ files: both profiles, `@import` goes first, everything removed on disable; CSS coverage: eyes (Zen was in use). Leftover: once Zen restarts while enabled, `prefs.js` keeps `toolkit.legacyUserProfileCustomizations.stylesheets=true`. **terminal-app** ✅ other profiles untouched (checked with a domain compare), new windows use the utheme profile; ❌ live: a running Terminal ignores profile edits from outside, so the AppleScript reload was removed (Shell integration covers open windows). **macos-accent** ✅ written, and an unset (Multicolour) accent is deleted again on disable; live pickup: eyes. **macos-appearance** ✅ flips; was not restored on disable (fixed). **macos-wallpaper** ✅ both displays; was not restored on disable and uninstall deleted the picture it pointed to (fixed). Other Spaces: eyes. **xcode** ✅ defaults + valid `.xccolortheme`, removed on disable; Xcode picking it up: eyes. **ctui / ttyp** ✅ `~/Library/Application Support/<name>` is where both keep their data. **claude-code**, **shell** ✅ round trip. **neovim**: the real `init.lua` here is a self-referencing symlink, so nothing could be hooked; utheme now says so instead of a silent ✓. VS Code, VSCodium, Helix, kitty, iTerm2, Warp, btop, tmux, Obsidian, JankyBorders, SketchyBar: not installed, so only file round trips in a scratch home. |
 | 6 settings / auto / maker | eyes | Not verified (GUI). `utheme new --from-image` and `--accent` work from the CLI. |
 | 6b store / share codes (app) | VERIFY | Written on Linux 2026-10-18, never compiled. |
+| 6c theme studio | eyes | 2026-11-20: compiles; driven by a throwaway script in a scratch home (edit, warning + fix, undo/redo, lock + regenerate, save as copy, save in place with backup, autosave on quit, restore banner, `--studio-draft` from `utheme new --studio`, the running-app notification from `utheme studio nord`); window rendered to PNG and looked right. Clicking, sliders, full screen, Dock icon, close sheet: eyes. |
 | 7 safety | ✅ after fixes | Ghostty, Zed, Zen, Claude Code, ttyp, ctui, .zshrc, Terminal prefs, Xcode/accent defaults, wallpaper and appearance: enable → 3 switches → disable/uninstall gives the original back byte for byte. Kept-own-pick (Zed) ✅, backups per edit ✅, `chmod 444` refused with "left untouched for safety" ✅. VS Code/VSCodium/Helix in a scratch home. **Release-blocking bugs found and fixed, each with a SafetyTests case:** (1) a TOML/conf key edit dropped a trailing comment and reformatted the line, so Helix's `theme = "x"  # mine` came back without the comment; (2) CRLF files lost their final newline on every edit type (`"\r\n"` is one Character, so `hasSuffix("\n")` is false); (3) VS Code's `extensions.json` (every installed extension) was re-serialised with `atomicWrite`, bypassing the guard; now a guarded one-entry edit (`EditKind.arrayEntry`); (4) Terminal.app rewrote all profiles from a possibly empty read, with no backup or check; now refused/backed up/verified, and utheme's profile is removed on disable. |
 | 8 robustness | ✅ | Symlinked config: target edited, link kept. 8 concurrent `set`s: no errors, doctor clean. `kill -9` mid-switch ×5: `current` always valid, doctor clean. App + CLI sharing state: eyes. |
 

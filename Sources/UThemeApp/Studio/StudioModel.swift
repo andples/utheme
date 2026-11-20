@@ -194,6 +194,8 @@ final class StudioModel: ObservableObject {
 
     private func changed() {
         revision += 1
+        // The undo group closes at the end of this event; refresh the undo buttons after it.
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.revision += 1 } }
         savedCode = nil
         scheduleAutosave()
         scheduleUsedBy()

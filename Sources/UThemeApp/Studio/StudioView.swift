@@ -106,6 +106,10 @@ struct StudioToolbar: View {
 
             Spacer()
 
+            if let code = studio.savedCode {
+                SavedCodeStrip(code: code) { studio.copyShareCode() }
+            }
+
             HStack(spacing: 2) {
                 Button { studio.undo() } label: { Image(systemName: "arrow.uturn.backward") }
                     .disabled(!studio.undoManager.canUndo)
@@ -144,14 +148,6 @@ struct StudioToolbar: View {
             .help("Save to your themes (⌘S); ⌥⌘S saves and applies")
         }
         .padding(.horizontal, 14).padding(.vertical, 9)
-        .overlay(alignment: .bottomTrailing) {
-            if let code = studio.savedCode {
-                SavedCodeStrip(code: code) { studio.copyShareCode() }
-                    .offset(y: 34)
-                    .padding(.trailing, 14)
-            }
-        }
-        .zIndex(1)
     }
 }
 
@@ -163,12 +159,12 @@ struct SavedCodeStrip: View {
         HStack(spacing: 6) {
             Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
             Text(code).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                .frame(maxWidth: 260)
+                .frame(maxWidth: 200)
+                .help("The share code of the saved theme")
             Button("Copy", action: copy).controlSize(.small)
         }
-        .padding(.horizontal, 8).padding(.vertical, 5)
-        .background(RoundedRectangle(cornerRadius: 7).fill(.regularMaterial))
-        .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
+        .padding(.horizontal, 8).padding(.vertical, 4)
+        .background(RoundedRectangle(cornerRadius: 7).fill(.quaternary))
     }
 }
 
