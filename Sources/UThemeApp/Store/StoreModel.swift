@@ -159,7 +159,17 @@ final class StoreModel: ObservableObject {
         if recent.count >= 3 {
             out.append(StoreShelf(id: "new", title: "New", subtitle: "Recently added", themes: recent, seeAll: nil))
         }
-        for c in index.collections where c.count > 0 {
+        // The hand-made themes from their own projects (Dracula, Nightfox, Solarized…): most
+        // of those collections hold one to three themes, too few for a shelf each.
+        let big: Set<String> = [StoreIndex.defaultCollection, StoreIndex.userCollection, "Base16", "Base24"]
+        let popular = index.query(sort: .name).filter { !big.contains(StoreIndex.collection(of: $0)) }
+        if popular.count >= 3 {
+            let projects = Set(popular.map { StoreIndex.collection(of: $0) }).count
+            out.append(StoreShelf(id: "popular", title: "Well-Known Themes",
+                                  subtitle: "\(popular.count) themes from \(projects) projects",
+                                  themes: Array(popular.prefix(24)), seeAll: nil))
+        }
+        for c in index.collections where c.count >= 4 || (c.name == StoreIndex.userCollection && c.count > 0) {
             let themes = index.query(scope: .collection(c.name), sort: .name)
             out.append(StoreShelf(id: "c:" + c.name, title: c.name,
                                   subtitle: "\(c.count) theme\(c.count == 1 ? "" : "s")",
