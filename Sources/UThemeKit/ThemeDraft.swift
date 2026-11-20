@@ -214,6 +214,45 @@ public struct ThemeDraft: Sendable, Equatable, Identifiable {
         return out
     }
 
+    // MARK: - ANSI 16 overrides (owner's answer Q2: written only when changed)
+
+    /// `color0` … `color15`. Omarchy derives them from the named colours; a line in
+    /// colors.toml overrides that.
+    public static let ansiKeys: [String] = (0..<16).map { "color\($0)" }
+
+    /// What `key` resolves to with no line of its own in colors.toml (the Omarchy rule).
+    public func derivedValue(of key: String) -> String? {
+        var r = raw
+        r[key] = nil
+        let v = Palette.resolve(raw: r, lightModeFile: lightModeFile).values[key]
+        return v?.isEmpty == false ? v : nil
+    }
+
+    /// An ANSI 16 colour with its own line in colors.toml (shown as "overridden").
+    public func isOverridden(_ key: String) -> Bool {
+        Self.ansiKeys.contains(key) && self[key] != nil
+    }
+
+    /// The ANSI 16 keys that are overridden, in number order.
+    public var overriddenANSI: [String] { Self.ansiKeys.filter(isOverridden) }
+
+    /// Sets a colour the way the Studio's editor does. Named keys get a line as usual.
+    /// `color0–15` get a line only when the value differs from what Omarchy would derive;
+    /// setting one back to its derived value removes the line, so colors.toml keeps the
+    /// ANSI 16 only where the user really changed them.
+    @discardableResult
+    public mutating func setColor(_ key: String, _ value: String) -> Bool {
+        if Self.ansiKeys.contains(key), let derived = derivedValue(of: key),
+           let a = RGB(hex: derived), let b = RGB(hex: value), a == b {
+            return set(key, nil)
+        }
+        return set(key, value)
+    }
+
+    /// Back to the derived value: removes the key's line (any key; for `color0–15` this
+    /// is "reset to derived").
+    public mutating func resetToDerived(_ key: String) { set(key, nil) }
+
     // MARK: - validation (Omarchy's parse rules: anything else would be skipped)
 
     static let keyChars = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")

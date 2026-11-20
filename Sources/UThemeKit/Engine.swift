@@ -209,8 +209,12 @@ public final class Engine: @unchecked Sendable {
 
     /// - Parameter everyAdapter: plan every adapter for this platform, enabled or not,
     ///   installed or not (the Studio's "what would my apps get").
-    func plan(_ theme: Theme, only: Set<String>?, everyAdapter: Bool = false) throws -> ApplyReport {
-        let ctx = planContext
+    /// - Parameter styles: adapter id → colour style to render with instead of the
+    ///   configured one (the Studio's style toggle); config.toml isn't touched.
+    func plan(_ theme: Theme, only: Set<String>?, everyAdapter: Bool = false,
+              styles: [String: String] = [:]) throws -> ApplyReport {
+        var ctx = planContext
+        for (k, v) in styles { ctx.config.styles[k] = v }
         var previews: [PlanPreview] = []
         var results: [AdapterResult] = []
         let list = everyAdapter ? adapters.filter { only?.contains($0.info.id) ?? true } : selectedAdapters(only)
