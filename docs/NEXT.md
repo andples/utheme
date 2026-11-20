@@ -38,7 +38,7 @@ Everything below starts from the merged `main`.
 |---|---|---|---|
 | **A** | Studio phase 1, engine (done, `3185762`, `12e96a1`) | `Sources/UThemeKit` (new files), tests | Wave 0 |
 | **B** | Studio phase 1, app (done, `beb848e`; eyeball pass in TESTING.md §6c) | new `Sources/UThemeApp/Studio/`, AppDelegate, CLI | A's API (first commit of A) |
-| **C** | Large live preview + shared scene tiles (draft on the design canvas, artboard "C · Large live preview (draft)"; waiting on the owner's OK. B already made `TerminalTile`/`EditorTile` in `Views/Scene/`) | new `Sources/UThemeApp/Views/Scene/`, PickerView | Wave 0 |
+| **C** | Large live preview as a whole desktop + shared scene tiles (draft on the design canvas, artboard "C · Desktop preview (draft)"; waiting on the owner's OK. B already made `TerminalTile`/`EditorTile` in `Views/Scene/`) | new `Sources/UThemeApp/Views/Scene/`, PickerView | Wave 0 |
 | **D** | Bug: scratch `UTHEME_HOME` runs change the real wallpaper (done, `2c569ca`) | wallpaper adapter / LiveSystem, tests | Wave 0 |
 | **E** | Next integrations | `adapters/<id>/` data files | owner's pick from the shortlist |
 | **F** | ttyp update check (done upstream: `CHECK_EVERY` is an hour, ttyp 2.8.1) | other repo (andples/tui-type) | nothing |
@@ -77,15 +77,30 @@ exists and is honest"):
   previews and warnings, undo/redo, save, see it in the picker and apply it; built-ins
   untouched; `swift test` + Linux tests green; TESTING.md gets a Studio section.
 
-### C: large live preview
+### C: large live preview (a whole Mac desktop)
 
-Pencilled in on the design canvas (https://claude.ai/artifact/Txo84dsM2Zki4G1HfAX4kx,
-yellow note "Large live preview"): clicking the detail column's code preview (or ⤢ /
-space) opens a big scene in the theme: a code editor with that code, on a gradient of
-the theme's colours, with other apps around it (terminal, chat, music, browser tab), all
-recoloured. Esc goes back. Build the tiles as standalone views fed by a `Palette`, so the
-Studio canvas reuses them. Draft the look in the design canvas first and get the
-owner's OK before building, as with the detail column.
+Draft: design canvas (https://claude.ai/artifact/Txo84dsM2Zki4G1HfAX4kx), artboard
+"C · Desktop preview (draft)", 1440×900. The owner liked the idea and asked for a full
+desktop instead of floating windows (2026-11-20): menu bar (light/dark as utheme would
+set it), wallpaper (the theme's background picture, else a gradient of its colours),
+desktop folders tinted with the accent, a Dock, and real-looking app windows: editor in
+front, terminal, browser, mini music player. No chat window. A pill at the top: theme
+name, ← → other themes, Apply ⏎, esc back. Waiting on the owner's OK of this draft.
+
+How to build it so it holds for every theme:
+- **One role mapping, in UThemeKit** (Linux-tested): `ScenePalette(palette:)` turns the
+  Omarchy keys into scene roles (background, surface, dim text, selection, accent, text on
+  accent, ANSI) the same way the real integrations read them (terminal = `color0–15` like
+  the Ghostty template; editor = the code preview's highlighting; menu bar, Dock and
+  folders follow the appearance and the accent the accent adapter would pick, by calling
+  the same functions). Tests over every bundled theme: text/surface contrast, light
+  themes, near-monochrome themes (Vantablack), themes missing optional keys.
+- **Tiles are plain SwiftUI views fed by a `ScenePalette`** (B's `TerminalTile` /
+  `EditorTile` in `Views/Scene/` plus `BrowserTile`, `MusicTile`, `MenuBarStrip`,
+  `DockStrip`, `DesktopIcons`), drawn at a fixed 1440×900 logical size and scaled to fit
+  any screen or panel, so the Studio canvas and the picker share them.
+- **A contact sheet for eyes:** a script renders the scene for every bundled theme with
+  `ImageRenderer` into one PNG grid (macOS), so one look catches a theme that breaks it.
 
 ### D: scratch runs touch the real desktop (done)
 
