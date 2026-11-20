@@ -9,12 +9,16 @@ in its own git worktree off `main`, merging back to `main` when its tests pass.
 
 | | State |
 |---|---|
-| **utheme** | Working branch `center-picker` (installed app is built from it): Peek-style centred picker with a detail column (code preview, language setting, labelled colours, Apply chip), folders with previews, layout-aware hotkeys, wallpaper themes, switches landing everywhere together, Claude Code readable on light themes, light/dark and accent applied on every switch (the old 3 s hold-back is gone). 108 tests pass on macOS. |
+| **utheme** | `main` (the installed app is built from it; `center-picker` merged in `89b52cf`): Peek-style centred picker with a detail column (code preview, language setting, labelled colours, Apply chip), folders with previews, layout-aware hotkeys, wallpaper themes, switches landing everywhere together, Claude Code readable on light themes, light/dark and accent applied on every switch (the old 3 s hold-back is gone). 108 tests pass on macOS. |
 | **Integrations** | The dotfiles session did the bat theme + eza theme + zsh-autosuggestions colour (`5253612`), Peek (`a5b44dc`) and git / man pages / `LS_COLORS` (`e794754`), all on `main`. Its ranked shortlist of further apps (handoff `/private/tmp/utheme-handoff-new-integrations.md`, item 4) hasn't reached this repo; ask the owner for it. |
 | **Sol** (launcher) | Crashed when the appearance flipped quickly. Fixed upstream: issue ospfranco/sol#349, PR ospfranco/sol#350 (one commit, from `andples/sol`, branch `fix/restart-crash`). The owner runs a local build of that branch with Sparkle auto-update **off**; clone at `~/Documents/Personal Programming/sol`, stock 2.1.364 backed up in its `stock-backup/`. |
 | **ttyp / ctui** | ttyp 2.7.1, ctui 0.2.1; both follow utheme live (CLIENT-PROTOCOL.md). |
 
-## Wave 0: merge (one agent, before anything else)
+## Wave 0: merge (done 2026-11-20, `89b52cf`)
+
+Done: merged with Engine.swift taken from the branch (the merged tree equals
+`center-picker`), 108 tests on macOS and 107 on Linux, app installed and relaunched, `main`
+pushed. The steps are kept below for the record.
 
 `center-picker` is 7 commits ahead of `main`; `main` has 1 commit the branch lacks
 (`bc609c6`), which is the same change as `1a8866d` on the branch (identical diff,

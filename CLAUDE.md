@@ -3,9 +3,9 @@
 macOS theme switcher on Omarchy's theme format. The plan is in DESIGN.md, the user docs in
 README.md, and the Mac verification checklist in TESTING.md. **What to do next: docs/NEXT.md.**
 
-## State (2026-10-18, after the first Mac pass)
+## State (2026-11-20, after merging the centred picker)
 - Engine, CLI, 20+ adapters and the test suite pass on macOS 27 / Swift 6.4 (`swift test`)
-  and on Linux (`./scripts/linux-test.sh`, Docker swift:6.1): 95 tests as of 2026-10-18.
+  and on Linux (`./scripts/linux-test.sh`, Docker swift:6.1): 108 tests (107 on Linux) as of 2026-11-20.
   Split text into lines with `splitLines` only (CRLF behaves the same on both platforms).
 - Menu bar app compiles and launches; its UI (picker, settings, maker) hasn't been checked by
   a person yet. See the results table in TESTING.md for what's verified and what's open.
@@ -30,11 +30,13 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   `new --from-wallpaper`. Pictures inside any theme dir or utheme dir are ignored so manual
   picks aren't undone. WallpaperThemeTests. Hotkey toggle tracks intent (fast presses).
   Folders open inline as a drawer; hotkey letters go through the keyboard layout.
-- Branch `center-picker` (2026-11-20): Peek-style centred picker with a detail column,
-  folder previews, switches landing everywhere together (Engine.onCommitted), Claude Code
-  on light themes. The light/dark + accent hold-back is gone: Sol's crash was Sol's bug
-  (ospfranco/sol#350). Not merged into `main` yet; docs/NEXT.md "Wave 0" says how.
-  Next big item: the Theme Studio (docs/STUDIO.md), planned for parallel tracks in NEXT.md.
+- Centred picker (2026-11-20, merged from `center-picker` into `main` as `89b52cf`): Peek-style
+  centred picker with a detail column, folder previews, switches landing everywhere together
+  (Engine.onCommitted), Claude Code on light themes. The light/dark + accent hold-back is
+  gone: Sol's crash was Sol's bug (ospfranco/sol#350). 108 tests on macOS, 107 on Linux;
+  the installed app is built from `main`. `center-picker` is kept until the owner has used
+  the merged build. Next big item: the Theme Studio (docs/STUDIO.md), in parallel tracks
+  per docs/NEXT.md "Wave 1".
 
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file
