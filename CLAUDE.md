@@ -30,6 +30,11 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   `new --from-wallpaper`. Pictures inside any theme dir or utheme dir are ignored so manual
   picks aren't undone. WallpaperThemeTests. Hotkey toggle tracks intent (fast presses).
   Folders open inline as a drawer; hotkey letters go through the keyboard layout.
+- Branch `center-picker` (2026-11-20): Peek-style centred picker with a detail column,
+  folder previews, switches landing everywhere together (Engine.onCommitted), Claude Code
+  on light themes. The light/dark + accent hold-back is gone: Sol's crash was Sol's bug
+  (ospfranco/sol#350). Not merged into `main` yet; docs/NEXT.md "Wave 0" says how.
+  Next big item: the Theme Studio (docs/STUDIO.md), planned for parallel tracks in NEXT.md.
 
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file
