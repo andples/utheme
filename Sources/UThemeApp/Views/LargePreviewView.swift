@@ -10,44 +10,68 @@ import UThemeKit
 struct LargePreviewView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var state: PickerState
-    @State private var wallpaper: (id: String, image: NSImage)?
 
     var body: some View {
         if let lp = state.largePreview, let t = model.theme(lp.themeID) {
-            let scene = ScenePalette(theme: t)
-            ZStack {
-                Color(scene.sunken).ignoresSafeArea()
-                SceneFit {
-                    ZStack {
-                        SceneCanvas(scene: scene, page: lp.page, themeName: t.name,
-                                    wallpaper: wallpaper?.id == t.id ? wallpaper?.image : nil,
-                                    language: state.previewLanguage)
-                            .id(lp.page)
-                            .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 1.01)), removal: .opacity))
-                        VStack {
-                            Spacer()
-                            PreviewPill(scene: scene, themeName: t.name, page: lp.page,
-                                        isApplied: t.id == model.currentID,
-                                        isApplying: model.applyingID == t.id && t.id != model.currentID,
-                                        onPrevious: { state.stepPreviewTheme(-1) },
-                                        onNext: { state.stepPreviewTheme(1) },
-                                        onApply: { model.apply(t) },
-                                        onClose: { state.closeLargePreview() })
-                                .padding(.bottom, lp.page == .editor ? 40 : 22)
-                        }
-                        HStack {
-                            Spacer()
-                            PageDots(scene: scene, page: lp.page) { state.setPreviewPage($0) }
-                                .padding(.trailing, 18)
-                        }
+            LargePreviewStage(theme: t, page: lp.page, language: state.previewLanguage,
+                              isApplied: t.id == model.currentID,
+                              isApplying: model.applyingID == t.id && t.id != model.currentID,
+                              onPrevious: { state.stepPreviewTheme(-1) },
+                              onNext: { state.stepPreviewTheme(1) },
+                              onApply: { model.apply(t) },
+                              onClose: { state.closeLargePreview() },
+                              onPage: { state.setPreviewPage($0) })
+        }
+    }
+}
+
+/// One theme's large preview: the scene page scaled to fit, the floating pill (‹ theme ›,
+/// Apply, esc) and the page dots. Shared by the picker and the Store.
+@MainActor
+struct LargePreviewStage: View {
+    let theme: Theme
+    let page: ScenePage
+    var language: PreviewLanguage = .saved
+    var isApplied = false
+    var isApplying = false
+    var onPrevious: () -> Void = {}
+    var onNext: () -> Void = {}
+    var onApply: () -> Void = {}
+    var onClose: () -> Void = {}
+    var onPage: (ScenePage) -> Void = { _ in }
+    @State private var wallpaper: (id: String, image: NSImage)?
+
+    var body: some View {
+        let t = theme
+        let scene = ScenePalette(theme: t)
+        ZStack {
+            Color(scene.sunken).ignoresSafeArea()
+            SceneFit {
+                ZStack {
+                    SceneCanvas(scene: scene, page: page, themeName: t.name,
+                                wallpaper: wallpaper?.id == t.id ? wallpaper?.image : nil,
+                                language: language)
+                        .id(page)
+                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 1.01)), removal: .opacity))
+                    VStack {
+                        Spacer()
+                        PreviewPill(scene: scene, themeName: t.name, page: page,
+                                    isApplied: isApplied, isApplying: isApplying,
+                                    onPrevious: onPrevious, onNext: onNext, onApply: onApply, onClose: onClose)
+                            .padding(.bottom, page == .editor ? 40 : 22)
+                    }
+                    HStack {
+                        Spacer()
+                        PageDots(scene: scene, page: page, onSelect: onPage)
+                            .padding(.trailing, 18)
                     }
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: t.id)
-            .onAppear { loadWallpaper(t) }
-            .onChange(of: t.id) { _, _ in loadWallpaper(t) }
-            .accessibilityLabel("Large preview of \(t.name), \(lp.page.title) page")
         }
+        .animation(.easeInOut(duration: 0.2), value: t.id)
+        .onAppear { loadWallpaper(t) }
+        .onChange(of: t.id) { _, _ in loadWallpaper(t) }
+        .accessibilityLabel("Large preview of \(t.name), \(page.title) page")
     }
 
     /// The theme's own picture (the one utheme would set), loaded off the main thread.

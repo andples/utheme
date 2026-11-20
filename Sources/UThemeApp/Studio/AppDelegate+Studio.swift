@@ -105,7 +105,7 @@ extension AppDelegate {
         }.store(in: &studioObservers)
 
         // A Dock icon and ⌘-Tab while the Studio is open (STUDIO.md Q3, proposed yes).
-        NSApp.setActivationPolicy(.regular)
+        updateActivationPolicy()
         frontStudio()    }
 
     private func frontStudio() {
@@ -121,7 +121,7 @@ extension AppDelegate {
     func studioWillClose() {
         studioObservers.removeAll()
         studio = nil
-        NSApp.setActivationPolicy(.accessory)
+        DispatchQueue.main.async { [weak self] in self?.updateActivationPolicy() }
     }
 
     // MARK: requests from the CLI

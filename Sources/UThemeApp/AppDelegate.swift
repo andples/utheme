@@ -26,6 +26,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// The Theme Studio, while its window is open (AppDelegate+Studio.swift).
     var studio: StudioModel?
     var studioObservers = Set<AnyCancellable>()
+    /// The Store window's state and keys, while it's open (AppDelegate+Store.swift).
+    var storeModel: StoreModel?
+    var storeKeyMonitor: Any?
     /// Undo managers for utheme's other windows (the Studio's is the StudioModel's).
     var windowUndoManagers: [ObjectIdentifier: UndoManager] = [:]
 
@@ -73,12 +76,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(studioRequested(_:)),
             name: Notification.Name(StudioRequest.notificationName), object: nil)
+        // `utheme store --open` / `utheme open store` while the app is running.
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(storeRequested(_:)),
+            name: Notification.Name(StoreRequest.notificationName), object: nil)
 
         // Give the first reload a moment, then decide whether to onboard.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
             guard let self else { return }
             // Launched by `utheme studio` (--studio [<id>] / --studio-draft <id>).
             if let r = StudioRequest(arguments: CommandLine.arguments) { self.handle(r) }
+            // Launched by `utheme store --open [<theme>]`.
+            else if let r = StoreRequest(arguments: CommandLine.arguments) { self.handle(r) }
             else if self.model.needsOnboarding { self.showOnboarding() }
             // `utheme open` launches the app with --picker.
             else if CommandLine.arguments.contains("--picker") { self.showPicker() }
@@ -111,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             item("Settings…", #selector(menuSettings), ",", target: self),
             item("Make Your Own…", #selector(menuMaker), "n", target: self),
             item("Theme Studio…", #selector(menuStudio), "", target: self),
+            item("Get Themes…", #selector(menuStore), "i", [.command, .shift], target: self),
             item("Choose Theme…", #selector(menuShowPicker), "t", [.command, .shift], target: self),
             item("Quit utheme", #selector(NSApplication.terminate(_:)), "q"),
         ])
@@ -196,6 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(withTitle: "Next Theme", action: #selector(menuNext), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Make Your Own…", action: #selector(menuMaker), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Theme Studio…", action: #selector(menuStudio), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Get Themes…", action: #selector(menuStore), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(menuSettings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
@@ -210,6 +221,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func menuNext() { model.next(1) }
     @objc private func menuMaker() { showMaker() }
     @objc private func menuSettings() { showSettings() }
+    @objc private func menuStore() { showStore() }
     @objc private func menuStudio() { showStudio(studio == nil ? .blank : .current) }
 
     // MARK: - hotkeys and appearance
@@ -273,6 +285,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard let w = notification.object as? NSWindow, let id = w.identifier?.rawValue else { return }
         windowUndoManagers[ObjectIdentifier(w)] = nil
         if id == Self.studioWindowID { studioWillClose() }
+        if id == Self.storeWindowID { storeWillClose() }
         // Drop the window so its SwiftUI state starts fresh next time.
         DispatchQueue.main.async { [weak self] in self?.windows[id] = nil }
     }

@@ -12,6 +12,11 @@ MainActor.assumeIsolated {
     if CommandLine.arguments.contains(SceneContactSheet.flag) {
         exit(SceneContactSheet.run(CommandLine.arguments))
     }
+    // Developer tool: the Store and Settings windows rendered offscreen to PNG, and the
+    // Store's performance with 500 themes (WindowSnapshot.swift). Never starts the app.
+    if CommandLine.arguments.contains(WindowSnapshot.flag) {
+        exit(WindowSnapshot.run(CommandLine.arguments))
+    }
     let delegate = AppDelegate()
     app.delegate = delegate
     app.run()

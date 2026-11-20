@@ -302,7 +302,7 @@ final class PickerState: ObservableObject {
 
     func activate(_ id: String?, trial: Bool = false) {
         guard let id else { return }
-        if id == Self.storeCardID { AppDelegate.shared?.showSettings(tab: .store); return }
+        if id == Self.storeCardID { AppDelegate.shared?.showStore(); return }
         if id.hasPrefix(Self.folderPrefix) { open(folder: String(id.dropFirst(Self.folderPrefix.count))); return }
         guard let t = model.theme(id) else { return }
         if focus == .search { focus = nil }
@@ -421,8 +421,8 @@ final class PickerState: ObservableObject {
             case "n": AppDelegate.shared?.showMaker()
             case "e": if let t = selectedTheme { AppDelegate.shared?.showStudio(.theme(t)) }
             case "c": copyCode()
-            case "i": AppDelegate.shared?.showSettings(tab: .store)
-            case "1", "2", "3", "4":
+            case "i": AppDelegate.shared?.showStore()
+            case "1", "2", "3":
                 let tabs = SettingsView.Tab.allCases
                 AppDelegate.shared?.showSettings(tab: tabs[min(tabs.count - 1, Int(chars)! - 1)])
             case "q": NSApp.terminate(nil)
@@ -489,7 +489,7 @@ final class PickerState: ObservableObject {
         case "[": model.next(-1); return true
         case ",": AppDelegate.shared?.showSettings(); return true
         case "n": AppDelegate.shared?.showMaker(); return true
-        case "+", "=": AppDelegate.shared?.showSettings(tab: .store); return true
+        case "+", "=": AppDelegate.shared?.showStore(); return true
         case "c": copyCode(); return true
         case "w": model.themeFromWallpaperNow(); return true
         case "W":
