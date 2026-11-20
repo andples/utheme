@@ -5,7 +5,8 @@ import UThemeKit
 
 /// The large live preview (docs/NEXT.md track C): a theme on a whole Mac desktop, filling
 /// the screen. Three pages (desktop, terminal, editor; ↑ ↓), the picker's themes in order
-/// (← →), Apply ⏎, esc back to the picker. Keys live in `PickerState.handlePreview`.
+/// (← →), Apply ⏎ or space, P or esc back to the picker. Keys live in
+/// `PickerState.handlePreview`.
 @MainActor
 struct LargePreviewView: View {
     @ObservedObject var model: AppModel
@@ -46,30 +47,31 @@ struct LargePreviewStage: View {
         let t = theme
         let scene = ScenePalette(theme: t)
         GeometryReader { geo in
-            // The scene takes the screen's shape, so scaling it fills the screen exactly.
+            // The scene is laid out at the screen's own size and drawn at scale 1, so it's
+            // as crisp as real windows; only a space smaller than any screen (a small Store
+            // window) gets a bigger scene scaled down (SceneLayout.logicalSize).
             let size = SceneLayout.logicalSize(for: geo.size)
             ZStack {
                 Color(scene.sunken)
                 SceneFit(size: size) {
-                    ZStack {
-                        SceneCanvas(scene: scene, page: page, themeName: t.name,
-                                    wallpaper: wallpaper?.id == t.id ? wallpaper?.image : nil,
-                                    language: language, size: size)
-                            .id(page)
-                            .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 1.01)), removal: .opacity))
-                        VStack {
-                            Spacer()
-                            PreviewPill(scene: scene, themeName: t.name, page: page,
-                                        isApplied: isApplied, isApplying: isApplying,
-                                        onPrevious: onPrevious, onNext: onNext, onApply: onApply, onClose: onClose)
-                                .padding(.bottom, page == .editor ? 40 : 22)
-                        }
-                        HStack {
-                            Spacer()
-                            PageDots(scene: scene, page: page, onSelect: onPage)
-                                .padding(.trailing, 18)
-                        }
-                    }
+                    SceneCanvas(scene: scene, page: page, themeName: t.name,
+                                wallpaper: wallpaper?.id == t.id ? wallpaper?.image : nil,
+                                language: language, size: size)
+                        .id(page)
+                        .transition(.opacity)
+                }
+                // The controls are real-size UI over the scene, never scaled with it.
+                VStack {
+                    Spacer()
+                    PreviewPill(scene: scene, themeName: t.name, page: page,
+                                isApplied: isApplied, isApplying: isApplying,
+                                onPrevious: onPrevious, onNext: onNext, onApply: onApply, onClose: onClose)
+                        .padding(.bottom, page == .editor ? 40 : 22)
+                }
+                HStack {
+                    Spacer()
+                    PageDots(scene: scene, page: page, onSelect: onPage)
+                        .padding(.trailing, 18)
                 }
             }
         }

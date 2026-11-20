@@ -209,13 +209,26 @@ enum WindowSnapshot {
     /// each page: catches bars at the edges and anything that only goes wrong in a window.
     static func largePreview(_ model: AppModel, _ out: URL) {
         let ids = ProcessInfo.processInfo.environment["THEMES"]?.split(separator: ",").map(String.init) ?? ["lupine", "nord"]
-        let sizes = [(1440, 900), (1512, 982), (1920, 1080), (2560, 1440), (3440, 1440), (1366, 768),
+        var sizes = [(1440, 900), (1512, 982), (1728, 1117), (1920, 1080), (2560, 1440), (3440, 1440), (1366, 768),
                      (1024, 768), (5120, 1440), (1500, 1000), (1080, 1920), (2000, 1140)]
+        // SIZES=1728x1117,1024x768 picks the sizes; PAGES=desktop,editor the pages.
+        let env = ProcessInfo.processInfo.environment
+        if let list = env["SIZES"] {
+            sizes = list.split(separator: ",").compactMap { item in
+                let p = item.split(separator: "x").compactMap { Int($0) }
+                return p.count == 2 ? (p[0], p[1]) : nil
+            }
+        }
+        let pages = env["PAGES"].map { list in
+            ScenePage.allCases.filter { list.lowercased().contains($0.title.lowercased()) }
+        } ?? ScenePage.allCases
         for id in ids {
             guard let t = model.theme(id) else { print("no theme \(id)"); continue }
-            for page in ScenePage.allCases {
+            for page in pages {
                 for (w, h) in sizes {
-                    let win = window(LargePreviewStage(theme: t, page: page), size: NSSize(width: w, height: h), dark: !t.isLight)
+                    // Borderless, so a window bigger than this Mac's screen keeps its size.
+                    let win = window(LargePreviewStage(theme: t, page: page), size: NSSize(width: w, height: h),
+                                     dark: !t.isLight, borderless: true)
                     spin(page == .desktop && t.preferredBackground != nil ? 1.2 : 0.3)
                     snap(win, out.appendingPathComponent("large-\(id)-\(page.title.lowercased())-\(w)x\(h).png"))
                     win.close()
@@ -235,19 +248,24 @@ enum WindowSnapshot {
         while !done() && Date() < end { spin(0.05) }
     }
 
-    static func window<V: View>(_ view: V, size: NSSize, dark: Bool) -> NSWindow {
+    /// The screen snapshots are drawn on: the sharpest one (a Retina screen when there is
+    /// one, so the PNGs come out at 2x like the owner's MacBook).
+    static var snapshotScreen: NSScreen? { NSScreen.screens.max { $0.backingScaleFactor < $1.backingScaleFactor } }
+
+    static func window<V: View>(_ view: V, size: NSSize, dark: Bool, borderless: Bool = false) -> NSWindow {
         let host = NSHostingController(rootView: view)
         host.sizingOptions = []
-        let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
-                         styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                         backing: .buffered, defer: false)
+        let origin = snapshotScreen?.frame.origin ?? .zero
+        let w = NSWindow(contentRect: NSRect(origin: origin, size: size),
+                         styleMask: borderless ? [.borderless] : [.titled, .closable, .miniaturizable, .resizable],
+                         backing: .buffered, defer: false, screen: snapshotScreen)
         w.contentViewController = host
         w.setContentSize(size)
         w.isReleasedWhenClosed = false
         w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         w.alphaValue = 0          // drawn for the snapshot, never seen
         w.ignoresMouseEvents = true
-        w.setFrameOrigin(NSPoint(x: 0, y: 0))
+        w.setFrameOrigin(origin)
         w.orderFrontRegardless()
         return w
     }

@@ -2,32 +2,52 @@ import Foundation
 import XCTest
 @testable import UThemeKit
 
-/// The large preview's layout for any screen shape (SceneLayout): fills the screen, keeps
-/// the hand-made 16:10 layout, and keeps every window on screen and clear of the folders.
+/// The large preview's layout for any screen size (SceneLayout): drawn at the screen's own
+/// size (never scaled up), keeps the hand-made 16:10 layout, and keeps every window on
+/// screen and clear of the folders.
 final class SceneLayoutTests: XCTestCase {
-    /// Screens in points: 16:10, MacBook Pro 14", 16:9, QHD, 21:9, small 16:9, 4:3, 32:9,
-    /// 3:2, 5:4, portrait 9:16 and 3:4, and the 2000×1140 capture from the bug report.
+    /// Screens in points: 16:10, MacBook Pro 14" and 16", 16:9, QHD, 21:9, small 16:9, 4:3,
+    /// 32:9, 3:2, 5:4, portrait 9:16 (1080p and QHD), the MacBook Air's "more text"
+    /// 1024×640 and 1147×745, 6K at "looks like" 3008×1692 and at full 6016×3384, and the
+    /// 2000×1140 capture from the bug report.
     let screens: [CGSize] = [
         CGSize(width: 1440, height: 900), CGSize(width: 1512, height: 982), CGSize(width: 1920, height: 1080),
         CGSize(width: 2560, height: 1440), CGSize(width: 3440, height: 1440), CGSize(width: 1366, height: 768),
         CGSize(width: 1024, height: 768), CGSize(width: 5120, height: 1440), CGSize(width: 1500, height: 1000),
-        CGSize(width: 1280, height: 1024), CGSize(width: 1080, height: 1920), CGSize(width: 768, height: 1024),
-        CGSize(width: 2000, height: 1140), CGSize(width: 1728, height: 1117),
+        CGSize(width: 1280, height: 1024), CGSize(width: 1080, height: 1920), CGSize(width: 1440, height: 2560),
+        CGSize(width: 2000, height: 1140), CGSize(width: 1728, height: 1117), CGSize(width: 1024, height: 640),
+        CGSize(width: 1147, height: 745), CGSize(width: 3008, height: 1692), CGSize(width: 6016, height: 3384),
+        CGSize(width: 5120, height: 2880),
+    ]
+    /// Containers smaller than any screen (a small Store window, a portrait tablet shape).
+    let small: [CGSize] = [
+        CGSize(width: 860, height: 560), CGSize(width: 768, height: 1024), CGSize(width: 600, height: 400),
+        CGSize(width: 1200, height: 500), CGSize(width: 900, height: 900),
     ]
 
-    func testLogicalSizeHasTheScreensShape() {
+    /// A real screen is laid out at its own size: drawn at scale 1, nothing scaled up (the
+    /// grainy preview came from a 900-pt scene scaled up to the screen).
+    func testScreensAreLaidOutAtTheirOwnSize() {
         for s in screens {
-            let l = SceneLayout.logicalSize(for: s)
-            XCTAssertEqual(l.width / l.height, s.width / s.height, accuracy: 1e-9, "\(s)")
-            XCTAssertGreaterThanOrEqual(l.width, SceneLayout.minWidth - 1e-9, "\(s)")
-            XCTAssertGreaterThanOrEqual(l.height, SceneLayout.baseHeight - 1e-9, "\(s)")
-            // Scaling it to the screen fills both directions at once: no bars.
-            let scale = min(s.width / l.width, s.height / l.height)
-            XCTAssertEqual(l.width * scale, s.width, accuracy: 1e-6)
-            XCTAssertEqual(l.height * scale, s.height, accuracy: 1e-6)
+            XCTAssertEqual(SceneLayout.logicalSize(for: s), s, "\(s)")
         }
         XCTAssertEqual(SceneLayout.logicalSize(for: CGSize(width: 1440, height: 900)), SceneLayout.reference)
         XCTAssertEqual(SceneLayout.logicalSize(for: .zero), SceneLayout.reference, "an empty container gets the default")
+    }
+
+    /// A smaller container gets a scene of its shape at least the minimum size, which only
+    /// ever scales down to fit, and fills it with no bars.
+    func testSmallContainersScaleDownNeverUp() {
+        for s in small + screens {
+            let l = SceneLayout.logicalSize(for: s)
+            XCTAssertEqual(l.width / l.height, s.width / s.height, accuracy: 1e-9, "\(s)")
+            XCTAssertGreaterThanOrEqual(l.width, SceneLayout.minWidth - 1e-9, "\(s)")
+            XCTAssertGreaterThanOrEqual(l.height, SceneLayout.minHeight - 1e-9, "\(s)")
+            let scale = min(s.width / l.width, s.height / l.height)
+            XCTAssertLessThanOrEqual(scale, 1 + 1e-9, "\(s): scaled up")
+            XCTAssertEqual(l.width * scale, s.width, accuracy: 1e-6)
+            XCTAssertEqual(l.height * scale, s.height, accuracy: 1e-6)
+        }
     }
 
     /// At 1440×900 every window is where it was placed by hand before layouts existed.
@@ -46,7 +66,7 @@ final class SceneLayoutTests: XCTestCase {
     }
 
     func testWindowsStayOnScreenBelowTheMenuBar() {
-        for s in screens {
+        for s in screens + small {
             let l = SceneLayout(size: SceneLayout.logicalSize(for: s))
             let screen = CGRect(x: 0, y: SceneLayout.menuBarHeight, width: l.size.width, height: l.size.height - SceneLayout.menuBarHeight)
             for r in l.desktopWindows + l.terminalWindows + [l.fullEditor] {
@@ -61,7 +81,7 @@ final class SceneLayoutTests: XCTestCase {
 
     /// The folders sit in the top-right corner, and no window covers them.
     func testFoldersAnchorTopRightAndStayClear() {
-        for s in screens {
+        for s in screens + small {
             let l = SceneLayout(size: SceneLayout.logicalSize(for: s))
             XCTAssertEqual(l.folders.x + SceneLayout.folderColumnWidth + SceneLayout.folderMargin, l.size.width, accuracy: 1e-9)
             XCTAssertEqual(l.folders.y, SceneLayout.folderTop)
@@ -74,7 +94,7 @@ final class SceneLayoutTests: XCTestCase {
     /// The editor in front never hides the browser's tab column or the notes' sidebar, and
     /// wide screens use their width (windows grow, a fourth window appears).
     func testImportantContentStaysVisible() {
-        for s in screens {
+        for s in screens + small {
             let l = SceneLayout(size: SceneLayout.logicalSize(for: s))
             XCTAssertLessThanOrEqual(l.editor.maxX, l.browser.minX + 10, "\(s): editor over the browser's tabs")
             XCTAssertGreaterThanOrEqual(l.editor.minX, l.notes.minX + 120, "\(s): editor over the notes' sidebar")
@@ -94,5 +114,20 @@ final class SceneLayoutTests: XCTestCase {
         XCTAssertNotNil(wide.extraTerminal)
         let qhd = SceneLayout(size: SceneLayout.logicalSize(for: CGSize(width: 2560, height: 1440)))
         XCTAssertGreaterThan(qhd.editor.width, SceneLayout().editor.width, "16:9 windows grow with the width")
+    }
+
+    /// Drawn at real size, windows stay window-sized: the editor shows all its code where
+    /// the screen is tall enough, and nothing balloons on a 6K screen.
+    func testWindowsKeepRealSizes() {
+        for s in screens {
+            let l = SceneLayout(size: s)
+            if s.height >= 900 {
+                XCTAssertGreaterThanOrEqual(l.editor.height, 637, "\(s): the editor's 26 lines don't fit")
+            }
+            for r in l.desktopWindows + l.terminalWindows {
+                XCTAssertLessThanOrEqual(r.width, 1500, "\(s): \(r)")
+                XCTAssertLessThanOrEqual(r.height, 1200, "\(s): \(r)")
+            }
+        }
     }
 }

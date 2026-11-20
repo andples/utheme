@@ -27,8 +27,8 @@ enum ScenePage: Int, CaseIterable, Identifiable {
 }
 
 /// One page of the large preview: the wallpaper, the menu bar and the page's themed
-/// windows, drawn in points at `size` (scale it to fit). The large preview passes a size
-/// with the screen's shape (`SceneLayout.logicalSize`) so it fills any display; the Store's
+/// windows, drawn in points at `size` (scale it to fit). The large preview passes the
+/// screen's own size (`SceneLayout.logicalSize`) and draws it unscaled; the Store's
 /// cards, the Studio and the contact sheet use the 16:10 default. Window frames come from
 /// `SceneLayout`. Fed only by a `ScenePalette` (plus the theme's picture and the preview
 /// language), so every place draws the same thing.
@@ -121,7 +121,11 @@ struct SceneWallpaper: View {
     }
 }
 
-/// Scales a fixed-size scene to fit the space it's given, centred.
+/// Scales a fixed-size scene to fit the space it's given, centred. When the scene is the
+/// space's own size (the large preview: `SceneLayout.logicalSize`) it's drawn as is, with
+/// no scale at all, so it's as sharp as any window. Scaling up would blur it (SwiftUI
+/// scales the drawn layers, not the text); scaling down is drawn at the screen's backing
+/// scale, which is fine for the Store's and the Studio's smaller stages.
 struct SceneFit<Content: View>: View {
     var size = SceneCanvas.size
     @ViewBuilder let content: () -> Content
@@ -129,11 +133,17 @@ struct SceneFit<Content: View>: View {
     var body: some View {
         GeometryReader { geo in
             let s = min(geo.size.width / size.width, geo.size.height / size.height)
-            content()
-                .frame(width: size.width, height: size.height)
-                .scaleEffect(s, anchor: .topLeading)
-                .frame(width: size.width * s, height: size.height * s, alignment: .topLeading)
-                .frame(width: geo.size.width, height: geo.size.height)
+            if abs(s - 1) < 0.0005 {
+                content()
+                    .frame(width: size.width, height: size.height)
+                    .frame(width: geo.size.width, height: geo.size.height)
+            } else {
+                content()
+                    .frame(width: size.width, height: size.height)
+                    .scaleEffect(s, anchor: .topLeading)
+                    .frame(width: size.width * s, height: size.height * s, alignment: .topLeading)
+                    .frame(width: geo.size.width, height: geo.size.height)
+            }
         }
     }
 }

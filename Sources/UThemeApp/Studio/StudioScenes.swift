@@ -112,6 +112,7 @@ struct PickableScene<Content: View>: View {
     @State private var hover: CGPoint?
     @State private var hoverKeys: [String] = []
     @State private var veil: NSImage?
+    @Environment(\.displayScale) private var displayScale
 
     private var shownKey: String? { studio.hoveredKey ?? (studio.highlightSelected ? studio.selectedKey : nil) }
 
@@ -168,7 +169,7 @@ struct PickableScene<Content: View>: View {
 
     private func ensureBitmap() -> SceneBitmap? {
         if bitmapToken == token, let bitmap { return bitmap }
-        bitmap = Self.render(content().frame(width: size.width, height: size.height), size: size)
+        bitmap = Self.render(content().frame(width: size.width, height: size.height), size: size, scale: displayScale)
         bitmapToken = token
         return bitmap
     }
@@ -189,9 +190,11 @@ struct PickableScene<Content: View>: View {
     }
 
     /// The scene as 8-bit sRGB pixels, the same values the palette holds.
-    static func render<V: View>(_ view: V, size: CGSize) -> SceneBitmap? {
+    /// At `scale` pixels per point: the display's backing scale, so the veil made from it is
+    /// as sharp as the scene under it on a Retina screen.
+    static func render<V: View>(_ view: V, size: CGSize, scale: CGFloat = 1) -> SceneBitmap? {
         let r = ImageRenderer(content: view)
-        r.scale = 1
+        r.scale = max(1, scale)
         r.proposedSize = ProposedViewSize(size)
         guard let cg = r.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         let w = cg.width, h = cg.height
