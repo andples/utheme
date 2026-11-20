@@ -38,7 +38,7 @@ Everything below starts from the merged `main`.
 |---|---|---|---|
 | **A** | Studio phase 1, engine (done, `3185762`, `12e96a1`) | `Sources/UThemeKit` (new files), tests | Wave 0 |
 | **B** | Studio phase 1, app (done, `beb848e`; eyeball pass in TESTING.md §6c) | new `Sources/UThemeApp/Studio/`, AppDelegate, CLI | A's API (first commit of A) |
-| **C** | Large live preview as a whole desktop + shared scene tiles (draft on the design canvas, artboard "C · Desktop preview (draft)"; waiting on the owner's OK. B already made `TerminalTile`/`EditorTile` in `Views/Scene/`) | new `Sources/UThemeApp/Views/Scene/`, PickerView | Wave 0 |
+| **C** | (done, `7993538`) Large live preview as a whole desktop + shared scene tiles (draft on the design canvas, artboard "C · Desktop preview (draft)"; waiting on the owner's OK. B already made `TerminalTile`/`EditorTile` in `Views/Scene/`) | new `Sources/UThemeApp/Views/Scene/`, PickerView | Wave 0 |
 | **D** | Bug: scratch `UTHEME_HOME` runs change the real wallpaper (done, `2c569ca`) | wallpaper adapter / LiveSystem, tests | Wave 0 |
 | **E** | Next integrations | `adapters/<id>/` data files | owner's pick from the shortlist |
 | **F** | ttyp update check (done upstream: `CHECK_EVERY` is an hour, ttyp 2.8.1) | other repo (andples/tui-type) | nothing |
