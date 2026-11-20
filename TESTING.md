@@ -183,6 +183,29 @@ Then:
 
 ## 6. Settings, auto mode, maker
 
+Settings was rebuilt on 2026-11-20 (owner: "it doesn't scroll"): five pages in a
+sidebar, each a grouped form. Rendered offscreen at 640×420 and 1000×760, light and dark,
+scrolled to the bottom (`UThemeApp --window-snapshot <dir> settings`); nobody has used it.
+
+- [ ] **Scrolls (the owner's bug)**: open Settings, shrink the window to its smallest
+      (640×420); every page scrolls with the trackpad / mouse wheel to its last row
+      (Integrations: the last category; Maintenance: Remove). Grow it; it stays usable
+      at full screen width. Closing and reopening keeps the size and place.
+- [ ] **Pages**: Integrations, Appearance, Themes, General, Maintenance in the sidebar with
+      ⌘1–⌘5 (also ⌘[ / ⌘]); esc closes. Each page has a title and one-line summary at the
+      top; help text sits under its section, left-aligned, never clipped.
+- [ ] **Every setting still works** and lands in config.toml as before: Integrations
+      (toggle → consent sheet → on; ⓘ details; colour styles; "Show apps that aren't
+      installed"; "Finish by hand" box), Appearance (Auto mode toggle, dark/light theme
+      pickers, now both disabled while Auto mode is off; Follow my wallpaper; From the
+      Current Wallpaper; wallpaper toggles), Themes (installed count, favourites, Open the
+      Theme Store, Make Your Own, Theme Studio, folders add/remove, import field and
+      Import File or Folder…), General (shortcut field + Save, preview language, launch
+      at login, Install `utheme` Command, Show Welcome Screen), Maintenance (Run Checks,
+      Fix Problems, Open Backups Folder, Undo All Integrations… with its confirmation).
+- [ ] The picker's ⌘1–⌘5 open those pages; a failed switch's banner says "Settings →
+      Integrations"; the maker's follow-wallpaper help says "Settings → Appearance".
+
 - [ ] Auto mode: turn it on, pick dark and light themes, then toggle macOS appearance in
       System Settings. utheme follows within about a second. Picking a light theme while
       dark saves it as the light choice (banner) without applying it.
@@ -198,6 +221,9 @@ Then:
 - [ ] Undo All Integrations… restores everything (compare with the backup).
 
 ## 6b. Store and share codes in the app. VERIFY all
+
+(The Store moved out of Settings into its own window on 2026-11-20: §6e. Where this
+section says "Store tab", read "Store window"; the rules are unchanged.)
 
 Written on Linux without compiling (docs/STORE.md, "What the user sees"). Expect compile
 fixes first; keep the behaviour. Use a scratch home with no `installed` key in config.toml,
@@ -376,6 +402,57 @@ person. Use a scratch home (`UTHEME_HOME=/tmp/ut .build/debug/UThemeApp --picker
       snippets set them; real pages follow their own design. lazygit's selected line is on
       blue as lazygit's default; where the text wouldn't read on blue it turns black/white.
 
+## 6e. Store window. VERIFY all (eyes)
+
+docs/STORE.md "The Store window". Built 2026-11-20; rendered offscreen to PNG (Discover
+light/dark, All, search, a collection, a theme's page and its terminal page, the large
+preview, Import Code empty and with a code, a small 860×560 window) and looked at, and
+timed with 500 synthetic themes (STORE.md "Speed"). Nobody has clicked through it. Use a
+scratch home: `UTHEME_HOME=/tmp/ut .build/debug/UThemeApp --store`, and once with
+`UTHEME_STORE_SYNTHETIC=500` for the big catalog.
+
+- [ ] **Ways in**: picker + card (click, and arrow keys + Return), `+` and ⌘I in the
+      picker, status menu → Get Themes…, ⇧⌘I, Settings → Themes → Open the Theme Store,
+      `utheme store --open`, `utheme store --open nord` (opens Nord's page),
+      `utheme open store`, each with the app running and not running. A second request
+      brings the open window forward.
+- [ ] **Window**: resizable (smallest 860×560, nothing clipped), green button goes full
+      screen, Dock icon + ⌘-Tab while open, gone after closing (with the Studio open too,
+      the icon stays until both are closed). Size and place are remembered.
+- [ ] **Discover**: the banner shows a theme's desktop on the right over its blurred
+      picture, with Install (Apply / In Use when installed), Try, Details; a different
+      theme tomorrow. Shelves scroll sideways; See All opens the section.
+- [ ] **Cards**: each shows its own desktop picture within a moment of appearing (a
+      coloured stand-in first). Install installs at once (the picker has it; the
+      Installed count changes); hover an installed card → Remove; Remove on the current
+      theme or one of your own is disabled and its tooltip says why. Right-click menu:
+      Show Details, Large Preview, Apply / Install, Try, favourites, Remove, Copy Share
+      Code, Open in Studio, Open Source Page (only with a web source), Show in Finder.
+- [ ] **Search and sort**: `/` focuses search; "catppuccin", an author's name, "light",
+      a collection name all find themes; typing from Discover shows results; esc clears,
+      ↓ / ⏎ go back to the grid. Sort menu: Name, Collection, Recently Added (dated themes
+      first). Nothing found → "Search All Themes" from a narrower section.
+- [ ] **A theme's page**: ↑ ↓ / 1–3 / dots switch Desktop / Terminal / Editor; ← → next
+      theme in the grid's order; ⏎ installs (applies when installed); `t` tries (banner
+      with Revert / Keep and Install, reverts after 10 s); `e` opens it in the Studio;
+      ··· menu works; the source link opens the browser; family and "More from" cards
+      open their pages; esc or ‹ goes back with the card still selected.
+- [ ] **Large preview**: space on a card or on a page: fills the window (the screen in
+      full screen); ← → themes, ↑ ↓ pages, ⏎ applies, esc / space back.
+- [ ] **Keyboard on grids**: arrows and hjkl move the selection ring and scroll to it;
+      on Discover ↑ ↓ jump between the banner and shelves; `[` `]` change section.
+- [ ] **Import Code**: paste `utheme code rose-pine` output: the theme appears on the scene
+      at once, Desktop / Terminal / Editor switch, Install installs (finds the built-in).
+      A changed character shows the inline error and no Install. A path or git URL shows
+      Import. The text survives switching sections.
+- [ ] **Big catalog** (`UTHEME_STORE_SYNTHETIC=500`): flick-scroll All from top to bottom
+      and back: smooth, pictures fill in when you stop; typing a search stays instant;
+      22+ collections in the sidebar scroll. Memory stays reasonable (Activity Monitor;
+      the picture cache is capped at ~190 MB).
+- Known: pictures are rendered on the main thread (SwiftUI's `ImageRenderer`), ~25 ms
+      each, only while scrolling has paused; a first look at a full grid takes ~1 s to
+      fill in. A disk cache would make reopening instant if that bothers anyone.
+
 ## 7. Safety (the most important section). Read SAFETY.md first
 
 For each of Ghostty, VS Code, Zed, VSCodium, Helix and Zen, starting from a real config with
@@ -417,7 +494,9 @@ person looking at the screen are marked **eyes**.
 | 4 picker | eyes | Not verified: the popover is transient, and the ⌃⌥⌘T keystroke sent via System Events opened no window I could see. Needs a person (or Screen Recording for the agent). |
 | 5 integrations | see notes | **ghostty** ✅ SIGUSR2 reloads live on macOS (Ghostty 1.3.2), absolute `config-file` path works; disable now signals too, so the user's colours come back at once. **zed** ✅ settings + theme object round trip; no theme errors in Zed's log; live look: eyes. **zen** ✅ files: both profiles, `@import` goes first, everything removed on disable; CSS coverage: eyes (Zen was in use). Leftover: once Zen restarts while enabled, `prefs.js` keeps `toolkit.legacyUserProfileCustomizations.stylesheets=true`. **terminal-app** ✅ other profiles untouched (checked with a domain compare), new windows use the utheme profile; ❌ live: a running Terminal ignores profile edits from outside, so the AppleScript reload was removed (Shell integration covers open windows). **macos-accent** ✅ written, and an unset (Multicolour) accent is deleted again on disable; live pickup: eyes. **macos-appearance** ✅ flips; was not restored on disable (fixed). **macos-wallpaper** ✅ both displays; was not restored on disable and uninstall deleted the picture it pointed to (fixed). Other Spaces: eyes. **xcode** ✅ defaults + valid `.xccolortheme`, removed on disable; Xcode picking it up: eyes. **ctui / ttyp** ✅ `~/Library/Application Support/<name>` is where both keep their data. **claude-code**, **shell** ✅ round trip. **neovim**: the real `init.lua` here is a self-referencing symlink, so nothing could be hooked; utheme now says so instead of a silent ✓. VS Code, VSCodium, Helix, kitty, iTerm2, Warp, btop, tmux, Obsidian, JankyBorders, SketchyBar: not installed, so only file round trips in a scratch home. |
 | 6 settings / auto / maker | eyes | Not verified (GUI). `utheme new --from-image` and `--accent` work from the CLI. |
-| 6b store / share codes (app) | VERIFY | Written on Linux 2026-10-18, never compiled. |
+| 6 settings (rebuilt) | eyes | 2026-11-20: five sidebar pages, grouped forms; window sized by the window (hosting controller `.minSize` only), min 640×420, remembers its frame. Every page rendered offscreen at 640×420 (dark) and 1000×760 (light) and scrolled to the bottom; footers and controls checked. The owner's "doesn't scroll" didn't reproduce offscreen with the old code (it scrolled programmatically there), so whether wheel scrolling now works: eyes. |
+| 6b store / share codes (app) | VERIFY | Written on Linux 2026-10-18, never compiled. The Store is now a window (6e). |
+| 6e store window | eyes | 2026-11-20: compiles; rendered offscreen and looked at (fixes made: banner layout, detail stage letterboxing, footers); 500-theme timings in STORE.md. Clicking, keys, full screen, Dock icon: eyes. |
 | 6c theme studio | eyes | 2026-11-20: compiles; driven by a throwaway script in a scratch home (edit, warning + fix, undo/redo, lock + regenerate, save as copy, save in place with backup, autosave on quit, restore banner, `--studio-draft` from `utheme new --studio`, the running-app notification from `utheme studio nord`); window rendered to PNG and looked right. Clicking, sliders, full screen, Dock icon, close sheet: eyes. |
 | 6d large preview | eyes | 2026-11-20: compiles; all three pages rendered for all 22 bundled themes with the contact sheet and looked at (layout fixes made: windows no longer hide the browser's tabs; lazygit's selected line kept readable). ScenePaletteTests cover contrast, light, monochrome and missing keys. Opening it, keys, full-screen window: eyes. |
 | 7 safety | ✅ after fixes | Ghostty, Zed, Zen, Claude Code, ttyp, ctui, .zshrc, Terminal prefs, Xcode/accent defaults, wallpaper and appearance: enable → 3 switches → disable/uninstall gives the original back byte for byte. Kept-own-pick (Zed) ✅, backups per edit ✅, `chmod 444` refused with "left untouched for safety" ✅. VS Code/VSCodium/Helix in a scratch home. **Release-blocking bugs found and fixed, each with a SafetyTests case:** (1) a TOML/conf key edit dropped a trailing comment and reformatted the line, so Helix's `theme = "x"  # mine` came back without the comment; (2) CRLF files lost their final newline on every edit type (`"\r\n"` is one Character, so `hasSuffix("\n")` is false); (3) VS Code's `extensions.json` (every installed extension) was re-serialised with `atomicWrite`, bypassing the guard; now a guarded one-entry edit (`EditKind.arrayEntry`); (4) Terminal.app rewrote all profiles from a possibly empty read, with no backup or check; now refused/backed up/verified, and utheme's profile is removed on disable. |

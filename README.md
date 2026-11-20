@@ -57,15 +57,15 @@ Install `utheme` Command.
   apps (desktop), tmux, btop and lazygit (terminal), and a full editor. **↑ ↓** switch
   pages, **← →** the previous/next theme in the picker's order, **Return** applies,
   **Esc** or **Space** go back.
-- Settings: **⌘1–⌘4** switch tabs. Maker: **⌘S** save, **⏎** save & apply, **⌘D** dark/light,
+- Settings: **⌘1–⌘5** switch pages (Integrations, Appearance, Themes, General, Maintenance). Maker: **⌘S** save, **⏎** save & apply, **⌘D** dark/light,
   **⌘R** shuffle, **⌘O** image, **⇧⌘W** wallpaper. **⌘W** / **Esc** close windows.
 - **Folders:** drag a theme onto another to make a folder, onto a folder to add it,
   and out of an open folder to take it out. Click the folder name to rename it.
   The Dark / Light filter keeps folders and shows only what matches inside them.
 - **⌥-click** a theme (or press **T**) to try it for ten seconds.
 - **⌃⌘]** / **⌃⌘[** switch to the next or previous theme (favourites first).
-- **Auto mode** (Settings → General) follows macOS light/dark.
-- **Follow my wallpaper** (Settings → General, or the maker) makes a theme from the
+- **Auto mode** (Settings → Appearance) follows macOS light/dark.
+- **Follow my wallpaper** (Settings → Appearance, or the maker) makes a theme from the
   desktop picture whenever it changes and switches to it, with the picture as its
   background. Light for a bright picture, dark otherwise (or as macOS is, with Auto mode).
   Once: "Use My Wallpaper" in the maker, or `utheme new --from-wallpaper --apply`.
@@ -94,13 +94,20 @@ exact colours instead, at the cost of the scrollback keeping the old ones.
 
 **Store and share codes.** The picker shows the themes you've installed, plus your own.
 A new install starts with eight (Tokyo Night, Catppuccin, Catppuccin Latte, Gruvbox,
-Nord, Everforest, Kanagawa, Rosé Pine); the rest are in the store, free. Switching to a
-theme installs it, and removing one only hides it. A share code is a theme's colours in
+Nord, Everforest, Kanagawa, Rosé Pine); the rest are in the **Theme Store**, free: the
+picker's **+** card, **Get Themes…** in the menu bar menu, or `utheme store --open`. It's
+its own window: a daily featured theme, shelves per collection, search by name, author or
+collection, sorting, a page per theme with its desktop / terminal / editor previews,
+licence and source, and **Space** for the full-size preview. Switching to a theme
+installs it, and removing one only hides it. A share code is a theme's colours in
 one short line (`ut1-…`) you can paste in a chat; it carries nothing but colours, so
 importing one is safe. Details in [docs/STORE.md](docs/STORE.md).
 
 ```sh
 utheme store --dark            # every theme, ✓ marks the installed ones
+utheme store --collections     # the libraries themes come from
+utheme store catppuccin --sort recent
+utheme store --open nord       # the Store window on Nord's page
 utheme add lumon miasma        # install (show in the picker)
 utheme remove hackerman        # hide again; nothing is deleted
 utheme code nord               # print Nord's share code
