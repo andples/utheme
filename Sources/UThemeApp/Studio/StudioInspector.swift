@@ -51,10 +51,18 @@ struct StudioInspector: View {
             Swatch(color: c, size: 46)
             VStack(alignment: .leading, spacing: 3) {
                 Text(key).font(.system(size: 15, weight: .semibold, design: .monospaced))
-                Text(studio.draft.isDerived(key) ? "derived · no line in colors.toml" : "set in colors.toml")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(statusLine).font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+
+    private var isANSI: Bool { ThemeDraft.ansiKeys.contains(key) }
+
+    private var statusLine: String {
+        if isANSI {
+            return studio.draft.isOverridden(key) ? "overridden · its own line in colors.toml" : "derived from the named colours"
+        }
+        return studio.draft.isDerived(key) ? "derived · no line in colors.toml" : "set in colors.toml"
     }
 
     private func valueSection(_ c: RGB?) -> some View {
@@ -164,13 +172,31 @@ struct StudioInspector: View {
 
     private var optionsSection: some View {
         section("Options") {
-            Toggle(isOn: Binding(get: { studio.draft.isDerived(key) }, set: { studio.setDerived(key, $0) })) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Derived").font(.callout)
-                    Text("Leave it out of colors.toml and let Omarchy's rules fill it").font(.caption2).foregroundStyle(.secondary)
+            if isANSI {
+                // Owner's answer Q2: color0–15 are written only when changed.
+                if studio.draft.isOverridden(key) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Overridden").font(.callout)
+                            Text("Omarchy would derive \(studio.draft.derivedValue(of: key) ?? "?")").font(.caption2).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Reset to Derived") { studio.resetToDerived(key) }
+                            .help("Remove the \(key) line from colors.toml")
+                    }
+                } else {
+                    Text("Derived from the named colours. Change it here to override it; it's written to colors.toml only if it differs.")
+                        .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
+            } else {
+                Toggle(isOn: Binding(get: { studio.draft.isDerived(key) }, set: { studio.setDerived(key, $0) })) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Derived").font(.callout)
+                        Text("Leave it out of colors.toml and let Omarchy's rules fill it").font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(studio.draft.isDerived(key) && (studio.palette.values[key] ?? "").isEmpty)
             }
-            .disabled(studio.draft.isDerived(key) && (studio.palette.values[key] ?? "").isEmpty)
             Toggle(isOn: Binding(get: { studio.draft.isLocked(key) }, set: { _ in studio.toggleLock(key) })) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Locked").font(.callout)
@@ -202,13 +228,18 @@ struct StudioInspector: View {
                 Text("No integration reads it directly").font(.caption).foregroundStyle(.secondary)
             }
             ForEach(studio.usedBy) { u in
-                HStack(spacing: 6) {
-                    Circle().fill(u.enabled ? Color.green : Color.secondary.opacity(0.4)).frame(width: 6, height: 6)
-                    Text(u.name).font(.caption.weight(u.enabled ? .semibold : .regular))
-                    Spacer()
-                    Text(u.keys.joined(separator: ", ")).font(.caption2.monospaced()).foregroundStyle(.tertiary).lineLimit(1)
+                Button { studio.showFiles(u.adapter) } label: {
+                    HStack(spacing: 6) {
+                        Circle().fill(u.enabled ? Color.green : Color.secondary.opacity(0.4)).frame(width: 6, height: 6)
+                        Text(u.name).font(.caption.weight(u.enabled ? .semibold : .regular))
+                        Spacer()
+                        Text(u.keys.joined(separator: ", ")).font(.caption2.monospaced()).foregroundStyle(.tertiary).lineLimit(1)
+                        Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold)).foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
                 }
-                .help("\(u.enabled ? "On" : "Off") · reads \(u.keys.joined(separator: ", ")) in \(u.templates.joined(separator: ", "))")
+                .buttonStyle(.plain)
+                .help("\(u.enabled ? "On" : "Off") · reads \(u.keys.joined(separator: ", ")) in \(u.templates.joined(separator: ", ")). Click to see its files.")
             }
         }
     }

@@ -3,76 +3,151 @@ import AppKit
 import SwiftUI
 import UThemeKit
 
-/// The canvas: the draft's resolved palette on the shared scene tiles (terminal and
-/// editor in phase 1), on a backdrop of the theme's colours, with the draft's warnings
-/// along the bottom. Everything is drawn from `ThemeDraft.palette` (`Palette.resolve`),
-/// so derived keys look exactly as Omarchy would make them.
+/// The middle of the Studio: the canvas of live previews or the Files view, with the
+/// draft's warnings along the bottom.
+@MainActor
+struct StudioCentreView: View {
+    @ObservedObject var studio: StudioModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            switch studio.centre {
+            case .previews: StudioCanvas(studio: studio)
+            case .files: StudioFilesView(studio: studio)
+            }
+            StudioIssuesBar(studio: studio)
+        }
+    }
+}
+
+/// The canvas: the draft's resolved palette on the shared scene tiles (the close-up
+/// terminal + editor, and the large preview's desktop, terminal and editor pages), live
+/// as you edit. Everything is drawn from `ThemeDraft.palette` (`Palette.resolve`), so
+/// derived keys look exactly as Omarchy would make them. Point at anything to see which
+/// key paints it; click to select that key.
 @MainActor
 struct StudioCanvas: View {
     @ObservedObject var studio: StudioModel
-    @State private var background: NSImage?
+    @AppStorage("studioCanvasPage") private var page = StudioPage.all
+    @State private var language = PreviewLanguage.saved
+    @State private var wallpaper: NSImage?
 
     var body: some View {
         let _ = studio.revision
-        let p = studio.palette
         VStack(spacing: 0) {
+            header
+            Divider()
             GeometryReader { geo in
-                let wide = geo.size.width > 900
                 ScrollView {
-                    VStack(spacing: 18) {
-                        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 18)) : AnyLayout(VStackLayout(spacing: 18))
-                        layout {
-                            TerminalTile(palette: p, fontSize: wide ? 12 : 11.5)
-                                .frame(minHeight: 400)
-                            EditorTile(palette: p)
-                                .frame(minHeight: 400)
+                    LazyVStack(alignment: .leading, spacing: 22) {
+                        ForEach(page == .all ? StudioPage.allCases.filter { $0 != .all } : [page]) { p in
+                            VStack(alignment: .leading, spacing: 6) {
+                                if page == .all {
+                                    Text(p.caption).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                                }
+                                scene(p)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+                            }
                         }
-                        swatchStrip(p)
                     }
-                    .padding(26)
-                    .frame(minHeight: geo.size.height)
+                    .padding(22)
+                    .frame(minHeight: geo.size.height, alignment: .top)
                 }
-                .background(backdrop(p))
+                .background(Color(nsColor: .underPageBackgroundColor))
             }
-            issuesBar
         }
-        .onAppear(perform: loadBackground)
-        .onChange(of: studio.draft.backgrounds) { _, _ in loadBackground() }
+        .onAppear(perform: loadWallpaper)
+        .onChange(of: studio.draft.backgrounds) { _, _ in loadWallpaper() }
+        .onChange(of: studio.draft.meta.wallpaper) { _, _ in loadWallpaper() }
     }
 
-    /// The theme's own background picture when it has one, else a gradient of its colours.
-    @ViewBuilder private func backdrop(_ p: Palette) -> some View {
-        if let background {
-            Image(nsImage: background).resizable().aspectRatio(contentMode: .fill)
-                .overlay(Color(p.background).opacity(0.25))
-                .clipped()
+    private var header: some View {
+        HStack(spacing: 10) {
+            CentrePicker(studio: studio)
+            Picker("", selection: $page) {
+                ForEach(StudioPage.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .help("Which previews to show")
+            Spacer()
+            Menu {
+                ForEach(PreviewLanguage.allCases) { l in
+                    Button(l.rawValue) {
+                        language = l
+                        UserDefaults.standard.set(l.rawValue, forKey: PreviewLanguage.defaultsKey)
+                    }
+                }
+            } label: { Text(language.rawValue) }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("Code language in the editors (one shared approximation of syntax colours)")
+            Toggle(isOn: $studio.highlightSelected) {
+                Label("Highlight", systemImage: "scope")
+            }
+            .toggleStyle(.button)
+            .help("Veil everything not painted in the selected colour (hovering a key in the list does it too)")
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 12).padding(.vertical, 7)
+    }
+
+    @ViewBuilder private func scene(_ p: StudioPage) -> some View {
+        let palette = studio.palette
+        let token = "\(studio.revision)|\(p.rawValue)|\(language.rawValue)|\(wallpaper == nil ? 0 : 1)"
+        if let page = p.scene {
+            let scene = ScenePalette(palette: palette, accentOverride: studio.draft.meta.accent)
+            PickableScene(studio: studio, size: SceneCanvas.size, token: token,
+                          context: { _ in page == .terminal ? .terminal : .app }) {
+                SceneCanvas(scene: scene, page: page, themeName: studio.draft.name, wallpaper: wallpaper, language: language)
+            }
         } else {
-            LinearGradient(colors: [Color(p.background), Color(p.accent).opacity(0.5), Color(p.rgb("magenta")).opacity(0.3)],
-                           startPoint: .bottomLeading, endPoint: .topTrailing)
-                .background(Color(p.rgb("darker_background")))
-        }
-    }
-
-    /// The main roles at a glance; click one to select it.
-    private func swatchStrip(_ p: Palette) -> some View {
-        HStack(spacing: 0) {
-            ForEach(["background", "lighter_background", "selection", "muted", "foreground", "accent",
-                     "red", "orange", "yellow", "green", "cyan", "blue", "magenta"], id: \.self) { k in
-                Button { studio.select(k) } label: {
-                    Rectangle().fill(Color(p.rgb(k)))
-                        .frame(height: 34)
-                        .overlay(alignment: .bottom) {
-                            if studio.selectedKey == k { Rectangle().fill(Color(p.foreground)).frame(height: 3) }
-                        }
-                }
-                .buttonStyle(.plain)
-                .help(k)
+            let w = CloseUpScene.size.width
+            PickableScene(studio: studio, size: CloseUpScene.size, token: token,
+                          context: { pt in pt.x < w / 2 ? .terminal : .app }) {
+                CloseUpScene(palette: palette, wallpaper: wallpaper, select: studio.select, selected: studio.selectedKey)
+                    .id(language)
             }
         }
-        .sceneWindow(cornerRadius: 8)
     }
 
-    @ViewBuilder private var issuesBar: some View {
+    /// `[macos] wallpaper` when it names one of the backgrounds, else the first.
+    private func loadWallpaper() {
+        let d = studio.draft
+        let named = d.meta.wallpaper.map { ($0 as NSString).lastPathComponent }
+        guard let url = d.backgrounds.first(where: { $0.lastPathComponent == named }) ?? d.backgrounds.first else {
+            wallpaper = nil
+            return
+        }
+        if let img = Thumbnails.shared.cached(url) { wallpaper = img; return }
+        Thumbnails.shared.load(url, maxPixel: 1800) { img in wallpaper = img }
+    }
+}
+
+/// Previews | Files.
+struct CentrePicker: View {
+    @ObservedObject var studio: StudioModel
+    var body: some View {
+        Picker("", selection: $studio.centre) {
+            Label("Previews", systemImage: "rectangle.on.rectangle").tag(StudioModel.Centre.previews)
+            Label("Files", systemImage: "doc.text").tag(StudioModel.Centre.files)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .help("The live previews, or the files each integration would write")
+    }
+}
+
+/// The draft's warnings, with their one-click fixes.
+@MainActor
+struct StudioIssuesBar: View {
+    @ObservedObject var studio: StudioModel
+
+    var body: some View {
+        let _ = studio.revision
         let issues = studio.issues
         if !issues.isEmpty {
             Divider()
@@ -96,12 +171,6 @@ struct StudioCanvas: View {
             }
             .background(.bar)
         }
-    }
-
-    private func loadBackground() {
-        guard let url = studio.draft.backgrounds.first else { background = nil; return }
-        if let img = Thumbnails.shared.cached(url) { background = img; return }
-        Thumbnails.shared.load(url, maxPixel: 1600) { img in background = img }
     }
 }
 #endif

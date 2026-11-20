@@ -54,6 +54,33 @@ final class StudioModel: ObservableObject {
     /// Bumped on every undo/redo/edit so SwiftUI refreshes the undo buttons.
     @Published private(set) var revision = 0
 
+    // Phase 2: everywhere previews and the Files view.
+
+    /// What the middle of the window shows.
+    enum Centre: String, CaseIterable, Identifiable {
+        case previews = "Previews", files = "Files"
+        var id: String { rawValue }
+    }
+    @Published var centre: Centre = .previews {
+        didSet { if centre == .files && oldValue != .files { refreshFiles() } }
+    }
+    /// A key the pointer is over in the Roles list: the canvas shows where it lands.
+    @Published var hoveredKey: String?
+    /// Keep the selected key highlighted on the canvas (everything else veiled).
+    @Published var highlightSelected = false
+    /// Files view: every integration, not just enabled ones.
+    @Published var filesEveryAdapter = false { didSet { if oldValue != filesEveryAdapter { refreshFiles() } } }
+    /// Files view: the integration shown.
+    @Published var filesAdapter: String?
+    /// Files view: adapter id → colour style to preview (never written to config.toml).
+    @Published private(set) var stylePreview: [String: String] = [:]
+    /// Files view: what each integration would write for the draft (on the worker).
+    @Published private(set) var files: [StudioIntegration] = []
+    @Published private(set) var filesLoading = false
+    @Published private(set) var filesError: String?
+    private var filesTimer: Timer?
+    private var filesRequest = 0
+
     /// The values as last saved (or as opened); `isDirty` compares against it. Nil for a
     /// draft that has never been saved (always dirty).
     private var baseline: Snapshot?
@@ -147,9 +174,19 @@ final class StudioModel: ObservableObject {
     func undo() { if undoManager.canUndo { undoManager.undo() } }
     func redo() { if undoManager.canRedo { undoManager.redo() } }
 
-    /// Sets a key's raw value (a hex colour); invalid input is ignored.
+    /// Sets a key's raw value (a hex colour); invalid input is ignored. `color0–15` get a
+    /// line only when they differ from what Omarchy derives (STUDIO.md, owner's answer Q2).
     func setColor(_ key: String, _ rgb: RGB, name: String? = nil) {
-        edit(name ?? "Change \(key)") { $0.set(key, rgb.hex) }
+        edit(name ?? "Change \(key)") { $0.setColor(key, rgb.hex) }
+    }
+
+    /// An overridden ANSI colour back to the value Omarchy derives (drops its line).
+    func resetToDerived(_ key: String) {
+        edit("Reset \(key)") { $0.resetToDerived(key) }
+    }
+
+    func resetAllANSI() {
+        edit("Reset ANSI Overrides") { d in for k in d.overriddenANSI { d.resetToDerived(k) } }
     }
 
     /// Derived: no line in colors.toml (Omarchy fills it). Off writes today's resolved value.
@@ -199,6 +236,53 @@ final class StudioModel: ObservableObject {
         savedCode = nil
         scheduleAutosave()
         scheduleUsedBy()
+        if centre == .files { scheduleFiles() }
+    }
+
+    // MARK: - Files view (what each integration would write; nothing is applied)
+
+    /// Shows an integration's files ("Used by" links here).
+    func showFiles(_ adapter: String) {
+        filesAdapter = adapter
+        if !files.contains(where: { $0.adapter == adapter }) && !(app.config.isEnabled(adapter)) {
+            filesEveryAdapter = true
+        }
+        centre = .files
+    }
+
+    /// Previews an integration in another colour style; config.toml is never touched
+    /// (`utheme style` is what changes the setting).
+    func previewStyle(_ adapter: String, _ style: String?) {
+        stylePreview[adapter] = style
+        refreshFiles()
+    }
+
+    private func scheduleFiles() {
+        filesTimer?.invalidate()
+        filesTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshFiles() }
+        }
+    }
+
+    func refreshFiles() {
+        filesTimer?.invalidate()
+        filesRequest += 1
+        let n = filesRequest, d = draft, every = filesEveryAdapter, styles = stylePreview
+        filesLoading = true
+        app.work({ e in try e.studioFiles(draft: d, everyAdapter: every, styles: styles) }) { [weak self] r in
+            guard let self, n == self.filesRequest else { return }
+            self.filesLoading = false
+            switch r {
+            case .success(let list):
+                self.files = list
+                self.filesError = nil
+                if self.filesAdapter == nil || !list.contains(where: { $0.adapter == self.filesAdapter }) {
+                    self.filesAdapter = list.first { !$0.files.isEmpty }?.adapter ?? list.first?.adapter
+                }
+            case .failure(let error):
+                self.filesError = "\(error)"
+            }
+        }
     }
 
     // MARK: - used by
@@ -210,6 +294,21 @@ final class StudioModel: ObservableObject {
         selectedKey = key
         refreshUsedBy()
     }
+
+    /// A click on the canvas: the keys that paint what was clicked, best first. Clicking
+    /// the same thing again steps to the next key with that colour (`accent` → `blue` →
+    /// `color4` when they're all the same).
+    func pick(_ keys: [String]) {
+        let listed = keys.filter(StudioRoles.keys.contains)
+        guard !listed.isEmpty else { return }
+        if listed == lastPick, let i = listed.firstIndex(of: selectedKey) {
+            select(listed[(i + 1) % listed.count])
+        } else {
+            select(listed[0])
+        }
+        lastPick = listed
+    }
+    private var lastPick: [String]?
 
     private func scheduleUsedBy() {
         usedByTimer?.invalidate()
@@ -289,6 +388,7 @@ final class StudioModel: ObservableObject {
         if !StudioRoles.keys.contains(selectedKey) { selectedKey = "background" }
         revision += 1
         refreshUsedBy()
+        if centre == .files { refreshFiles() }
         if dirty { scheduleAutosave() }
     }
 

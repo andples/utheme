@@ -60,6 +60,12 @@ struct StudioRolesList: View {
         }
         .id(key)
         .contentShape(Rectangle())
+        .onHover { inside in hover(key, inside) }
+    }
+
+    /// The canvas veils everything this key doesn't paint while the pointer is on it.
+    private func hover(_ key: String, _ inside: Bool) {
+        if inside { studio.hoveredKey = key } else if studio.hoveredKey == key { studio.hoveredKey = nil }
     }
 
     private func ansiGrid(_ warned: Set<String>) -> some View {
@@ -83,13 +89,30 @@ struct StudioRolesList: View {
                                 }
                         }
                         .buttonStyle(.plain)
-                        .help("\(key): \(studio.palette.values[key] ?? "")" + (studio.draft[key] == nil ? " (derived)" : " (set in colors.toml)"))
+                        .help("\(key): \(studio.palette.values[key] ?? "")" + (studio.draft.isOverridden(key) ? " (overridden; derived would be \(studio.draft.derivedValue(of: key) ?? "?"))" : " (derived)"))
                         .id(key)
+                        .onHover { inside in hover(key, inside) }
+                        .contextMenu {
+                            Button("Reset \(key) to Derived") { studio.resetToDerived(key) }
+                                .disabled(!studio.draft.isOverridden(key))
+                        }
                     }
                 }
             }
-            Text("Derived from the named colours unless set; a dot marks an override.")
-                .font(.caption2).foregroundStyle(.tertiary).frame(maxWidth: .infinity, alignment: .leading)
+            let overridden = studio.draft.overriddenANSI
+            if overridden.isEmpty {
+                Text("Derived from the named colours. Change one to override it; a dot marks an override.")
+                    .font(.caption2).foregroundStyle(.tertiary).frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("Overridden: " + overridden.map { $0.replacingOccurrences(of: "color", with: "") }.joined(separator: ", "))
+                        .font(.caption2).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Button("Reset All") { studio.resetAllANSI() }
+                        .buttonStyle(.link).font(.caption2)
+                        .help("Remove every color0–15 line from colors.toml, back to the derived colours")
+                }
+            }
         }
         .padding(.vertical, 4)
     }

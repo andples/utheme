@@ -20,7 +20,7 @@ struct StudioView: View {
                 StudioRolesList(studio: studio)
                     .frame(width: 250)
                 Divider()
-                StudioCanvas(studio: studio)
+                StudioCentreView(studio: studio)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Divider()
                 StudioInspector(studio: studio)
