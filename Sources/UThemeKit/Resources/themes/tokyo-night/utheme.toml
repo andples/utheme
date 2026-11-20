@@ -1,5 +1,6 @@
 name = "Tokyo Night"
 family = "tokyo-night"
+author = "enkia (Tokyo Night), Folke Lemaitre"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/tokyo-night"
 license = "MIT (Omarchy); palette from its upstream theme"
 tags = ["blue", "cool"]

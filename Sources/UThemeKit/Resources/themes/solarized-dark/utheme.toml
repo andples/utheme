@@ -1,0 +1,13 @@
+name = "Solarized Dark"
+family = "solarized"
+collection = "Solarized"
+author = "Ethan Schoonover"
+license = "MIT"
+source = "https://github.com/altercation/solarized"
+tags = ["blue", "muted"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "solarized_dark"
+bat = "Solarized (dark)"
+neovim = { colorscheme = "solarized", plugin = "altercation/vim-colors-solarized" }

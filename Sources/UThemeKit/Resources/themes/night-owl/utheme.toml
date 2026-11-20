@@ -1,0 +1,12 @@
+name = "Night Owl"
+family = "night-owl"
+collection = "Night Owl"
+author = "Sarah Drasner"
+license = "MIT"
+source = "https://github.com/sdras/night-owl-vscode-theme"
+tags = ["blue", "cool"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "night_owl"
+neovim = { colorscheme = "night-owl", plugin = "oxfist/night-owl.nvim" }

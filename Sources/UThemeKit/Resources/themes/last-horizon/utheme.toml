@@ -1,4 +1,5 @@
 name = "Last Horizon"
+author = "HANCORE"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/last-horizon"
 license = "MIT (Omarchy); palette from its upstream theme"
 

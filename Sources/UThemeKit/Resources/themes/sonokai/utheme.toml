@@ -1,0 +1,12 @@
+name = "Sonokai"
+family = "sonokai"
+collection = "Sonokai"
+author = "sainnhe"
+license = "MIT"
+source = "https://github.com/sainnhe/sonokai"
+tags = ["warm", "neon"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "sonokai"
+neovim = { colorscheme = "sonokai", plugin = "sainnhe/sonokai" }

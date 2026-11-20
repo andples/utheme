@@ -1,4 +1,5 @@
 name = "Solitude"
+author = "HANCORE"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/solitude"
 license = "MIT (Omarchy); palette from its upstream theme"
 

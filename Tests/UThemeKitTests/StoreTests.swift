@@ -52,6 +52,32 @@ final class StoreTests: XCTestCase {
         try write(".config/utheme/themes/\(id)/utheme.toml", "name = \"\(name)\"\n")
     }
 
+    // MARK: - catalog
+
+    /// Every bundled theme credits who made it (CREDITS.md, NOTICE) and pairs sensibly.
+    func testEveryBuiltinHasAuthorLicenseAndSource() throws {
+        let lib = engine().library
+        let builtins = lib.themes.filter { $0.origin == .builtin }
+        XCTAssertGreaterThan(builtins.count, 300)
+        for t in builtins {
+            XCTAssertFalse((t.meta.author ?? "").trimmingCharacters(in: .whitespaces).isEmpty, "\(t.id): author")
+            XCTAssertFalse((t.meta.license ?? "").trimmingCharacters(in: .whitespaces).isEmpty, "\(t.id): license")
+            XCTAssertTrue((t.meta.source ?? "").hasPrefix("https://"), "\(t.id): source")
+            XCTAssertTrue(ShareCode.isSafeName(t.name), "\(t.id): name \(t.name)")
+            if let v = t.meta.variantOf {
+                let partner = try XCTUnwrap(lib.theme(v), "\(t.id): variant_of \(v)")
+                XCTAssertNotEqual(partner.isLight, t.isLight, "\(t.id) and \(v) have the same mode")
+            }
+            if t.meta.family != nil, let p = lib.partner(of: t) {
+                XCTAssertNotEqual(p.isLight, t.isLight, t.id)
+            }
+        }
+        // Collections the Store groups by; missing means Omarchy.
+        let collections = Set(builtins.compactMap(\.meta.collection))
+        XCTAssertTrue(collections.isSuperset(of: ["Base16", "Base24", "Catppuccin", "Tokyo Night"]), "\(collections)")
+        XCTAssertEqual(builtins.filter { $0.meta.collection == nil }.count, 22, "the Omarchy themes")
+    }
+
     // MARK: - installed set
 
     func testStarterSetIsEightBuiltinsTwoLight() throws {
@@ -275,6 +301,9 @@ final class StoreTests: XCTestCase {
             XCTAssertEqual(copy.meta.source, "share code")
             XCTAssertEqual(copy.files.contains("light.mode"), t.isLight, t.id)
             XCTAssertEqual(copy.palette.ansi, t.palette.ansi, t.id)
+            // Each import scans the user themes for an identical one: keep the folder
+            // small so the test stays linear in the number of built-ins.
+            try FileManager.default.removeItem(at: paths.userThemesDir.appendingPathComponent(r.id))
         }
     }
 

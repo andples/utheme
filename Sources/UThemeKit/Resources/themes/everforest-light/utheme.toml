@@ -1,0 +1,13 @@
+name = "Everforest Light"
+family = "everforest"
+variant_of = "everforest"
+collection = "Everforest"
+author = "sainnhe"
+license = "MIT"
+source = "https://github.com/sainnhe/everforest"
+tags = ["green", "warm", "paper"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "everforest_light"
+neovim = { colorscheme = "everforest", plugin = "sainnhe/everforest" }

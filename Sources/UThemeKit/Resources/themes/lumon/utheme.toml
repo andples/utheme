@@ -1,4 +1,5 @@
 name = "Lumon"
+author = "David Heinemeier Hansson"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/lumon"
 license = "MIT (Omarchy); palette from its upstream theme"
 

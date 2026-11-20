@@ -1,0 +1,20 @@
+mode = "dark"
+
+accent = "#a2cff5"
+selection = "#273e5c"
+muted = "#a0ffa0"
+
+background = "#141f2e"
+lighter_background = "#1e5c1e"
+
+foreground = "#ffcc33"
+dark_foreground = "#1e5c1e"
+
+red = "#fffab1"
+yellow = "#91ccff"
+orange = "#ff8080"
+green = "#80ff80"
+cyan = "#80ff80"
+blue = "#a2cff5"
+magenta = "#0099ff"
+brown = "#e7e7e7"

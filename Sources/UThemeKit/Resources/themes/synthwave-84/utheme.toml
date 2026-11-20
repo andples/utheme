@@ -1,0 +1,11 @@
+name = "SynthWave '84"
+family = "synthwave-84"
+collection = "SynthWave '84"
+author = "Robb Owen"
+license = "MIT"
+source = "https://github.com/robb0wen/synthwave-vscode"
+tags = ["neon", "retro", "purple"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+neovim = { colorscheme = "synthwave84", plugin = "lunarvim/synthwave84.nvim" }

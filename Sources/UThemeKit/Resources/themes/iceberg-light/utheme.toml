@@ -1,0 +1,13 @@
+name = "Iceberg Light"
+family = "iceberg"
+variant_of = "iceberg-dark"
+collection = "Iceberg"
+author = "cocopon"
+license = "MIT"
+source = "https://github.com/cocopon/iceberg.vim"
+tags = ["cool", "minimal"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "iceberg-light"
+neovim = { colorscheme = "iceberg", plugin = "cocopon/iceberg.vim" }

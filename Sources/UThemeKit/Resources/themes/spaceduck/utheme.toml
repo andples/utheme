@@ -1,0 +1,11 @@
+name = "Spaceduck"
+family = "spaceduck"
+collection = "Spaceduck"
+author = "Guillermo Rodriguez (pineapplegiant)"
+license = "MIT"
+source = "https://github.com/pineapplegiant/spaceduck"
+tags = ["purple", "neon"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+neovim = { colorscheme = "spaceduck", plugin = "pineapplegiant/spaceduck" }

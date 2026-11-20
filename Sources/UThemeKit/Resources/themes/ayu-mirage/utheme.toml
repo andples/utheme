@@ -1,0 +1,13 @@
+name = "Ayu Mirage"
+family = "ayu"
+collection = "Ayu"
+author = "Konstantin Pschera (ayu-theme)"
+license = "MIT"
+source = "https://github.com/ayu-theme/ayu-colors"
+tags = ["muted", "warm"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "ayu_mirage"
+zed = "Ayu Mirage"
+neovim = { colorscheme = "ayu-mirage", plugin = "Shatur/neovim-ayu" }

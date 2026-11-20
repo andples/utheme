@@ -1,0 +1,13 @@
+name = "Ayu Dark"
+family = "ayu"
+collection = "Ayu"
+author = "Konstantin Pschera (ayu-theme)"
+license = "MIT"
+source = "https://github.com/ayu-theme/ayu-colors"
+tags = ["warm", "high-contrast"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "ayu_dark"
+zed = "Ayu Dark"
+neovim = { colorscheme = "ayu-dark", plugin = "Shatur/neovim-ayu" }

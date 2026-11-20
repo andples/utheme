@@ -1,0 +1,12 @@
+name = "Zenbones Light"
+family = "zenbones"
+variant_of = "zenbones-dark"
+collection = "Zenbones"
+author = "Michael Chris Lopez"
+license = "MIT"
+source = "https://github.com/zenbones-theme/zenbones.nvim"
+tags = ["paper", "minimal"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+neovim = { colorscheme = "zenbones", plugin = "zenbones-theme/zenbones.nvim" }

@@ -58,7 +58,9 @@ final class TOMLTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(adapters.adapters.count, 17)
         let lib = ThemeLibrary.load(paths: Paths(home: FileManager.default.temporaryDirectory.appendingPathComponent("none")), config: Config())
         XCTAssertEqual(lib.problems, [])
-        XCTAssertEqual(lib.themes.count, 22)
+        let folders = try FileManager.default.contentsOfDirectory(atPath: try XCTUnwrap(Resources.themesDir).path).filter { !$0.hasPrefix(".") }
+        XCTAssertEqual(lib.themes.count, folders.count)
+        XCTAssertGreaterThan(lib.themes.count, 300)
         XCTAssertEqual(lib.theme("catppuccin")?.name, "Catppuccin Mocha")
         XCTAssertEqual(lib.theme("catppuccin")?.meta.native["vscode.theme"], "Catppuccin Mocha")
         XCTAssertEqual(lib.theme("catppuccin")?.meta.native["neovim.colorscheme"], "catppuccin-mocha")

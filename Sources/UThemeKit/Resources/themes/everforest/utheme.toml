@@ -1,5 +1,6 @@
 name = "Everforest"
 family = "everforest"
+author = "sainnhe"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/everforest"
 license = "MIT (Omarchy); palette from its upstream theme"
 tags = ["green", "warm"]

@@ -1,0 +1,11 @@
+name = "Srcery"
+family = "srcery"
+collection = "Srcery"
+author = "Daniel Berg (roosta) and Srcery contributors"
+license = "MIT"
+source = "https://github.com/srcery-colors/srcery-vim"
+tags = ["warm", "retro", "high-contrast"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+neovim = { colorscheme = "srcery", plugin = "srcery-colors/srcery-vim" }

@@ -1,4 +1,5 @@
 name = "Hackerman"
+author = "Bjarne Øverli (bjarneo)"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/hackerman"
 license = "MIT (Omarchy); palette from its upstream theme"
 tags = ["green"]

@@ -1,0 +1,12 @@
+name = "GitHub Dark Dimmed"
+family = "github"
+collection = "GitHub"
+author = "GitHub (Primer)"
+license = "MIT"
+source = "https://github.com/primer/github-vscode-theme"
+tags = ["muted", "cool"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "github_dark_dimmed"
+neovim = { colorscheme = "github_dark_dimmed", plugin = "projekt0n/github-nvim-theme" }

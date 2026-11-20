@@ -1,5 +1,6 @@
 name = "Kanagawa"
 family = "kanagawa"
+author = "Tommaso Laurenzi (rebelot)"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/kanagawa"
 license = "MIT (Omarchy); palette from its upstream theme"
 tags = ["japanese"]

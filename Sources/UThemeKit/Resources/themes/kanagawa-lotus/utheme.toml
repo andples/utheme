@@ -1,0 +1,13 @@
+name = "Kanagawa Lotus"
+family = "kanagawa"
+variant_of = "kanagawa"
+collection = "Kanagawa"
+author = "Tommaso Laurenzi (rebelot)"
+license = "MIT"
+source = "https://github.com/rebelot/kanagawa.nvim"
+tags = ["japanese", "paper", "warm"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "kanagawa-lotus"
+neovim = { colorscheme = "kanagawa-lotus", plugin = "rebelot/kanagawa.nvim" }

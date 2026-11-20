@@ -1,6 +1,7 @@
 name = "Catppuccin Latte"
 family = "catppuccin"
 variant_of = "catppuccin"
+author = "Catppuccin"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/catppuccin-latte"
 license = "MIT (Omarchy); palette from its upstream theme"
 tags = ["pastel"]

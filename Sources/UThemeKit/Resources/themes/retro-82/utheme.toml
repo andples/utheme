@@ -1,4 +1,5 @@
 name = "Retro 82"
+author = "Omarchy contributors"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/retro-82"
 license = "MIT (Omarchy); palette from its upstream theme"
 tags = ["retro"]

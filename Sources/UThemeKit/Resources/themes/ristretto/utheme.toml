@@ -1,4 +1,5 @@
 name = "Ristretto"
+author = "Greg Helding (gthelding)"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/ristretto"
 license = "MIT (Omarchy); palette from its upstream theme"
 tags = ["warm"]

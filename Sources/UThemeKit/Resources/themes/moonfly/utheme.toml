@@ -1,0 +1,11 @@
+name = "Moonfly"
+family = "moonfly"
+collection = "Moonfly"
+author = "bluz71"
+license = "MIT"
+source = "https://github.com/bluz71/vim-moonfly-colors"
+tags = ["high-contrast", "neon"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+neovim = { colorscheme = "moonfly", plugin = "bluz71/vim-moonfly-colors" }

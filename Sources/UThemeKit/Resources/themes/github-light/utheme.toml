@@ -1,0 +1,13 @@
+name = "GitHub Light"
+family = "github"
+variant_of = "github-dark"
+collection = "GitHub"
+author = "GitHub (Primer)"
+license = "MIT"
+source = "https://github.com/primer/github-vscode-theme"
+tags = ["paper", "minimal"]
+
+# The apps' own names for this theme (DESIGN tier 1). vscode comes from vscode.json.
+[native]
+helix = "github_light"
+neovim = { colorscheme = "github_light_default", plugin = "projekt0n/github-nvim-theme" }

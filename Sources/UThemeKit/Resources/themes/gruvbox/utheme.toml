@@ -1,5 +1,6 @@
 name = "Gruvbox"
 family = "gruvbox"
+author = "morhetz (Gruvbox), sainnhe (Gruvbox Material)"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/gruvbox"
 license = "MIT (Omarchy); palette from its upstream theme"
 tags = ["warm", "retro"]

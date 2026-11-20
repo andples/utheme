@@ -5,8 +5,11 @@ wallpaper, light/dark and the accent colour. You pick it from a menu bar app,
 or from the `utheme` command. utheme uses Omarchy's theme format, so the same
 themes work on both systems.
 
-- **22 built-in themes**, plus any Omarchy theme folder or git repo, base16/base24,
-  iTerm2 and Ghostty theme files.
+- **400+ built-in themes**: Omarchy's 22, 54 hand-made from popular themes' own colours
+  (Catppuccin, Tokyo Night, Rosé Pine, Kanagawa, Nightfox, Dracula, Solarized, GitHub, Ayu,
+  ...) and 341 Base16/Base24 schemes. A new install shows 8; the Store has the rest.
+  Plus any Omarchy theme folder or git repo, base16/base24, iTerm2 and Ghostty theme files.
+  Every bundled theme's author and licence is in [CREDITS.md](CREDITS.md).
 - **Make your own** with an Arc-style colour pad. The full palette is derived
   and checked for readability.
 - **It never wipes your settings.** Nothing is touched until you turn an integration

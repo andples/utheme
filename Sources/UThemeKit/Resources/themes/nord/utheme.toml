@@ -1,5 +1,6 @@
 name = "Nord"
 family = "nord"
+author = "Arctic Ice Studio (Sven Greb)"
 source = "https://github.com/basecamp/omarchy/tree/master/themes/nord"
 license = "MIT (Omarchy); palette from its upstream theme"
 tags = ["cool", "blue"]
