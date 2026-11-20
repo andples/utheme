@@ -150,10 +150,21 @@ enum WindowSnapshot {
     // MARK: settings
 
     static func settings(_ model: AppModel, _ out: URL) {
-        for (label, size) in [("small", NSSize(width: 680, height: 460)), ("large", NSSize(width: 980, height: 760))] {
+        for (label, size) in [("small", SettingsView.minSize), ("large", NSSize(width: 1000, height: 760))] {
             for tab in SettingsView.Tab.allCases {
-                let w = window(SettingsView(model: model, initialTab: tab), size: size, dark: label == "small")
+                // The real window (its sizing is what decides whether panes scroll).
+                let w = SettingsView.makeWindow(model: model, tab: tab)
+                w.setFrameAutosaveName("")
+                w.appearance = NSAppearance(named: label == "small" ? .darkAqua : .aqua)
+                w.alphaValue = 0
+                w.ignoresMouseEvents = true
+                w.setContentSize(size)
+                w.orderFrontRegardless()
                 spin(0.8)
+                let content = w.contentView?.frame.size ?? .zero
+                if abs(content.height - size.height) > 1 {
+                    print("! settings \(tab.rawValue) \(label): window is \(Int(content.width))×\(Int(content.height)), asked for \(Int(size.width))×\(Int(size.height))")
+                }
                 snap(w, out.appendingPathComponent("settings-\(tab.id.lowercased())-\(label).png"))
                 // Scrolled to the bottom: is everything reachable?
                 if let sv = biggestScrollView(in: w.contentView), let doc = sv.documentView,

@@ -293,10 +293,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Opens Settings on `tab`; an already open window switches to it. Nil keeps the open
     /// window's tab (a new window starts on Integrations).
     func showSettings(tab: SettingsView.Tab? = nil) {
-        if let tab, windows["settings"] != nil { model.settingsTabRequest = tab }
-        show("settings", title: "utheme Settings", size: NSSize(width: 720, height: 560), resizable: true) {
-            SettingsView(model: model, initialTab: tab ?? .integrations)
+        closePicker(returnFocus: false)
+        if let w = windows["settings"] {
+            if let tab { model.settingsTabRequest = tab }
+            NSApp.activate(ignoringOtherApps: true)
+            w.makeKeyAndOrderFront(nil)
+            return
         }
+        let w = SettingsView.makeWindow(model: model, tab: tab ?? .integrations)
+        w.delegate = self
+        w.identifier = NSUserInterfaceItemIdentifier("settings")
+        windows["settings"] = w
+        NSApp.activate(ignoringOtherApps: true)
+        w.makeKeyAndOrderFront(nil)
     }
 
     func showMaker() {
