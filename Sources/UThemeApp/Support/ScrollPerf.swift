@@ -312,15 +312,24 @@ enum ScrollPerf {
         for word in words { keys.append(""); for ch in word { keys.append(String(ch)) } }
         var typed = ""
         var k = 0
-        log(measure("search typing (\(keys.count) keystrokes, a new one every 4th frame)", w.contentView!) { i in
+        var setter: [String] = []
+        let typing = measure("search typing (\(keys.count) keystrokes, a new one every 4th frame)", w.contentView!) { i in
             if i % 4 == 0 {
                 guard k < keys.count else { return false }
                 if keys[k].isEmpty { typed = "" } else { typed += keys[k] }
+                let t0 = CFAbsoluteTimeGetCurrent()
                 s.query = typed
+                setter.append(String(format: "%@ %.1f/%.1f", typed, s.lastRefresh * 1000, (CFAbsoluteTimeGetCurrent() - t0) * 1000))
                 k += 1
             }
             return true
-        }.line())
+        }
+        log(typing.line())
+        if ProcessInfo.processInfo.environment["UTHEME_PERF_TRACE"] != nil {
+            print("TRACE keystroke frames (query refresh/setter ms → frame ms): " + zip(setter, stride(from: 0, to: typing.busy.count, by: 4).map { typing.busy[$0] })
+                .map { String(format: "%@ → %.1f", $0.0, $0.1) }.joined(separator: ", "))
+            print("TRACE all frames: " + typing.busy.map { String(format: "%.1f", $0) }.joined(separator: " "))
+        }
         s.query = ""
 
         // Section switching: one every 10 frames.
