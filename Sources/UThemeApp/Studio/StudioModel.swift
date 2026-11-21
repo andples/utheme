@@ -106,6 +106,8 @@ final class StudioModel: ObservableObject {
     var trialTimer: Timer?
     /// Shuffle, harmonies, path recipes (StudioTricks.swift).
     let tricks = StudioTricks()
+    /// Contrast targets (StudioContrast.swift): session settings, not theme data.
+    @Published var contrastTargets = ContrastTargets()
 
     /// The values as last saved (or as opened); `isDirty` compares against it. Nil for a
     /// draft that has never been saved (always dirty).

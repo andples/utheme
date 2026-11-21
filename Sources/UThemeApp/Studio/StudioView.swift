@@ -144,6 +144,8 @@ struct StudioToolbar: View {
                 StudioPicturesPanel(studio: studio)
             }
 
+            StudioContrastButton(studio: studio)
+
             Toggle(isOn: $studio.showHistory) { Label("History", systemImage: "clock.arrow.circlepath") }
                 .toggleStyle(.button)
                 .help("Snapshots of the colours over time: point to preview, click to go back (⌘Y)")

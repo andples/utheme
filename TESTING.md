@@ -428,6 +428,14 @@ buttons as blank boxes and drop banner opacity, so button labels and colours nee
       light/dark stays unless the panel's toggle is off; a note says how many changed; ⌘Z.
 - Known: B is drawn without picking or highlight; the history strip holds colours, locks,
       light.mode and the name, not pictures (undo covers pictures).
+- [ ] **Contrast targets** (toolbar ◐ Contrast, scratch `UTHEME_HOME`): rows for foreground,
+      cursor, selection and color1–6/8–14 show current → target; red when below. Switch WCAG ⇄
+      APCA (targets reset to that metric's defaults). Fit on one row moves only its lightness
+      (hue looks the same) and lands on the target; Fit All is one ⌘Z. A locked key shows a lock
+      and isn't moved. `color1` fits write `red`, not an override line (Files view).
+- [ ] **Make Light / Make Dark** (same panel): a new draft "<Name> Light" opens, mode flipped,
+      hues recognisable, readable on the new background; the original theme is unchanged
+      (reopen it). Saved, its utheme.toml has `variant_of` = the original's id.
 
 ### 6c-4. Studio tricks: Shuffle, harmonies, paths. VERIFY all (eyes)
 
