@@ -1,5 +1,62 @@
 # What's next (handoff, 2026-11-20)
 
+## Store scrolling: status (2026-11-21, branch worktree-agent-adf2433f71467e14c, not merged)
+
+Owner's goal: scrolling all themes is instant, at least 120 FPS, and every card shows its
+scene picture. Stopped part-way when the owner asked to stop.
+
+**Done**
+- `UThemeApp --window-snapshot <dir> scroll-perf [picker]` (Support/ScrollPerf.swift) opens a
+  real on-screen window on the ProMotion display. It drives flicks from the display link,
+  posts wheel events, types searches, switches sections and scrolls a Discover shelf. It
+  reports main-thread time per frame, dropped frames, frames with a blank card, and memory.
+  `UTHEME_PERF_TRACE=1` adds detail for each keystroke. Use a scratch `UTHEME_HOME`.
+- Grids and shelves are now NSCollectionViews that reuse AppKit cards
+  (Store/StoreCardGrid.swift). SwiftUI's LazyVGrid can't reach the target: even a trivial
+  card measured p95 9 ms, max 16 ms.
+- Scene pictures (Store/SceneThumbs.swift) are rendered by helper processes
+  (`--render-thumbs`, running ImageRenderer on their own main thread) and saved as PNG in
+  `~/Library/Caches/utheme/thumbs/<build stamp>/<sha key>.png` (about 45 MB for 417 themes).
+  The cache fills in the background 8 s after launch. Pictures are decoded off the main
+  thread into the screen's colour space; an sRGB decode made Core Animation convert every
+  picture on the main thread. In memory: an LRU capped at 96 MB, with prefetch two screens
+  ahead.
+- The sidebar List is `Equatable`, so typing a search doesn't rebuild it.
+
+**Numbers** (release build, M2 Pro, built-in 120 Hz display at 2x, 1240×820 window, 417 themes)
+
+| scenario | before (LazyVGrid) | now |
+|---|---|---|
+| flick All top→bottom→top | p95 13.3, max 39.9 ms, 31 dropped, a blank card in nearly every frame | p95 5–6.6, max 10–12 ms, 0 dropped, no blank cards (warm cache) |
+| cold flick (empty cache) | n/a | max 9.7 ms; cards stay blank until rendered; whole cache ready in about 10 s |
+| search typing | p95 37.9, max 62 ms | p95 21.6, max 43 ms (still over budget) |
+| switching sections | max 104 ms | max ~144 ms (building Discover the first time; still over) |
+| Discover vertical flick | max 74 ms | max ~50 ms (still over) |
+| picker grid, 417 installed | 20 ms every frame | not changed |
+| memory after a full scroll | 129–168 MB | ~60–80 MB footprint |
+
+**Not done; next steps**
+1. Typing and section switching cost about 1 ms for each card that changes (NSTextField
+   drawing, and the pill's attributed string with its SF Symbol is rebuilt every time, so
+   cache it), plus about 5 ms of SwiftUI work per publish. When the results change, cards
+   whose picture isn't in memory are blank for 1–2 frames. Next idea to try: keep
+   LZ4-compressed raw pixels for every theme in memory (synchronous decode ~0.15 ms)
+   instead of decoding PNG.
+2. Discover: its LazyVStack builds a collection view for each shelf as it scrolls into
+   view (~50 ms spikes). Make Discover one AppKit scroll view, or build the shelves up front.
+3. Picker grid (Views/PickerView.swift) with many themes installed: rows aren't lazy and
+   every card has a shadow and a text shadow, so frames take 20 ms. Not started.
+4. Still to do:
+   - run the harness with `UTHEME_STORE_SYNTHETIC=500`;
+   - fix the wheel test on the vertical grid: it moves 0 pt, because the harness's posted
+     events don't reach the grid yet;
+   - update the STORE.md timings and TESTING.md §6e;
+   - have a person check the new cards: hover, Remove, menus, selection ring, IN USE badge;
+   - merge main (UThemeKit moved to UThemeCore; this branch's one engine edit is
+     `SyntheticCatalog.directory` in StoreIndex.swift), keeping main's KeySheet and
+     random-preview additions;
+   - run `./scripts/linux-test.sh` and `./scripts/build-app.sh`.
+
 Read `CLAUDE.md` first (rules: never damage a user's settings, Omarchy parity, adapters
 as data, commit after each working step, repo stays private). This file is the order of
 work. The owner wants as much of it in parallel as possible: one agent per track, each
