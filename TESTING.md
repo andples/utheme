@@ -457,6 +457,22 @@ hasn't been opened. Use a scratch `UTHEME_HOME`.
       moves the comment grey in the editor/terminal tiles and the contrast figure updates.
 - [ ] Files view after an adjust: colors.toml keeps derived keys derived (no flood of
       `color1 = …` lines after a hue rotate on All).
+### 6c-6. Studio tricks: Chart, clashes, gamut, shades. VERIFY all (eyes)
+
+Offscreen render: `UTHEME_HOME=<scratch> .build/debug/UThemeApp --window-snapshot <dir> studio-chart`.
+
+- [ ] **Chart** (Previews | Files | Chart): Normal and Bright rows of six swatches, an L, C
+      and H chart each, "spread N" (orange over 15). Drag a point: the colour changes live,
+      one ⌘Z undoes the whole drag; a locked key's point doesn't move. Chroma chart shows a
+      tick at each colour's sRGB edge.
+- [ ] **Even out**: click flattens the row's lightness (spread near 0), ⇧-click its chroma;
+      locked colours stay and set the target. One undo step.
+- [ ] **Clashes** (Chart, and "Look-alikes" in the Inspector for the selected key): red/magenta,
+      green/cyan, blue/magenta, each colour vs its bright, selection and color8 vs background.
+      "Nudge apart" clears it with a small move, never touches the background or a locked key,
+      and avoids making a new clash when it can.
+- [ ] **Gamut edge**: under the Chroma slider, "sRGB max" follows L and H; "Max chroma" snaps.
+- [ ] **Shades**: nine lightness and five chroma steps under the colour; click picks one (⌘Z).
 
 ## 6d. Large live preview. VERIFY all (eyes)
 

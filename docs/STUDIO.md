@@ -173,6 +173,27 @@ history strip, autosave and locks behave as for any edit.
   `bright_red`, ...); a derived key whose source is out of scope gets a line; `color0–15`
   go through `setColor`. Locked keys aren't written, and a locked key that would change
   through its source is pinned to its old value.
+### Studio tricks: Chart, clashes, gamut, shades
+
+Maths in `UThemeCore/PaletteAnalysis.swift` (PaletteAnalysisTests); UI in
+`StudioChartView.swift`, `StudioShadeStrip.swift`, `StudioModel+Chart.swift`. Every change
+goes through `StudioModel.edit` (undo, history, autosave) and skips locked keys.
+
+- **Chart** (centre picker: Previews | Files | Chart; Huetone / uicolors): the six ANSI hues
+  as columns, normal and `bright_*` as rows, with an OKLCH L, C and H line chart per row.
+  Drag a point vertically to change that channel (live; one undo step per drag). "Spread"
+  is max − min lightness × 100. **Even out** sets every unlocked key of a row to the same
+  lightness (⇧: chroma); locked keys anchor the target.
+- **Clashes** (Huemint adjacency): OKLab ΔE × 100 under a threshold flags red/magenta,
+  green/cyan, blue/magenta (< 8), each hue vs its bright (< 4), `selection` vs background
+  (< 4), `color8` vs background (< 8). Listed in the Chart and as "Look-alikes" in the
+  Inspector. **Nudge apart** finds the smallest move of the unlocked key(s), hue for hue
+  pairs, lightness otherwise (bright goes brighter on dark themes; the background never
+  moves), measured on the resolved draft, preferring moves that make no new clash.
+- **Gamut edge** (oklch.com): under the Inspector's Chroma slider, the sRGB max chroma at
+  the current L and H (`OKLCH.maxChroma`) and a **Max chroma** snap.
+- **Shades** (Coolors): in the Inspector, nine lightness steps and five chroma steps (grey
+  to the gamut edge) of the selected key; click one to pick it.
 
 ## Per-integration preview ("what will my apps get?")
 
