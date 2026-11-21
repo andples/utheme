@@ -1,5 +1,6 @@
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+import UThemeKit
 
 /// The large live preview's role mapping (docs/NEXT.md track C): every bundled theme gives
 /// readable chrome, light themes stay light, greys get graphite, and missing keys don't break it.

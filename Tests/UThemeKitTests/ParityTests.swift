@@ -1,5 +1,6 @@
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+import UThemeKit
 
 /// utheme must produce exactly what Omarchy produces: the fixtures were
 /// generated on an Omarchy machine by `omarchy-theme-color --all` and

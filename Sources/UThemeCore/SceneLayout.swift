@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics // CGSize/CGRect Equatable on Darwin (Foundation alone lacks it)
+#endif
 
 /// Where the large preview's windows sit (docs/NEXT.md track C), for a scene of any size.
 ///

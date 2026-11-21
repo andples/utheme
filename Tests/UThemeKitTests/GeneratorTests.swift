@@ -1,5 +1,6 @@
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+import UThemeKit
 
 final class GeneratorTests: XCTestCase {
     func testEveryHueAndModeIsReadable() {

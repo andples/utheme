@@ -1,5 +1,6 @@
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+import UThemeKit
 
 /// The theme store and share codes (docs/STORE.md): the installed set, install/remove,
 /// install on use, next/prev limits, share codes and importing them.

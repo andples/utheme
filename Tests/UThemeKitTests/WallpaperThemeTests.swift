@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+import UThemeKit
 
 final class WallpaperThemeTests: XCTestCase {
     /// A picture made of colour patches, by share of the area.

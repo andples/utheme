@@ -54,7 +54,7 @@ public struct State: Codable, Sendable, Equatable {
         trial = try? c.decodeIfPresent(TrialRecord.self, forKey: .trial)
     }
 
-    static func load(_ paths: Paths) -> State {
+    package static func load(_ paths: Paths) -> State {
         guard let data = try? Data(contentsOf: paths.stateFile) else { return State() }
         let d = JSONDecoder()
         d.dateDecodingStrategy = .iso8601

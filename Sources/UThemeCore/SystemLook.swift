@@ -5,6 +5,7 @@ import Foundation
 /// few hundred milliseconds (AppleScript, `defaults`), while the terminal reloads at once, so
 /// the app paints its own windows in this look at the commit instead of waiting for macOS
 /// (docs/NEXT.md: switches land everywhere together). nil fields: utheme won't change it.
+/// The engine asks its `Platform` for it (`expectedLook`); UThemeMac fills it in.
 public struct SystemLook: Sendable, Equatable {
     /// true: dark, false: light, nil: utheme leaves light/dark alone (off, or auto mode).
     public var dark: Bool?
@@ -17,24 +18,6 @@ public struct SystemLook: Sendable, Equatable {
     }
 
     public var isEmpty: Bool { dark == nil && accent == nil }
-
-    /// Whether a theme asks for dark mode (`[macos] appearance`, else its palette's mode).
-    public static func isDark(_ theme: Theme) -> Bool {
-        (theme.meta.appearance ?? theme.palette.mode) != "light"
-    }
-
-    /// The look a switch to `theme` leaves macOS in, given which system integrations take
-    /// part in it (`changing`: ids of integrations planned with at least one change).
-    public static func expected(for theme: Theme, changing: Set<String>) -> SystemLook {
-        var look = SystemLook()
-        if changing.contains("macos-appearance") { look.dark = isDark(theme) }
-        if changing.contains("macos-accent") {
-            let chosen = MacSystem.accent(for: theme.palette, override: theme.meta.accent)
-            let v = MacSystem.accentColors(chosen.name)
-            look.accent = .init(name: chosen.name, value: chosen.value, light: v.light, dark: v.dark)
-        }
-        return look
-    }
 }
 
 /// A switch that just went live: the theme, and the look macOS is about to take on.

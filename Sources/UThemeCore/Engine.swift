@@ -49,6 +49,8 @@ public struct DoctorItem: Sendable {
 public final class Engine: @unchecked Sendable {
     public let paths: Paths
     public let system: SystemRunner
+    /// The operating system's side: its own integrations and system-wide changes.
+    public let platform: Platform
     public private(set) var config: Config
     public private(set) var library: ThemeLibrary
     public private(set) var adapters: [Adapter]
@@ -69,26 +71,30 @@ public final class Engine: @unchecked Sendable {
     var templateKeyCache: [String: [String: Set<String>]]?
     let cacheLock = NSLock()
 
-    public init(paths: Paths = Paths(), system: SystemRunner? = nil) {
+    /// The engine for one platform. Front ends use `Engine(paths:system:)` from UThemeKit,
+    /// which picks the platform (`Platforms.native`); this is the seam underneath.
+    public init(paths: Paths, system: SystemRunner, platform: Platform) {
         self.paths = paths
-        if let system {
-            self.system = system
-        } else {
-            let live = LiveSystem(home: paths.home)
-            // A scratch home must not change the real desktop (TESTING.md §4).
-            self.system = paths.isRealHome ? live : ScratchSystem(inner: live, paths: paths)
-        }
+        self.system = system
+        self.platform = platform
         self.config = (try? Config.load(paths)) ?? Config()
         self.library = ThemeLibrary(themes: [])
         self.adapters = []
         reload()
     }
 
+    /// The runner used when none is passed in: the live system, or a `ScratchSystem` around
+    /// it from a scratch home, which must not change the real desktop (TESTING.md §4).
+    public static func defaultSystem(for paths: Paths) -> SystemRunner {
+        let live = LiveSystem(home: paths.home)
+        return paths.isRealHome ? live : ScratchSystem(inner: live, paths: paths)
+    }
+
     /// Re-reads config, themes and adapters from disk.
     public func reload() {
         config = (try? Config.load(paths)) ?? config
         library = ThemeLibrary.load(paths: paths, config: config)
-        var list: [Adapter] = BuiltinAdapters.all
+        var list: [Adapter] = platform.builtinAdapters + BuiltinAdapters.all
         var problems: [String] = []
         var ids = Set(list.map(\.info.id))
         // User adapters override built-in manifests with the same id.
@@ -105,8 +111,7 @@ public final class Engine: @unchecked Sendable {
             list.append(m)
             ids.insert(m.info.id)
         }
-        let platform = system.isMac ? "macos" : "linux"
-        adapters = list.filter { $0.info.platforms.contains(platform) }
+        adapters = list.filter { $0.info.platforms.contains(platform.id) }
             .sorted { ($0.info.category.rawValue, $0.info.name.lowercased()) < ($1.info.category.rawValue, $1.info.name.lowercased()) }
         adapterProblems = problems
         cacheLock.lock()
@@ -323,7 +328,7 @@ public final class Engine: @unchecked Sendable {
             })
         }
         let changing = Set(planned.filter { !$0.1.changes.isEmpty }.map { $0.0.info.id })
-        onCommitted?(Commit(theme: theme, look: SystemLook.expected(for: theme, changing: changing)))
+        onCommitted?(Commit(theme: theme, look: platform.expectedLook(for: theme, changing: changing)))
 
         for (a, p) in slow { results[a.info.id] = runChanges(a, p, &st, actx) }
         let slowReloads: [(String, [Reload])] = slow.map { ($0.0.info.id, $0.1.reloads) }
@@ -514,13 +519,13 @@ public final class Engine: @unchecked Sendable {
             return r.ok ? nil : "defaults failed: \(r.stderr.trimmingCharacters(in: .whitespacesAndNewlines))"
 
         case .darkMode(let dark):
-            return MacSystem.setDarkMode(dark, actx.system)
+            return platform.setDarkMode(dark, actx.system)
 
         case .wallpaper(let url):
-            return MacSystem.setWallpaper(url, actx.system)
+            return platform.setWallpaper(url, actx.system)
 
         case .colorNotification:
-            if !changedDefaults.isEmpty { MacSystem.postColorChange(accent: changedDefaults.contains("-g|AppleAccentColor"), actx.system) }
+            if !changedDefaults.isEmpty { platform.postColorChange(accent: changedDefaults.contains("-g|AppleAccentColor"), actx.system) }
             return nil
 
         case .custom(_, let run):
@@ -998,7 +1003,7 @@ public final class Engine: @unchecked Sendable {
                 } else {
                     _ = system.run(["defaults", "delete", e.target, e.key], timeout: 5)
                 }
-                if e.target == "-g" { MacSystem.postColorChange(system) }
+                if e.target == "-g" { platform.postColorChange(accent: true, system) }
             }
         }
         st.baseline[id] = nil

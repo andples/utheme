@@ -264,7 +264,7 @@ public enum Resources {
             let u = URL(fileURLWithPath: env)
             if valid(u) { return u }
         }
-        let bundleName = "utheme_UThemeKit.bundle"
+        let bundleName = "utheme_UThemeCore.bundle"
         var candidates: [URL] = []
         if let res = Bundle.main.resourceURL {
             candidates.append(res.appendingPathComponent(bundleName))

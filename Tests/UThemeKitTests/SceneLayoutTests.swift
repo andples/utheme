@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+import UThemeKit
 
 /// The large preview's layout for any screen size (SceneLayout): drawn at the screen's own
 /// size (never scaled up), keeps the hand-made 16:10 layout, and keeps every window on

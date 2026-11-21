@@ -22,7 +22,7 @@ public enum SafetyError: Error, CustomStringConvertible, Equatable {
 }
 
 /// What kind of change an edit is, which decides what it may remove.
-enum EditKind {
+package enum EditKind {
     /// Add (or refresh) a utheme marker block.
     case hookInstall(id: String)
     /// Remove a utheme marker block.
@@ -233,11 +233,11 @@ func fingerprint(_ data: Data) -> String {
     return String(h, radix: 16) + "-\(data.count)"
 }
 
-enum UserFiles {
+package enum UserFiles {
     /// Safely edits a file utheme doesn't own. `transform` gets the current text
     /// ("" if missing). Returns false if nothing needed to change.
     @discardableResult
-    static func edit(_ url: URL, kind: EditKind, create: Bool, backups: URL,
+    package static func edit(_ url: URL, kind: EditKind, create: Bool, backups: URL,
                      transform: (String) throws -> String) throws -> Bool {
         let fm = FileManager.default
         let target = resolvingSymlinks(url)
@@ -276,7 +276,7 @@ enum UserFiles {
     }
 
     /// Copies the file into the backups folder (keeping the 20 newest per file name).
-    static func backupFile(_ file: URL, _ data: Data, into dir: URL) throws -> URL {
+    package static func backupFile(_ file: URL, _ data: Data, into dir: URL) throws -> URL {
         let fm = FileManager.default
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         let f = DateFormatter()

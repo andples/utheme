@@ -1,5 +1,6 @@
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+import UThemeKit
 
 /// The Studio's Roles list, contrast readouts and launch requests (app-side helpers kept
 /// in UThemeKit so they're tested everywhere).

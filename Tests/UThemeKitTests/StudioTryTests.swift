@@ -1,5 +1,6 @@
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+import UThemeKit
 
 /// Studio phase 3 (docs/STUDIO.md "Try and compare"): trying an unsaved draft on the
 /// system and reverting it exactly (also after a crash), the draft's pictures, a palette

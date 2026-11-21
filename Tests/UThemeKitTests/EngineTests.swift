@@ -1,5 +1,6 @@
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+import UThemeKit
 
 /// Records commands instead of running them. `binaries` decides what's "installed".
 final class FakeSystem: SystemRunner, @unchecked Sendable {

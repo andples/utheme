@@ -27,6 +27,13 @@ public struct ScenePalette: Sendable, Equatable {
         public func color(light isLight: Bool) -> RGB { isLight ? light : dark }
         /// "Graphite", "Blue" … for labels.
         public var displayName: String { name.prefix(1).uppercased() + name.dropFirst() }
+
+        public init(name: String, value: Int?, light: RGB, dark: RGB) {
+            self.name = name
+            self.value = value
+            self.light = light
+            self.dark = dark
+        }
     }
 
     public let palette: Palette
