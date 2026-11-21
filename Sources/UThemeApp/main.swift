@@ -7,6 +7,11 @@ import AppKit
 // main thread, so assume the isolation the AppKit calls need.
 MainActor.assumeIsolated {
     let app = NSApplication.shared
+    // The Store's picture renderer (SceneThumbs.swift): a helper process the app starts
+    // itself, reading jobs from stdin. Never starts the app.
+    if CommandLine.arguments.contains(SceneThumbWorker.flag) {
+        exit(SceneThumbWorker.run(CommandLine.arguments))
+    }
     // Developer tool: render the large preview for every bundled theme, then quit
     // (scripts/scene-contact-sheet.sh). Never starts the app.
     if CommandLine.arguments.contains(SceneContactSheet.flag) {

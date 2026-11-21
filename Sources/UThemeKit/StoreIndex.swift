@@ -274,6 +274,9 @@ public enum SyntheticCatalog {
     public static let collections = ["Base16", "Base24", "Catppuccin", "Gogh", "Retro", "Pastel",
                                      "Neon", "Earth", "Mono", "Ocean", "Forest", "Desert"]
 
+    /// Where the fake themes claim to live (nothing is there).
+    public static let directory = URL(fileURLWithPath: "/nonexistent/utheme-synthetic")
+
     public static func themes(count: Int, seed: UInt64 = 0x5eed) -> [Theme] {
         var rng = seed
         func next() -> Double {
@@ -283,7 +286,7 @@ public enum SyntheticCatalog {
         let words = ["Aurora", "Basalt", "Cinder", "Dune", "Ember", "Fjord", "Glacier", "Harbor", "Iris",
                      "Juniper", "Kelp", "Lagoon", "Moss", "Nebula", "Onyx", "Pine", "Quartz", "Reef",
                      "Sable", "Tundra", "Umber", "Velvet", "Willow", "Xenon", "Yarrow", "Zephyr"]
-        let dir = URL(fileURLWithPath: "/nonexistent/utheme-synthetic")
+        let dir = directory
         return (0..<count).map { i in
             let hue = next() * 360
             let light = next() < 0.3

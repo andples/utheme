@@ -49,6 +49,7 @@ enum ScrollPerf {
         var done = false
         var blankFrames = 0
         var maxBlank = 0
+        weak var eventWindow: NSWindow?
 
         @MainActor
         func run(_ view: NSView, step: @escaping (Int) -> Bool) {
@@ -67,7 +68,15 @@ enum ScrollPerf {
             l.add(to: .main, forMode: .common)
             link = l
             let end = Date().addingTimeInterval(60)
-            while !done && Date() < end { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.002)) }
+            // Events are dispatched like the app's own loop would (the wheel scenarios post
+            // theirs to the queue; an AppKit scroll view tracks a gesture by pulling the
+            // rest of it from there).
+            while !done && Date() < end {
+                if let e = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.002), inMode: .default, dequeue: true) {
+                    // A posted wheel event has no window of its own: the harness's window gets it.
+                    if e.type == .scrollWheel, e.windowNumber == 0, let w = eventWindow { w.sendEvent(e) } else { NSApp.sendEvent(e) }
+                }
+            }
             link?.invalidate()
             if let observer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes) }
             // let the last frame finish
@@ -98,6 +107,7 @@ enum ScrollPerf {
 
     static func measure(_ name: String, _ view: NSView, _ step: @escaping (Int) -> Bool) -> Stats {
         let m = Meter()
+        m.eventWindow = view.window
         m.run(view, step: step)
         return m.stats(name)
     }
@@ -203,12 +213,14 @@ enum ScrollPerf {
         }
         let content = w.contentView!
         let p = at ?? NSPoint(x: content.bounds.midX + 100, y: content.bounds.midY)
-        let inScreen = w.convertPoint(toScreen: content.convert(p, to: nil))
+        // A windowless event's location reads as a screen point, and the window takes it
+        // as its own: so give it the point in window coordinates.
+        let inWindow = content.convert(p, to: nil)
         let primaryH = NSScreen.screens.first?.frame.height ?? 0
-        let cgPoint = CGPoint(x: inScreen.x, y: primaryH - inScreen.y)
+        let cgPoint = CGPoint(x: inWindow.x, y: primaryH - inWindow.y)
         let sign: Int32 = down ? -1 : 1
-        // Delivered the way NSWindow does: to the view under the pointer (the responder
-        // chain takes it to the scroll view around it).
+        // Posted to the app's event queue for the window (the pointer isn't moved): the
+        // window hands it to the view under that point.
         let target = content.hitTest(content.convert(p, to: content.superview))
         let sv = target?.enclosingScrollView
         let before = sv.map { horizontal ? $0.contentView.bounds.origin.x : y($0) } ?? 0
@@ -222,7 +234,9 @@ enum ScrollPerf {
             cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
             cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: e.phase)
             cg.setIntegerValueField(.scrollWheelEventMomentumPhase, value: e.momentum)
-            if let ns = NSEvent(cgEvent: cg) { target?.scrollWheel(with: ns) }
+            if let ns = NSEvent(cgEvent: cg) {
+                NSApp.postEvent(ns, atStart: false)
+            }
             return true
         }
         let after = sv.map { horizontal ? $0.contentView.bounds.origin.x : y($0) } ?? 0
@@ -249,9 +263,12 @@ enum ScrollPerf {
         log("screen: \(screen?.localizedName ?? "?") @\(screen?.backingScaleFactor ?? 0)x, \(screen?.maximumFramesPerSecond ?? 0) Hz")
         log(String(format: "memory at start: %.0f MB", footprintMB()))
 
+        let thumbs = SceneThumbs.shared
+        let onDiskAtStart = thumbs.diskCount
         let s = StoreModel(app: model)
         WindowSnapshot.spin(until: { s.index.count > 0 }, timeout: 5)
-        log("catalog: \(s.index.count) themes (\(s.synthetic.count) synthetic)")
+        let cold = onDiskAtStart < s.index.count
+        log("catalog: \(s.index.count) themes (\(s.synthetic.count) synthetic); \(onDiskAtStart) pictures on disk at start (\(cold ? "COLD" : "warm")) in \(thumbs.dir.path)")
         s.section = .all
         let w = onScreenWindow(StoreView(store: s, app: model), size: NSSize(width: 1240, height: 820), dark: true)
         let t0 = CFAbsoluteTimeGetCurrent()
@@ -262,9 +279,27 @@ enum ScrollPerf {
         WindowSnapshot.spin(until: { SceneThumbnailProbe.blank == 0 }, timeout: 15)
         log(String(format: "first screen of pictures shown after %.0f ms", (CFAbsoluteTimeGetCurrent() - waitStart) * 1000))
 
+        if ProcessInfo.processInfo.environment["UTHEME_PERF_ONLY"] == "typing" {
+            for _ in 0..<15 {
+                for word in ["tokyo", "catppuccin", "light", "nord", "rose"] {
+                    s.query = ""
+                    WindowSnapshot.spin(0.03)
+                    for ch in word { s.query.append(ch); WindowSnapshot.spin(0.03) }
+                }
+                for sec: StoreSection in [.all, .dark, .light, .installed, .discover, .all] { s.section = sec; WindowSnapshot.spin(0.05) }
+            }
+            exit(0)
+        }
+
         let grid = { tallest(in: w.contentView) }
-        log(flick("All: flick top→bottom→top", w, grid).line())
-        log(String(format: "memory after the full catalog scrolled: %.0f MB", footprintMB()))
+        log(flick("All: flick top→bottom→top" + (cold ? " (cold: pictures still being rendered)" : ""), w, grid).line())
+        log(String(format: "memory after the full catalog scrolled: %.0f MB (pictures in memory: %.0f MB)", footprintMB(), Double(thumbs.memoryBytes) / 1_048_576))
+        if cold {
+            let f0 = CFAbsoluteTimeGetCurrent()
+            WindowSnapshot.spin(until: { thumbs.pendingRenders == 0 && thumbs.pendingVisible == 0 }, timeout: 120)
+            log(String(format: "cold fill: every picture on disk %.1f s after the flick ended (%d rendered by helper processes in this run)",
+                       CFAbsoluteTimeGetCurrent() - f0, thumbs.renders))
+        }
         if let g = grid() { setY(g, 0) }
         WindowSnapshot.spin(0.3)
         log(wheel("All: scroll-wheel gestures with momentum", w, count: 5).line())
@@ -319,7 +354,9 @@ enum ScrollPerf {
         } else {
             log("Discover: no horizontal shelf found")
         }
-        log(String(format: "memory at the end: %.0f MB", footprintMB()))
+        log(String(format: "memory at the end: %.0f MB (pictures in memory: %.0f MB); disk cache: %d pictures, %.1f MB; decoded %d pictures, %.2f ms each (off the main thread)",
+                   footprintMB(), Double(thumbs.memoryBytes) / 1_048_576, thumbs.diskCount, Double(thumbs.diskBytes) / 1_048_576,
+                   thumbs.decodes, thumbs.decodeSeconds / Double(max(1, thumbs.decodes)) * 1000))
         w.close()
 
         if picker { runPicker(model, log) }

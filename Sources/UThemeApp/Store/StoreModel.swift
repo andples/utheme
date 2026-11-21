@@ -132,6 +132,9 @@ final class StoreModel: ObservableObject {
 
     private func rebuild(_ themes: [Theme]) {
         index = StoreIndex(themes: themes + synthetic)
+        // Pictures for every card, rendered in the background if they aren't on disk yet.
+        SceneThumbs.shared.catalogChanged()
+        SceneThumbs.shared.fill(themes + synthetic)
         if case .collection(let c) = section, !index.collections.contains(where: { $0.name == c }) { section = .discover }
         hero = index.hero()
         shelves = makeShelves()
