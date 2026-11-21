@@ -429,6 +429,23 @@ buttons as blank boxes and drop banner opacity, so button labels and colours nee
 - Known: B is drawn without picking or highlight; the history strip holds colours, locks,
       light.mode and the name, not pictures (undo covers pictures).
 
+### 6c-4. Studio tricks: Chart, clashes, gamut, shades. VERIFY all (eyes)
+
+Offscreen render: `UTHEME_HOME=<scratch> .build/debug/UThemeApp --window-snapshot <dir> studio-chart`.
+
+- [ ] **Chart** (Previews | Files | Chart): Normal and Bright rows of six swatches, an L, C
+      and H chart each, "spread N" (orange over 15). Drag a point: the colour changes live,
+      one ⌘Z undoes the whole drag; a locked key's point doesn't move. Chroma chart shows a
+      tick at each colour's sRGB edge.
+- [ ] **Even out**: click flattens the row's lightness (spread near 0), ⇧-click its chroma;
+      locked colours stay and set the target. One undo step.
+- [ ] **Clashes** (Chart, and "Look-alikes" in the Inspector for the selected key): red/magenta,
+      green/cyan, blue/magenta, each colour vs its bright, selection and color8 vs background.
+      "Nudge apart" clears it with a small move, never touches the background or a locked key,
+      and avoids making a new clash when it can.
+- [ ] **Gamut edge**: under the Chroma slider, "sRGB max" follows L and H; "Max chroma" snaps.
+- [ ] **Shades**: nine lightness and five chroma steps under the colour; click picks one (⌘Z).
+
 ## 6d. Large live preview. VERIFY all (eyes)
 
 docs/NEXT.md track C. Built on the Mac on 2026-11-20; every page was rendered for every

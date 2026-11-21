@@ -23,8 +23,10 @@ struct StudioInspector: View {
             VStack(alignment: .leading, spacing: 16) {
                 header(current)
                 valueSection(current)
+                StudioShadeStrip(studio: studio, key: key)
                 contrastSection
                 warningsSection
+                StudioClashNotes(studio: studio, key: key)
                 optionsSection
                 dependentsSection
                 usedBySection
@@ -83,6 +85,7 @@ struct StudioInspector: View {
             }
             slider("Lightness", value: $lch.L, range: 0...1, format: "%.2f")
             slider("Chroma", value: $lch.C, range: 0...0.37, format: "%.3f")
+            GamutEdgeRow(studio: studio, lch: $lch, key: key)
             slider("Hue", value: $lch.h, range: 0...360, format: "%.0f°")
             if let c, RGB(oklch: lch).oklch.C + 0.002 < lch.C {
                 Text("Outside sRGB: \(c.hex) is the closest colour").font(.caption2).foregroundStyle(.tertiary)

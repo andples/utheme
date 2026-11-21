@@ -62,7 +62,7 @@ final class StudioModel: ObservableObject {
 
     /// What the middle of the window shows.
     enum Centre: String, CaseIterable, Identifiable {
-        case previews = "Previews", files = "Files"
+        case previews = "Previews", files = "Files", chart = "Chart"
         var id: String { rawValue }
     }
     @Published var centre: Centre = .previews {

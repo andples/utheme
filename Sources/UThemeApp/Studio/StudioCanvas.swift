@@ -14,6 +14,7 @@ struct StudioCentreView: View {
             switch studio.centre {
             case .previews: StudioCanvas(studio: studio)
             case .files: StudioFilesView(studio: studio)
+            case .chart: StudioChartView(studio: studio)
             }
             if studio.showHistory {
                 Divider()
@@ -386,6 +387,7 @@ struct CentrePicker: View {
         Picker("", selection: $studio.centre) {
             Label("Previews", systemImage: "rectangle.on.rectangle").tag(StudioModel.Centre.previews)
             Label("Files", systemImage: "doc.text").tag(StudioModel.Centre.files)
+            Label("Chart", systemImage: "chart.xyaxis.line").tag(StudioModel.Centre.chart)
         }
         .pickerStyle(.segmented)
         .labelsHidden()

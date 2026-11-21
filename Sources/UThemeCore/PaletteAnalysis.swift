@@ -159,6 +159,9 @@ public enum PaletteAnalysis {
             return RGB(oklch: n)
         }
         let steps = c.kind == .hues ? stride(from: 1.0, through: 90, by: 1).map { $0 } : stride(from: 0.005, through: 0.5, by: 0.005).map { $0 }
+        // Prefer a move that makes no new clash; else the first that clears this one.
+        let before = Set(clashes(p).map(\.id))
+        var fallback: [String: String]?
         for flip in [1.0, -1.0] {
             for s in steps {
                 let t = both ? s / 2 : s
@@ -173,10 +176,12 @@ public enum PaletteAnalysis {
                 var probe = d
                 for k in out.keys.sorted() { probe.setColor(k, out[k]!) }
                 let q = probe.palette
-                if let x = q.color(c.a), let y = q.color(c.b), deltaE(x, y) >= c.minimum { return out }
+                guard let x = q.color(c.a), let y = q.color(c.b), deltaE(x, y) >= c.minimum else { continue }
+                if Set(clashes(q).map(\.id)).isSubset(of: before) { return out }
+                if fallback == nil { fallback = out }
             }
         }
-        return nil
+        return fallback
     }
 
     // MARK: - shade strip
