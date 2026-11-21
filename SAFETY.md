@@ -2,7 +2,7 @@
 
 utheme edits other apps' config files, so it is built around one rule: **it must
 never lose or damage anything of yours.** Here is how that's enforced in code
-(`Sources/UThemeKit/Safety.swift`, `Engine.swift`) and tested
+(`Sources/UThemeCore/Safety.swift`, `Engine.swift`) and tested
 (`Tests/UThemeKitTests/SafetyTests.swift`).
 
 ## Before anything happens

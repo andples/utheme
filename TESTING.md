@@ -18,7 +18,7 @@ commit fixes as you go (small commits, plain messages).
   restores everything. Still, `cp -R ~/.config ~/config-backup` first.
 - Don't push to anything public, publish, or release.
 - If a mechanism marked **VERIFY** doesn't work, find the one that does, fix
-  the adapter (usually just `Sources/UThemeKit/Resources/adapters/<id>/adapter.toml`),
+  the adapter (usually just `Sources/UThemeCore/Resources/adapters/<id>/adapter.toml`),
   and note it in the results table.
 
 ## 1. Build and unit tests

@@ -18,6 +18,9 @@ public protocol Platform: Sendable {
     /// `AdapterInfo.platforms` contains `id`.
     var builtinAdapters: [Adapter] { get }
 
+    /// Whether the system is in dark mode now (`utheme auto` follows it).
+    func isDarkMode(_ system: SystemRunner) -> Bool
+
     /// Switches the system between light and dark. Returns an error message, or nil.
     func setDarkMode(_ dark: Bool, _ system: SystemRunner) -> String?
 

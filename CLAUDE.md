@@ -87,7 +87,7 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   (`JSONCEdit`, `KeyLineEdit`), recorded in state so `disable` restores them exactly.
 - Palette resolution and `.tpl` rendering must stay byte-identical to Omarchy. The
   ParityTests fixtures come from `scripts/make-parity-fixtures.sh` (run on Omarchy).
-- Most integrations are data: `Sources/UThemeKit/Resources/adapters/<id>/adapter.toml` +
+- Most integrations are data: `Sources/UThemeCore/Resources/adapters/<id>/adapter.toml` +
   templates. Write Swift (`BuiltinAdapters.swift`) only when a manifest can't express it.
 - Repo is private. Going public or releasing needs explicit approval.
 - Commit after each working step.

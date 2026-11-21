@@ -72,6 +72,7 @@ final class PlatformTests: XCTestCase {
         XCTAssertTrue(p.builtinAdapters.isEmpty)
         let sys = FakeSystem(mac: false)
         p.postColorChange(accent: true, sys)
+        XCTAssertFalse(p.isDarkMode(sys))
         XCTAssertNotNil(p.setDarkMode(true, sys))
         XCTAssertNotNil(p.setWallpaper(home, sys))
         XCTAssertTrue(sys.commands.isEmpty, "the stub runs nothing")

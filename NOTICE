@@ -1,17 +1,17 @@
 utheme includes material from Omarchy (https://github.com/basecamp/omarchy),
 MIT License, Copyright (c) David Heinemeier Hansson and contributors:
 
-- The Omarchy themes in Sources/UThemeKit/Resources/themes (the folders whose utheme.toml
+- The Omarchy themes in Sources/UThemeCore/Resources/themes (the folders whose utheme.toml
   has no `collection`): colors.toml, vscode.json, btop.theme
   (each palette also follows its upstream theme's licence)
-- Sources/UThemeKit/Resources/adapters/{ghostty,kitty,alacritty,helix,btop,vscode,obsidian,claude-code}/*.tpl
-- The palette resolution rules in Sources/UThemeKit/Palette.swift (a port of omarchy-theme-color)
+- Sources/UThemeCore/Resources/adapters/{ghostty,kitty,alacritty,helix,btop,vscode,obsidian,claude-code}/*.tpl
+- The palette resolution rules in Sources/UThemeCore/Palette.swift (a port of omarchy-theme-color)
 
 
 Bundled theme palettes
 ======================
 
-The other themes in Sources/UThemeKit/Resources/themes carry colour palettes from the
+The other themes in Sources/UThemeCore/Resources/themes carry colour palettes from the
 projects below, used under their licences. CREDITS.md lists every theme with its author,
 licence and upstream; each theme's utheme.toml repeats them.
 

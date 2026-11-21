@@ -1,0 +1,21 @@
+# Code owners: a template (docs/LINUX.md, "Ownership"). Nothing here is active until the
+# owner replaces the placeholders with real GitHub handles and uncomments the lines.
+# Later lines win, so the specific paths come after the catch-all.
+#
+# Shared core, themes, integrations, docs: both maintainers.
+# *                                   MAC_OWNER LINUX_MAINTAINER
+#
+# macOS: the system integration and the menu bar app.
+# /Sources/UThemeMac/                 MAC_OWNER
+# /Sources/UThemeApp/                 MAC_OWNER
+# /scripts/build-app.sh               MAC_OWNER
+#
+# Linux: the system integration, Linux-only front ends, the Docker script.
+# /Sources/UThemeLinux/               LINUX_MAINTAINER
+# /scripts/linux-test.sh              LINUX_MAINTAINER
+# /docs/LINUX.md                      LINUX_MAINTAINER
+#
+# Safety and Omarchy parity: both, always (SAFETY.md, ParityTests).
+# /Sources/UThemeCore/Safety.swift    MAC_OWNER LINUX_MAINTAINER
+# /Sources/UThemeCore/Palette.swift   MAC_OWNER LINUX_MAINTAINER
+# /Sources/UThemeCore/Template.swift  MAC_OWNER LINUX_MAINTAINER

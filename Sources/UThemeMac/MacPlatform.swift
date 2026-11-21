@@ -16,6 +16,10 @@ public struct MacPlatform: Platform {
         [AppearanceAdapter(), AccentAdapter(), WallpaperAdapter(), TerminalAppAdapter()]
     }
 
+    public func isDarkMode(_ system: SystemRunner) -> Bool {
+        MacSystem.isDarkMode(system)
+    }
+
     public func setDarkMode(_ dark: Bool, _ system: SystemRunner) -> String? {
         MacSystem.setDarkMode(dark, system)
     }

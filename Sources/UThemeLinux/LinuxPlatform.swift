@@ -17,6 +17,10 @@ public struct LinuxPlatform: Platform {
     /// in this target, each with `platforms: ["linux"]` in its `AdapterInfo`.
     public var builtinAdapters: [Adapter] { [] }
 
+    /// Not read yet (e.g. `gsettings get org.gnome.desktop.interface color-scheme`):
+    /// always light, which is what `utheme auto` got on Linux before.
+    public func isDarkMode(_ system: SystemRunner) -> Bool { false }
+
     /// No Linux adapter plans `.darkMode` yet, so this isn't reached.
     public func setDarkMode(_ dark: Bool, _ system: SystemRunner) -> String? {
         "changing light/dark isn't supported on Linux yet"
