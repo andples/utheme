@@ -712,6 +712,27 @@ public final class Engine: @unchecked Sendable {
         return ring[((idx + step) % ring.count + ring.count) % ring.count]
     }
 
+    /// `utheme random` and the picker's random key: any installed theme but the current one.
+    public func randomTarget() -> Theme? {
+        let installed = installedThemes
+        guard let id = Engine.randomPick(installed.map(\.id), excluding: state.current) else { return nil }
+        return installed.first { $0.id == id }
+    }
+
+    /// A random id from `ids` that isn't `current` (duplicates count once); nil when there's
+    /// nothing else to pick. Shared by the CLI, the picker and the large preview.
+    public static func randomPick(_ ids: [String], excluding current: String?) -> String? {
+        var g = SystemRandomNumberGenerator()
+        return randomPick(ids, excluding: current, using: &g)
+    }
+
+    public static func randomPick(_ ids: [String], excluding current: String?,
+                                  using g: inout some RandomNumberGenerator) -> String? {
+        var seen = Set<String>()
+        let others = ids.filter { $0 != current && seen.insert($0).inserted }
+        return others.randomElement(using: &g)
+    }
+
     /// The result of `importTheme`.
     public struct ImportedTheme: Sendable {
         /// The theme, as the library now has it (installed).

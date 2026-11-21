@@ -129,6 +129,7 @@ USAGE
   utheme set <theme> [--only a,b] [-n]    switch theme, installing it (-n: dry run, show the plan)
   utheme current [--json]                 the current theme
   utheme next | prev                      cycle installed themes (favourites, if 2 or more)
+  utheme random                           a random installed theme (never the current one)
   utheme undo                             back to the previous theme
   utheme trial [--revert]                 the theme being tried (Try, or a Studio draft), if
                                           any; --revert goes back to the theme from before
@@ -272,6 +273,10 @@ func run() throws -> Int32 {
             throw CLIError("no installed themes; see `utheme store`")
         }
         printReport(try engine.apply(next.id))
+
+    case "random":
+        guard let t = engine.randomTarget() else { throw CLIError("no other installed theme to pick; see `utheme store`") }
+        printReport(try engine.apply(t.id))
 
     case "undo":
         printReport(try engine.undo())
