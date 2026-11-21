@@ -98,6 +98,8 @@ final class StoreModel: ObservableObject {
         var page: ScenePage = .desktop
     }
     @Published var largePreview: LargePreview?
+    /// The `?` sheet over the large preview.
+    @Published var showPreviewHelp = false
     /// Mirrors the search field's focus (set by the view, and by / and ⌘F).
     @Published var searchFocused = false
     /// Import Code's field (kept while you look around the Store).
@@ -228,9 +230,17 @@ final class StoreModel: ObservableObject {
 
     func closeLargePreview() {
         guard let lp = largePreview else { return }
+        showPreviewHelp = false
         selection = lp.themeID
         if detailID != nil { detailID = lp.themeID; detailPage = lp.page }
         largePreview = nil
+    }
+
+    /// s in the large preview: a random theme from the ones ← → walk through.
+    func randomLargePreview() {
+        guard var lp = largePreview, let id = Engine.randomPick(detailOrder, excluding: lp.themeID) else { return }
+        lp.themeID = id
+        largePreview = lp
     }
 
     func stepLargePreview(_ delta: Int) {
@@ -278,7 +288,14 @@ final class StoreModel: ObservableObject {
         }
 
         if let lp = largePreview {
+            // The `?` sheet: any key closes it (? and esc do nothing else).
+            if showPreviewHelp {
+                withAnimation(.easeOut(duration: 0.15)) { showPreviewHelp = false }
+                if esc || chars == "?" { return true }
+            }
             guard mods.isEmpty else { return true }
+            if chars == "?" { withAnimation(.easeOut(duration: 0.15)) { showPreviewHelp = true }; return true }
+            if chars == "s" { randomLargePreview(); return true }
             if esc || chars == "p" || chars == "P" || chars == "q" { closeLargePreview(); return true }
             if left || chars == "h" { stepLargePreview(-1); return true }
             if right || chars == "l" { stepLargePreview(1); return true }

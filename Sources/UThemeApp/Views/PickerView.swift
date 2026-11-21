@@ -329,6 +329,18 @@ struct PickerView: View {
 
             filterMenu
 
+            // Quiet on purpose: a small grey dice; its key (s) is only in the ? sheet.
+            Button { state.applyRandom() } label: {
+                Image(systemName: "dice")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .help("Random theme")
+            .accessibilityLabel("Random theme")
+
             Button { state.togglePreview() } label: {
                 Image(systemName: state.showPreview ? "sidebar.right" : "rectangle")
                     .contentTransition(.symbolEffect(.replace))
@@ -708,28 +720,10 @@ struct PickerView: View {
         return state.openFolder == String(sel.dropFirst(PickerState.folderPrefix.count)) ? "close" : "open"
     }
 
-    /// `?`: every key, over the picker. Any key or a click closes it.
+    /// `?`: every key, over the picker. Any key or a click outside closes it.
     private var keySheet: some View {
-        ZStack {
-            Rectangle().fill(.ultraThinMaterial)
-                .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { state.showHelp = false } }
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Keys").font(.headline)
-                ForEach(PickerState.keyHelp, id: \.0) { section, rows in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(section.uppercased()).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.secondary)
-                        ForEach(rows, id: \.0) { key, what in
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text(key).font(.system(size: 11, design: .monospaced)).frame(width: 150, alignment: .leading)
-                                Text(what).font(.system(size: 11)).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-                Text("Anywhere: ⌃⌘T opens this, ⌃⌘] / ⌃⌘[ next / previous theme.")
-                    .font(.caption).foregroundStyle(.tertiary)
-            }
-            .padding(18)
+        KeySheet(groups: KeyHelp.picker, note: KeyHelp.pickerNote) {
+            withAnimation(.easeOut(duration: 0.15)) { state.showHelp = false }
         }
     }
 

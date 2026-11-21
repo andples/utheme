@@ -37,7 +37,9 @@ struct StoreView: View {
                                   onNext: { store.stepLargePreview(1) },
                                   onApply: { store.isSynthetic(t) ? store.primaryAction(t) : app.apply(t) },
                                   onClose: { store.closeLargePreview() },
-                                  onPage: { store.setLargePreviewPage($0) })
+                                  onPage: { store.setLargePreviewPage($0) },
+                                  help: store.showPreviewHelp ? KeyHelp.preview(store: true) : nil,
+                                  onCloseHelp: { withAnimation(.easeOut(duration: 0.15)) { store.showPreviewHelp = false } })
                     .transition(.opacity)
             }
         }

@@ -5,7 +5,7 @@ import SwiftUI
 import UThemeKit
 
 /// Developer tool: `UThemeApp --window-snapshot <out-dir> [store|settings|perf|large-preview|
-/// apply-timing]...` renders the Store and Settings windows offscreen (an invisible window,
+/// help|apply-timing]...` (`help`: the picker and the large preview with the ? sheet open) renders the Store and Settings windows offscreen (an invisible window,
 /// never key, no Dock icon) to PNGs, and with `perf` times the Store with a 500-theme
 /// synthetic catalog (scrolling, search, preview renders); `large-preview` renders the large
 /// preview at the usual screen sizes; `apply-timing` (UTHEME_TIMING=1) times a switch. Use a scratch `UTHEME_HOME`: it reads that home's config and
@@ -36,6 +36,7 @@ enum WindowSnapshot {
         if what.contains("perf") { perf(model, out) }
         if what.contains("apply-timing") { applyTiming(model, out) }
         if what.contains("large-preview") { largePreview(model, out) }
+        if what.contains("help") { help(model, out) }
         if what.contains("studio") || what.contains("studio-try") { studio(model, out, tryIt: what.contains("studio-try")) }
         return 0
     }
@@ -233,6 +234,41 @@ enum WindowSnapshot {
                     snap(win, out.appendingPathComponent("large-\(id)-\(page.title.lowercased())-\(w)x\(h).png"))
                     win.close()
                 }
+            }
+        }
+    }
+
+    // MARK: the ? sheet
+
+    /// The picker with its `?` sheet (dark and light), the sheet alone in smaller spaces (it
+    /// drops to two, then one column, then scrolls), and over the large preview at screen
+    /// sizes (THEMES picks the theme, the first one).
+    static func help(_ model: AppModel, _ out: URL) {
+        for dark in [true, false] {
+            let state = PickerState(model: model)
+            state.reset()
+            state.showHelp = true
+            let w = window(PickerView(model: model, state: state), size: PickerWindow.size, dark: dark, borderless: true)
+            spin(0.6)
+            snap(w, out.appendingPathComponent("help-picker-\(dark ? "dark" : "light")-\(Int(PickerWindow.size.width))x\(Int(PickerWindow.size.height)).png"))
+            w.close()
+        }
+        for (w, h) in [(700, 520), (520, 420), (360, 300)] {
+            let win = window(KeySheet(groups: KeyHelp.picker, note: KeyHelp.pickerNote).background(Color.gray.opacity(0.3)),
+                             size: NSSize(width: w, height: h), dark: true, borderless: true)
+            spin(0.4)
+            snap(win, out.appendingPathComponent("help-sheet-\(w)x\(h).png"))
+            win.close()
+        }
+        let id = ProcessInfo.processInfo.environment["THEMES"]?.split(separator: ",").first.map(String.init) ?? "lupine"
+        guard let t = model.theme(id) ?? model.themes.first else { return }
+        for (w, h) in [(1440, 900), (1024, 768), (2560, 1440), (1080, 1920)] {
+            for store in [false, true] where !store || w == 1440 {
+                let win = window(LargePreviewStage(theme: t, page: .terminal, help: KeyHelp.preview(store: store)),
+                                 size: NSSize(width: w, height: h), dark: !t.isLight, borderless: true)
+                spin(0.5)
+                snap(win, out.appendingPathComponent("help-large\(store ? "-store" : "")-\(t.id)-\(w)x\(h).png"))
+                win.close()
             }
         }
     }

@@ -5,7 +5,7 @@ import UThemeKit
 
 /// The large live preview (docs/NEXT.md track C): a theme on a whole Mac desktop, filling
 /// the screen. Three pages (desktop, terminal, editor; ↑ ↓), the picker's themes in order
-/// (← →), Apply ⏎ or space, P or esc back to the picker. Keys live in
+/// (← →), Apply ⏎ or space, a random theme (s), ? for the keys, P or esc back to the picker. Keys live in
 /// `PickerState.handlePreview`.
 @MainActor
 struct LargePreviewView: View {
@@ -21,7 +21,9 @@ struct LargePreviewView: View {
                               onNext: { state.stepPreviewTheme(1) },
                               onApply: { model.apply(t) },
                               onClose: { state.closeLargePreview() },
-                              onPage: { state.setPreviewPage($0) })
+                              onPage: { state.setPreviewPage($0) },
+                              help: state.showHelp ? KeyHelp.preview(store: false) : nil,
+                              onCloseHelp: { withAnimation(.easeOut(duration: 0.15)) { state.showHelp = false } })
         }
     }
 }
@@ -41,6 +43,9 @@ struct LargePreviewStage: View {
     var onApply: () -> Void = {}
     var onClose: () -> Void = {}
     var onPage: (ScenePage) -> Void = { _ in }
+    /// The `?` sheet's keys while it shows over the preview, else nil.
+    var help: [KeyGroup]?
+    var onCloseHelp: () -> Void = {}
     @State private var wallpaper: (id: String, image: NSImage)?
 
     var body: some View {
@@ -72,6 +77,10 @@ struct LargePreviewStage: View {
                     Spacer()
                     PageDots(scene: scene, page: page, onSelect: onPage)
                         .padding(.trailing, 18)
+                }
+                if let help {
+                    KeySheet(groups: help, large: true, onDismiss: onCloseHelp)
+                        .transition(.opacity)
                 }
             }
         }

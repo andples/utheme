@@ -49,7 +49,7 @@ struct PreviewPill: View {
                     .background(Capsule().fill(chrome.chip))
             }
             .buttonStyle(.plain)
-            .help("Back (P or esc)")
+            .help("Back (P or esc) · ? shows every key")
         }
         .foregroundStyle(chrome.hudText)
         .padding(.leading, 8).padding(.trailing, 6).padding(.vertical, 6)

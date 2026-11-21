@@ -10,8 +10,9 @@ enum PickerTarget: Equatable {
 }
 
 /// The picker's state, kept outside the view so the key monitor in AppDelegate can drive it:
-/// arrows and vim motions move, ⏎ applies or opens a folder, / searches, p hides the preview,
-/// esc backs out a level and then closes.
+/// arrows and vim motions move, ⏎ applies or opens a folder, / searches, p opens the large
+/// preview, s applies a random theme, ? shows every key (KeyHelp), esc backs out a level and
+/// then closes.
 @MainActor
 final class PickerState: ObservableObject {
     enum Field: Hashable { case search, rename }
@@ -67,6 +68,7 @@ final class PickerState: ObservableObject {
 
     func closeLargePreview() {
         guard let lp = largePreview else { return }
+        showHelp = false
         selection = lp.themeID   // back on the grid where the preview ended
         clearHover()
         largePreview = nil
@@ -102,7 +104,7 @@ final class PickerState: ObservableObject {
     }
 
     /// Keys while the large preview shows: ← → themes, ↑ ↓ pages (1–3 jump), ⏎ or space
-    /// apply, t tries, p or esc go back to the picker.
+    /// apply, t tries, s a random theme, ? the keys, p or esc go back to the picker.
     private func handlePreview(_ e: NSEvent) -> Bool {
         let mods = e.modifierFlags.intersection([.command, .control, .option])
         let chars = e.charactersIgnoringModifiers ?? ""
@@ -115,6 +117,11 @@ final class PickerState: ObservableObject {
             default: return false
             }
             return true
+        }
+        // The `?` sheet over the preview: any key closes it (? and esc do nothing else).
+        if showHelp {
+            withAnimation(.easeOut(duration: 0.15)) { showHelp = false }
+            if code == 53 || chars == "?" { return true }
         }
         guard mods.isEmpty else { return true }
         switch code {
@@ -136,6 +143,8 @@ final class PickerState: ObservableObject {
         case "1", "2", "3": setPreviewPage(ScenePage(rawValue: Int(chars)! - 1) ?? .desktop)
         case "t": if let t = model.theme(largePreview?.themeID) { model.tryTheme(t) }
         case "L": previewLanguage = previewLanguage.next
+        case "s": randomPreviewTheme()
+        case "?": withAnimation(.easeOut(duration: 0.15)) { showHelp = true }
         case "p", "P", "q": closeLargePreview()
         default: break
         }
@@ -379,20 +388,25 @@ final class PickerState: ObservableObject {
         selection = nil
     }
 
-    /// Everything the picker's keys do, for the `?` sheet.
-    static let keyHelp: [(String, [(String, String)])] = [
-        ("Move", [("h j k l  ← ↓ ↑ →", "move"), ("g  G", "first / last"), ("⌃d  ⌃u", "down / up 3 rows"),
-                  ("/  ⌘F", "search (⏎ back to the grid)"), ("Tab", "all / dark / light")]),
-        ("Themes", [("⏎  space  o", "apply · open or close a folder"),
-                    ("p", "large preview: ← → themes, ↑ ↓ pages, ⏎ / space apply, p / esc back"), ("t", "try for 10 seconds"),
-                    ("f", "favourite"), ("c  ⌘C", "copy share code"), ("⌘E", "open in the Theme Studio"), ("u  ⌘Z", "undo"), ("]  [", "next / previous")]),
-        ("Folders", [("drag onto a theme", "make a folder"), ("r", "rename in place (⏎ save, esc cancel)"), ("x", "take out of its folder"),
-                     ("X", "ungroup"), ("esc  ⌫", "close")]),
-        ("App", [("⌘P", "detail column on / off"), ("L", "preview language"), ("w", "theme from wallpaper now"), ("W", "follow wallpaper on / off"),
-                 ("A", "auto light / dark on / off"), (",  ⌘,", "settings"), ("⌘1–5", "settings page"),
-                 ("+  ⌘I", "the Theme Store"), ("n  ⌘N", "make your own"), ("?", "these keys"),
-                 ("esc  q  ⌘W", "close"), ("⌘Q", "quit")]),
-    ]
+    /// s, or the dice by the filter: apply a random theme from what the picker shows (the
+    /// search and the light / dark filter respected, folders' themes included), never the
+    /// current one. Applies like ⏎.
+    func applyRandom() {
+        guard let id = Engine.randomPick(searchResults.map(\.id), excluding: model.currentID),
+              let t = model.theme(id) else { return model.flash("No other theme to pick") }
+        if focus == .search { focus = nil }
+        // A theme in a closed folder isn't on the grid: leave the cursor where it is.
+        if navigable.contains(id) { selection = id; clearHover() }
+        model.apply(t)
+    }
+
+    /// s in the large preview: show a random theme from the ones ← → walk through.
+    func randomPreviewTheme() {
+        guard var lp = largePreview, let id = Engine.randomPick(previewOrder, excluding: lp.themeID) else { return }
+        lp.themeID = id
+        largePreview = lp
+        selection = id
+    }
 
     // MARK: - keys
 
@@ -442,6 +456,13 @@ final class PickerState: ObservableObject {
                 return true
             }
             if field == .rename { return false }
+            // ? in an empty search field opens the keys instead of typing; with a search
+            // typed it's just a character of the search.
+            if chars == "?" && query.isEmpty {
+                focus = nil
+                withAnimation(.easeOut(duration: 0.15)) { showHelp = true }
+                return true
+            }
             if down || (mods == .control && chars == "n") { focus = nil; moveRow(1); return true }
             if up || (mods == .control && chars == "p") { moveRow(-1); return true }
             if code == 48 { focus = nil; return true }  // tab: back to the grid
@@ -502,6 +523,7 @@ final class PickerState: ObservableObject {
             model.flash(on ? "Auto mode on: following macOS light / dark" : "Auto mode off")
             return true
         case "r": renameFolder(); return true
+        case "s": applyRandom(); return true
         case "x": removeFromFolder(); return true
         case "X": ungroup(); return true
         default: break
