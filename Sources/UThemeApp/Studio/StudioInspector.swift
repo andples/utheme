@@ -28,6 +28,7 @@ struct StudioInspector: View {
                 optionsSection
                 dependentsSection
                 usedBySection
+                RoleMapSection(key: key)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
