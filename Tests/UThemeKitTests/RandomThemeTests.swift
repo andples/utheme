@@ -1,5 +1,5 @@
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
 
 /// The picker's random key and `utheme random`: never the current theme.
 final class RandomThemeTests: XCTestCase {
