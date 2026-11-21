@@ -37,6 +37,7 @@ enum WindowSnapshot {
         if what.contains("apply-timing") { applyTiming(model, out) }
         if what.contains("large-preview") { largePreview(model, out) }
         if what.contains("help") { help(model, out) }
+        if what.contains("scroll-perf") { ScrollPerf.run(model, out, picker: what.contains("picker")) }
         if what.contains("studio") || what.contains("studio-try") { studio(model, out, tryIt: what.contains("studio-try")) }
         return 0
     }
@@ -321,7 +322,7 @@ enum WindowSnapshot {
 
     static func waitForPreviews(_ timeout: Double = 20) {
         spin(0.3)
-        spin(until: { ScenePreviews.shared.pending == 0 }, timeout: timeout)
+        spin(until: { SceneThumbs.shared.pendingVisible == 0 && SceneThumbnailProbe.blank == 0 }, timeout: timeout)
         spin(0.3)
     }
 
@@ -450,14 +451,11 @@ enum WindowSnapshot {
         w.contentView?.layoutSubtreeIfNeeded()
         w.contentView?.displayIfNeeded()
         log(String(format: "first layout + draw of the All grid: %.0f ms", (CFAbsoluteTimeGetCurrent() - t) * 1000))
-        let r0 = ScenePreviews.shared.renders, s0 = ScenePreviews.shared.renderSeconds
+        let r0 = SceneThumbs.shared.renders
         t = CFAbsoluteTimeGetCurrent()
         waitForPreviews(60)
-        let n = ScenePreviews.shared.renders - r0
-        log(String(format: "first screen of previews: %d renders in %.0f ms wall (%.1f ms each, slowest %.0f ms)",
-                   n, (CFAbsoluteTimeGetCurrent() - t) * 1000,
-                   n > 0 ? (ScenePreviews.shared.renderSeconds - s0) / Double(n) * 1000 : 0,
-                   ScenePreviews.shared.slowestRender * 1000))
+        log(String(format: "first screen of previews: %d rendered (helper processes) in %.0f ms wall",
+                   SceneThumbs.shared.renders - r0, (CFAbsoluteTimeGetCurrent() - t) * 1000))
         snap(w, out.appendingPathComponent("perf-500-top.png"))
 
         // Scroll the whole grid in 300-pt steps, laying out and drawing each step like a frame.
@@ -466,7 +464,7 @@ enum WindowSnapshot {
             let total = doc.frame.height - clip.bounds.height
             var frames: [Double] = []
             var y: CGFloat = 0
-            let rBefore = ScenePreviews.shared.renders
+            let rBefore = SceneThumbs.shared.renders
             while y < total {
                 y = min(total, y + 300)
                 let f0 = CFAbsoluteTimeGetCurrent()
@@ -482,7 +480,7 @@ enum WindowSnapshot {
             log(String(format: "scroll top→bottom (%.0f pt, %d steps of 300 pt): avg %.1f ms/step, median %.1f, p95 %.1f, max %.1f; %d previews rendered meanwhile",
                        total, frames.count, avg * 1000, frames[frames.count / 2] * 1000,
                        frames[min(frames.count - 1, Int(Double(frames.count) * 0.95))] * 1000, frames.last! * 1000,
-                       ScenePreviews.shared.renders - rBefore))
+                       SceneThumbs.shared.renders - rBefore))
             waitForPreviews(60)
             snap(w, out.appendingPathComponent("perf-500-bottom.png"))
         }
@@ -516,9 +514,9 @@ enum WindowSnapshot {
         log(String(format: "Discover with %d shelves: %.0f ms layout + draw", s.shelves.count, (CFAbsoluteTimeGetCurrent() - t) * 1000))
         waitForPreviews(60)
         snap(w, out.appendingPathComponent("perf-500-discover.png"))
-        log(String(format: "preview renders in total: %d, %.1f ms average, slowest %.0f ms",
-                   ScenePreviews.shared.renders, ScenePreviews.shared.renderSeconds / Double(max(1, ScenePreviews.shared.renders)) * 1000,
-                   ScenePreviews.shared.slowestRender * 1000))
+        log(String(format: "pictures rendered in total: %d; decoded %d, %.2f ms each off the main thread",
+                   SceneThumbs.shared.renders, SceneThumbs.shared.decodes,
+                   SceneThumbs.shared.decodeSeconds / Double(max(1, SceneThumbs.shared.decodes)) * 1000))
         try? report.joined(separator: "\n").write(to: out.appendingPathComponent("perf.txt"), atomically: true, encoding: .utf8)
         w.close()
     }

@@ -151,16 +151,39 @@ struct StoreSidebar: View {
     @ObservedObject var app: AppModel
 
     var body: some View {
-        List(selection: Binding<StoreSection?>(get: { store.section }, set: { if let s = $0 { store.section = s } })) {
+        // The list only gets values, and only redraws when they change (not on every
+        // search keystroke: rebuilding a sidebar List costs a few ms a time).
+        let i = store.index
+        StoreSidebarList(section: store.section,
+                         counts: [i.count, i.count(.dark), i.count(.light), i.count(.installed, installed: app.installedIDs)],
+                         collections: i.collections.map { StoreSidebarList.Row(name: $0.name, count: $0.count) },
+                         select: { [weak store] s in store?.section = s })
+            .equatable()
+    }
+}
+
+struct StoreSidebarList: View, Equatable {
+    struct Row: Equatable { var name: String; var count: Int }
+    let section: StoreSection
+    let counts: [Int]
+    let collections: [Row]
+    let select: (StoreSection) -> Void
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.section == b.section && a.counts == b.counts && a.collections == b.collections
+    }
+
+    var body: some View {
+        List(selection: Binding<StoreSection?>(get: { section }, set: { if let s = $0 { select(s) } })) {
             row(.discover, count: nil)
             Section("Browse") {
-                row(.all, count: store.index.count)
-                row(.dark, count: store.index.count(.dark))
-                row(.light, count: store.index.count(.light))
-                row(.installed, count: store.index.count(.installed, installed: app.installedIDs))
+                row(.all, count: counts[0])
+                row(.dark, count: counts[1])
+                row(.light, count: counts[2])
+                row(.installed, count: counts[3])
             }
             Section("Collections") {
-                ForEach(store.index.collections) { c in row(.collection(c.name), count: c.count) }
+                ForEach(collections, id: \.name) { c in row(.collection(c.name), count: c.count) }
             }
             Section("Share") {
                 row(.importCode, count: nil)
@@ -185,38 +208,15 @@ struct StoreSidebar: View {
 struct StoreGrid: View {
     @ObservedObject var store: StoreModel
     @ObservedObject var app: AppModel
-    static let minCard: CGFloat = 220
-    static let spacing: CGFloat = 18
 
     var body: some View {
-        GeometryReader { geo in
-            let cols = max(1, Int((geo.size.width - 40 + Self.spacing) / (Self.minCard + Self.spacing)))
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text(caption)
-                            .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).tracking(0.5)
-                        if store.results.isEmpty {
-                            empty
-                        }
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.spacing, alignment: .top), count: cols),
-                                  spacing: 20) {
-                            ForEach(store.results) { t in
-                                StoreCard(theme: t, store: store, app: app, selected: store.selection == t.id)
-                                    .id(t.id)
-                            }
-                        }
-                    }
-                    .padding(20)
-                }
-                .onChange(of: store.selection) { _, id in
-                    guard let id else { return }
-                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
-                }
+        // An NSCollectionView of reused AppKit cards (StoreCardGrid.swift): SwiftUI's
+        // LazyVGrid can't build cards fast enough to scroll at 120 Hz.
+        StoreCardGrid(themes: store.results, caption: caption, selection: store.selection,
+                        resetKey: "\(store.section)|\(store.query)", store: store, app: app)
+            .overlay(alignment: .top) {
+                if store.results.isEmpty { empty.padding(.top, 40) }
             }
-            .onAppear { store.columns = cols }
-            .onChange(of: cols) { _, c in store.columns = c }
-        }
     }
 
     private var caption: String {
@@ -236,73 +236,6 @@ struct StoreGrid: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 50)
-    }
-}
-
-// MARK: - card
-
-/// One theme: a picture of its desktop scene, name, collection / author, and Install,
-/// Installed ✓ or (on hover) Remove. Click for its page; p for the large preview.
-@MainActor
-struct StoreCard: View {
-    let theme: Theme
-    @ObservedObject var store: StoreModel
-    @ObservedObject var app: AppModel
-    var selected = false
-    /// On Discover a card knows its row, so a click selects the right copy.
-    var row: Int?
-    @State private var hovering = false
-
-    var body: some View {
-        let installed = app.isInstalled(theme)
-        VStack(alignment: .leading, spacing: 8) {
-            SceneThumbnail(theme: theme, renderWidth: 280)
-                .overlay(alignment: .topLeading) {
-                    if theme.id == app.currentID {
-                        Text("IN USE").font(.system(size: 9, weight: .bold)).tracking(0.5)
-                            .padding(.horizontal, 6).padding(.vertical, 3)
-                            .background(Capsule().fill(.black.opacity(0.55))).foregroundStyle(.white)
-                            .padding(7)
-                    }
-                }
-                .shadow(color: .black.opacity(hovering ? 0.28 : 0.14), radius: hovering ? 9 : 4, y: hovering ? 4 : 2)
-                .scaleEffect(hovering ? 1.015 : 1)
-            HStack(alignment: .center, spacing: 6) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(theme.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    Text(subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 4)
-                StoreInstallButton(theme: theme, store: store, app: app, installed: installed, cardHovered: hovering)
-            }
-            .padding(.horizontal, 2)
-        }
-        .padding(8)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(selected ? Color.accentColor.opacity(0.16) : hovering ? Color.primary.opacity(0.045) : .clear)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(selected ? Color.accentColor.opacity(0.9) : .clear, lineWidth: 2)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 14))
-        .onTapGesture {
-            store.selection = theme.id
-            if let row { store.selectionRow = row }
-            store.openDetail(theme.id, order: row == nil ? nil : store.shelves[safe: row! - 1]?.themes.map(\.id))
-        }
-        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
-        .contextMenu { StoreThemeMenu(theme: theme, store: store, app: app) }
-        .help(theme.name + (installed ? " (installed)" : "") + ": click for details, P for the large preview")
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(theme.name), \(subtitle)\(installed ? ", installed" : "")")
-    }
-
-    private var subtitle: String {
-        let c = StoreIndex.collection(of: theme)
-        if let a = theme.meta.author, !a.isEmpty, a != c { return "\(c) · \(a)" }
-        return "\(c) · \(theme.isLight ? "Light" : "Dark")"
     }
 }
 
@@ -562,24 +495,10 @@ struct StoreShelfView: View {
                         .buttonStyle(.link)
                 }
             }
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 14) {
-                        ForEach(shelf.themes) { t in
-                            StoreCard(theme: t, store: store, app: app,
-                                      selected: store.selectionRow == row && store.selection == t.id, row: row)
-                                .frame(width: 236)
-                                .id(t.id)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                    .padding(.horizontal, 2)
-                }
-                .onChange(of: store.selection) { _, id in
-                    guard store.selectionRow == row, let id else { return }
-                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
-                }
-            }
+            StoreCardGrid(themes: shelf.themes, kind: .shelf(cardWidth: 236),
+                            selection: store.selectionRow == row ? store.selection : nil,
+                            store: store, app: app, row: row, order: shelf.themes.map(\.id))
+                .frame(height: StoreCardGrid.shelfHeight(cardWidth: 236))
         }
     }
 }

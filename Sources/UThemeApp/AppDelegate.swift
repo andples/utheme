@@ -61,6 +61,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .receive(on: RunLoop.main)
             .sink { [weak self] _, _ in self?.updateIcon() }
             .store(in: &cancellables)
+        // The Store's card pictures: rendered once, in a background helper process, a little
+        // after launch (and whenever the catalog changes), so the Store opens with all of
+        // them on disk. Pictures of themes that are gone are deleted.
+        model.$themes
+            .filter { !$0.isEmpty }
+            .debounce(for: .seconds(8), scheduler: RunLoop.main)
+            .sink { themes in
+                SceneThumbs.shared.catalogChanged()
+                SceneThumbs.shared.fill(themes, prune: true)
+            }
+            .store(in: &cancellables)
         model.$config
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.configChanged() }

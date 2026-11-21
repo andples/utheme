@@ -250,15 +250,8 @@ struct StoreDetailView: View {
     }
 
     private func shelf(_ themes: [Theme]) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: 14) {
-                ForEach(themes) { t in
-                    StoreCard(theme: t, store: store, app: app)
-                        .frame(width: 220)
-                }
-            }
-            .padding(.vertical, 4)
-        }
+        StoreCardGrid(themes: themes, kind: .shelf(cardWidth: 220), store: store, app: app)
+            .frame(height: StoreCardGrid.shelfHeight(cardWidth: 220))
     }
 
     // MARK: helpers
