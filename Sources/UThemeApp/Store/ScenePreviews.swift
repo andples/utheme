@@ -155,6 +155,7 @@ struct SceneThumbnail: View {
     var cornerRadius: CGFloat = 10
     @State private var image: NSImage?
     @State private var token: UUID?
+    @State private var probe = UUID()
     /// The window's backing scale (2 on Retina): pictures are rendered at it.
     @Environment(\.displayScale) private var displayScale
 
@@ -177,8 +178,15 @@ struct SceneThumbnail: View {
         .aspectRatio(SceneCanvas.size.width / SceneCanvas.size.height, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
-        .onAppear(perform: load)
+        .onAppear {
+            load()
+            if image == nil { SceneThumbnailProbe.waiting.insert(probe) }
+        }
+        .onChange(of: image == nil) { _, blank in
+            if blank { SceneThumbnailProbe.waiting.insert(probe) } else { SceneThumbnailProbe.waiting.remove(probe) }
+        }
         .onDisappear {
+            SceneThumbnailProbe.waiting.remove(probe)
             if let token { ScenePreviews.shared.cancel(token) }
             token = nil
         }
