@@ -1,6 +1,6 @@
 # What's next (handoff, 2026-11-20)
 
-## Store scrolling: status (2026-11-21, branch worktree-agent-adf2433f71467e14c, not merged)
+## Store scrolling: status (2026-11-21, partly done, merged into main)
 
 Owner's goal: scrolling all themes is instant, at least 120 FPS, and every card shows its
 scene picture. Stopped part-way when the owner asked to stop.
@@ -52,10 +52,7 @@ scene picture. Stopped part-way when the owner asked to stop.
      events don't reach the grid yet;
    - update the STORE.md timings and TESTING.md §6e;
    - have a person check the new cards: hover, Remove, menus, selection ring, IN USE badge;
-   - merge main (UThemeKit moved to UThemeCore; this branch's one engine edit is
-     `SyntheticCatalog.directory` in StoreIndex.swift), keeping main's KeySheet and
-     random-preview additions;
-   - run `./scripts/linux-test.sh` and `./scripts/build-app.sh`.
+   - run `./scripts/linux-test.sh` (merged on macOS only: build-app and swift test passed).
 
 Read `CLAUDE.md` first (rules: never damage a user's settings, Omarchy parity, adapters
 as data, commit after each working step, repo stays private). This file is the order of
