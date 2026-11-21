@@ -89,7 +89,7 @@ extension FileManager {
 /// Writes atomically: to a temp file beside the target, then rename. If the
 /// target is a symlink (dotfiles!), the write goes to the file it points at
 /// and the link survives.
-func atomicWrite(_ data: Data, to url: URL) throws {
+package func atomicWrite(_ data: Data, to url: URL) throws {
     let fm = FileManager.default
     let target = resolvingSymlinks(url)
     try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -106,7 +106,7 @@ func atomicWrite(_ data: Data, to url: URL) throws {
     }
 }
 
-func atomicWrite(_ string: String, to url: URL) throws {
+package func atomicWrite(_ string: String, to url: URL) throws {
     try atomicWrite(Data(string.utf8), to: url)
 }
 

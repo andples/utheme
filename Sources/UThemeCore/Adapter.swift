@@ -47,6 +47,21 @@ public struct AdapterInfo: Sendable, Identifiable, Equatable {
     /// themselves (e.g. git's colours): offered, never pre-selected, and skipped by
     /// `utheme setup -y`. `optional = true` in a manifest.
     public var optional: Bool = false
+
+    public init(id: String, name: String, category: AdapterCategory, tier: AdapterTier, summary: String,
+                platforms: [String], manualSteps: String?, experimental: Bool,
+                styles: [AdapterStyle] = [], optional: Bool = false) {
+        self.id = id
+        self.name = name
+        self.category = category
+        self.tier = tier
+        self.summary = summary
+        self.platforms = platforms
+        self.manualSteps = manualSteps
+        self.experimental = experimental
+        self.styles = styles
+        self.optional = optional
+    }
 }
 
 /// One way an integration can colour its app, e.g. `palette` (refer to the terminal's

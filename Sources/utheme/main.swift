@@ -311,7 +311,7 @@ func run() throws -> Int32 {
     case "auto":
         let dark: Bool
         if a.has("dark") { dark = true } else if a.has("light") { dark = false } else {
-            dark = MacSystem.isDarkMode(engine.system)
+            dark = engine.platform.isDarkMode(engine.system)
         }
         guard let t = engine.autoTheme(dark: dark) else {
             throw CLIError("no \(dark ? "dark" : "light") theme to switch to; set one with `utheme set` first or add dark_theme/light_theme to config.toml")

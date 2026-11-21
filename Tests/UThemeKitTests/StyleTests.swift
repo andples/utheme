@@ -1,5 +1,6 @@
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+import UThemeKit
 
 /// Colour styles (DESIGN §12, "Scrollback keeps old colours"): integrations that offer
 /// `palette` and `exact`, chosen per integration in config.toml's [styles].

@@ -1,5 +1,6 @@
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+import UThemeKit
 
 /// Studio phase 2 (docs/STUDIO.md "Everywhere previews"): ANSI 16 overrides written only
 /// when changed (owner's answer Q2), the Files view with diffs and the style toggle, and

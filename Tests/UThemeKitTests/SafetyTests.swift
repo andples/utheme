@@ -1,5 +1,7 @@
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+@testable import UThemeMac
+import UThemeKit
 
 /// utheme must never wipe or damage anyone's settings. These tests try hard to make it.
 final class SafetyTests: XCTestCase {

@@ -1,5 +1,6 @@
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+import UThemeKit
 
 /// A scratch home (`UTHEME_HOME`) must leave the real desktop alone: wallpaper, light/dark,
 /// accent and other macOS defaults, and running apps (TESTING.md §4).

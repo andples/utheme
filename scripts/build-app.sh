@@ -17,7 +17,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN/UThemeApp" "$APP/Contents/MacOS/utheme-app"
 cp "$BIN/utheme" "$APP/Contents/MacOS/utheme"
-cp -R "$BIN/utheme_UThemeKit.bundle" "$APP/Contents/Resources/"
+cp -R "$BIN/utheme_UThemeCore.bundle" "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

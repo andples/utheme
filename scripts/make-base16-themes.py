@@ -4,7 +4,7 @@
     scripts/make-base16-themes.py [path/to/schemes-checkout]
 
 Without a path it downloads the pinned commit below. It rewrites every theme folder in
-Sources/UThemeKit/Resources/themes whose utheme.toml says `collection = "Base16"` or
+Sources/UThemeCore/Resources/themes whose utheme.toml says `collection = "Base16"` or
 `collection = "Base24"` (and no other folder), plus the generated part of CREDITS.md.
 Running it twice gives the same bytes.
 
@@ -70,7 +70,7 @@ COMMIT = "1bd5ad4c2c554c9c8e288b56deab2364ac8dada0"  # 2026-11-16
 LICENSE_LINE = "MIT (tinted-theming/schemes, Copyright (c) 2022 Tinted Theming)"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-THEMES = os.path.join(ROOT, "Sources", "UThemeKit", "Resources", "themes")
+THEMES = os.path.join(ROOT, "Sources", "UThemeCore", "Resources", "themes")
 CREDITS = os.path.join(ROOT, "CREDITS.md")
 GENERATED = ("Base16", "Base24")
 

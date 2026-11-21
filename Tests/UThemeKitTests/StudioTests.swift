@@ -1,5 +1,6 @@
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+import UThemeKit
 
 /// The Studio's engine side (docs/STUDIO.md): drafts, checks, regenerate, dry runs, used-by.
 final class StudioTests: XCTestCase {

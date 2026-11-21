@@ -1,5 +1,6 @@
 import XCTest
-@testable import UThemeKit
+@testable import UThemeCore
+import UThemeKit
 
 /// The Store window's catalog index (docs/STORE.md, "The Store window"): collections,
 /// search fields, ranking, sorting, Discover picks, families, and speed with 500 themes.

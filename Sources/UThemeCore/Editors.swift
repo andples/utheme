@@ -26,7 +26,7 @@ public enum HookPosition: Equatable, Sendable {
 /// Character-level splitting can't see the "\n" inside a "\r\n" grapheme, and
 /// Foundation's `components(separatedBy:)` does it differently on macOS and Linux,
 /// so all line handling goes through here to behave the same everywhere.
-func splitLines(_ text: String) -> [String] {
+package func splitLines(_ text: String) -> [String] {
     text.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false)
         .map { String(String.UnicodeScalarView($0)) }
 }
