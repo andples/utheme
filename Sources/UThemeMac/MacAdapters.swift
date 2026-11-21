@@ -26,6 +26,9 @@ struct AppearanceAdapter: Adapter {
                 try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? atomicWrite(now ? "dark" : "light", to: file)
             }
+            // In the app it lands in the background (AppearanceSwitcher): System Events can
+            // take seconds, and the next switch shouldn't wait for it.
+            if AppearanceSwitcher.applies(to: actx.system) { return AppearanceSwitcher.shared.request(dark, actx.system) }
             // Setting the mode it already has still makes every app redraw; skip it.
             if now == dark { return nil }
             return MacSystem.setDarkMode(dark, actx.system)

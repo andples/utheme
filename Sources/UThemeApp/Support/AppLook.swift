@@ -42,7 +42,8 @@ final class AppLook: ObservableObject {
     func releaseWhenSystemMatches() {
         guard held != nil else { return }
         releaseTimer?.invalidate()
-        let deadline = Date().addingTimeInterval(3)
+        // Light/dark lands in the background and System Events can take ~15 s when busy.
+        let deadline = Date().addingTimeInterval(20)
         var matchedAt: Date?
         releaseTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] t in
             MainActor.assumeIsolated {

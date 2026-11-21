@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppDelegate.shared = self
+        AppearanceSwitcher.enabled = true // light/dark lands in the background
         NSApp.setActivationPolicy(.accessory)
         NSApp.mainMenu = makeMainMenu()
         model = AppModel.shared
