@@ -124,6 +124,30 @@ maker) that can go full screen; while it's open the app's activation policy swit
 - **Meta**: name, family, author, license, tags, `[macos] appearance/accent`,
   `variant_of`: the `utheme.toml` fields, edited in a sheet.
 
+### Studio tricks: Adjust
+
+*Built 2026-11-21 (`PaletteAdjust` in UThemeCore, PaletteAdjustTests; panel
+`StudioAdjustPanel`, toolbar **Adjust**).* Whole-palette knobs over the unlocked keys, in OKLCH:
+
+- **Knobs**: hue rotate, chroma scale, lightness offset, warm/cool (a small OKLab shift toward
+  hue 60° or 240°), contrast (lightness stretched away from the background's). Scopes: All /
+  ANSI (the chromatic 1–6, 9–14 and their named keys, orange, brown) / Brights (8–15 and
+  `bright_*`) / Neutrals (background and foreground families, muted, selection, 0/7/8/15).
+  A drag previews live from the values at its start; release is one undo step, and the knob
+  springs back to zero for the next drag.
+- **Harmonize** turns color1–6 and 9–14 toward the accent's hue by
+  min(15°, half the distance) × amount (Material's `Blend.harmonize`; greys untouched).
+  **Tint neutrals** blends up to 0.04 chroma of the accent's hue into background,
+  foreground, muted, selection, color0/8.
+- **Brights from normals** sets color9–15 (and `bright_*`) from color1–7: same, +ΔL (up to
+  0.12 away from the background), or +ΔL with up to 35 % less chroma. **color8** gets a
+  lightness slider (keeps the background's hue/tint) with its contrast against background.
+- **How values are written** (parity): a key with its own line gets the new value; a derived
+  key that moves with its source stays derived (no new lines for `color1`, mixed
+  `bright_red`, ...); a derived key whose source is out of scope gets a line; `color0–15`
+  go through `setColor`. Locked keys aren't written, and a locked key that would change
+  through its source is pinned to its old value.
+
 ## Per-integration preview ("what will my apps get?")
 
 For each integration, show the **files it would write** for this draft and the

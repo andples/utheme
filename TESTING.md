@@ -429,6 +429,23 @@ buttons as blank boxes and drop banner opacity, so button labels and colours nee
 - Known: B is drawn without picking or highlight; the history strip holds colours, locks,
       light.mode and the name, not pictures (undo covers pictures).
 
+### 6c-4. Studio tricks: Adjust. VERIFY all (eyes)
+
+docs/STUDIO.md "Studio tricks: Adjust". Maths in PaletteAdjustTests; the panel compiles but
+hasn't been opened. Use a scratch `UTHEME_HOME`.
+
+- [ ] Toolbar **Adjust** opens the panel. Dragging Hue/Chroma/Lightness/Warm-cool/Contrast
+      recolours the canvas live; on release the knob goes back to 0 and ⌘Z undoes the
+      whole drag in one step (history strip shows one snapshot).
+- [ ] Scopes: Neutrals leaves the reds alone; ANSI leaves background and accent alone;
+      locked keys never change (lock `background`, drag Lightness on All).
+- [ ] Harmonize at 1 pulls the hues toward the accent without red turning orange/pink;
+      Tint neutrals gives the background a visible but slight accent cast.
+- [ ] Brights from normals: Apply with each mode; Amount drags live. The color8 slider
+      moves the comment grey in the editor/terminal tiles and the contrast figure updates.
+- [ ] Files view after an adjust: colors.toml keeps derived keys derived (no flood of
+      `color1 = …` lines after a hue rotate on All).
+
 ## 6d. Large live preview. VERIFY all (eyes)
 
 docs/NEXT.md track C. Built on the Mac on 2026-11-20; every page was rendered for every
@@ -617,6 +634,7 @@ person looking at the screen are marked **eyes**.
 | 6e store window | eyes | 2026-11-20: compiles; rendered offscreen and looked at (fixes made: banner layout, detail stage letterboxing, footers); 500-theme timings in STORE.md. Clicking, keys, full screen, Dock icon: eyes. |
 | 6c theme studio | eyes | 2026-11-20: compiles; driven by a throwaway script in a scratch home (edit, warning + fix, undo/redo, lock + regenerate, save as copy, save in place with backup, autosave on quit, restore banner, `--studio-draft` from `utheme new --studio`, the running-app notification from `utheme studio nord`); window rendered to PNG and looked right. Clicking, sliders, full screen, Dock icon, close sheet: eyes. |
 | 6c-3 studio try/compare | eyes | 2026-11-20: compiles; StudioTryTests (13) on macOS and Linux; window rendered offscreen in a scratch home for every new state and looked at (fix made: the canvas header overflowed and pushed the side columns off narrow windows); a real Try → Revert in a scratch home via `--window-snapshot … studio-try`. Clicking, drag reorder, drops, real apps during Try, kill -9 recovery: eyes. |
+| 6c-4 studio adjust | eyes | 2026-11-21: PaletteAdjustTests (9); panel builds, not opened. |
 | 6d large preview | eyes | 2026-11-20: compiles; all three pages rendered for all 22 bundled themes with the contact sheet and looked at (layout fixes made: windows no longer hide the browser's tabs; lazygit's selected line kept readable). ScenePaletteTests cover contrast, light, monochrome and missing keys. Opening it, keys, full-screen window: eyes. 2026-11-21 (owner's report): fills any screen shape (SceneLayout + SceneLayoutTests), folder labels no longer run under the icons (live-window-only shadow bug), utheme's own windows switch with the terminal (AppLook, commit carries the SystemLook; timings in §6d). Rendered at 11 screen sizes, contact sheet and real windows. On the real desktop: eyes. |
 | 7 safety | ✅ after fixes | Ghostty, Zed, Zen, Claude Code, ttyp, ctui, .zshrc, Terminal prefs, Xcode/accent defaults, wallpaper and appearance: enable → 3 switches → disable/uninstall gives the original back byte for byte. Kept-own-pick (Zed) ✅, backups per edit ✅, `chmod 444` refused with "left untouched for safety" ✅. VS Code/VSCodium/Helix in a scratch home. **Release-blocking bugs found and fixed, each with a SafetyTests case:** (1) a TOML/conf key edit dropped a trailing comment and reformatted the line, so Helix's `theme = "x"  # mine` came back without the comment; (2) CRLF files lost their final newline on every edit type (`"\r\n"` is one Character, so `hasSuffix("\n")` is false); (3) VS Code's `extensions.json` (every installed extension) was re-serialised with `atomicWrite`, bypassing the guard; now a guarded one-entry edit (`EditKind.arrayEntry`); (4) Terminal.app rewrote all profiles from a possibly empty read, with no backup or check; now refused/backed up/verified, and utheme's profile is removed on disable. |
 | 8 robustness | ✅ | Symlinked config: target edited, link kept. 8 concurrent `set`s: no errors, doctor clean. `kill -9` mid-switch ×5: `current` always valid, doctor clean. App + CLI sharing state: eyes. |
