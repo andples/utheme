@@ -482,6 +482,18 @@ Offscreen render: `UTHEME_HOME=<scratch> .build/debug/UThemeApp --window-snapsho
 - [ ] **Gamut edge**: under the Chroma slider, "sRGB max" follows L and H; "Max chroma" snaps.
 - [ ] **Shades**: nine lightness and five chroma steps under the colour; click picks one (⌘Z).
 
+### 6c-7. Studio tricks: vision, hover, test screens, role map. VERIFY all (eyes)
+Offscreen first: `UTHEME_HOME=<scratch> .build/debug/UThemeApp --window-snapshot <dir> studio-tricks`.
+- [ ] **Vision** (canvas header, eye menu): each mode recolours every page (and B in compare);
+      Grayscale is grey. The banner names merging pairs (Tokyo Night, Deuteranopia: yellow /
+      green, blue / magenta); clicking a key selects it; "Normal" turns it off.
+- [ ] **Hover badge**: pointing at text shows its key, "fg on bg" swatches, the ratio and
+      AA / AAA lights; on a flat fill only the key line. Click still selects (and cycles).
+- [ ] **Tests page**: ANSI 16×16 table, git diff + ls + swiftc, htop, Claude Code; all
+      follow edits live and pick keys on click.
+- [ ] **Role map** (Inspector, below Used by): e.g. `blue` lists Zed functions, Neovim
+      functions, git function names, ls directories, Obsidian H4/links, terminals' ANSI 4.
+
 ## 6d. Large live preview. VERIFY all (eyes)
 
 docs/NEXT.md track C. Built on the Mac on 2026-11-20; every page was rendered for every

@@ -40,6 +40,7 @@ enum WindowSnapshot {
         if what.contains("scroll-perf") { ScrollPerf.run(model, out, picker: what.contains("picker")) }
         if what.contains("studio-chart") { studioChart(model, out) }
         if what.contains("studio") || what.contains("studio-try") { studio(model, out, tryIt: what.contains("studio-try")) }
+        if what.contains("studio-tricks") { studioTricks(model, out) }
         return 0
     }
 

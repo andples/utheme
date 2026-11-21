@@ -388,6 +388,26 @@ handling for `--studio`.
    ~~override-file editor with `override_deny` checks~~ (dropped: Q5, overrides stay
    import-only); harmonies; full keyboard model.
 
+### Studio tricks: Vision, hover, test screens, role map
+
+Overlays and pages on the canvas that leave the shared `Views/Scene/*` tiles untouched
+(code: `UThemeCore/{VisionSim,ScenePair,RoleMap}.swift`, `Studio/StudioOverlays.swift`,
+`Studio/StudioTestScreens.swift`; tests: StudioTricksTests; TESTING §6c-4).
+- **Vision** (eye menu): Normal / Protanopia / Deuteranopia / Tritanopia / Grayscale.
+  `VisionMode.simulate(Palette)` runs Machado 2009 (severity 1.0, linear RGB) over every
+  colour value, and the canvas (and B) draws from that palette, so every tile is simulated
+  and picking still matches (it builds `ScenePick` from the same simulated palette). A
+  banner flags meaningful pairs (red/green, yellow/green, color1/2, color9/10,
+  blue/magenta) that are apart in full colour but fall below ΔE 0.07 (OKLab) simulated.
+- **Hover badge**: the key chip now also shows the fg/bg pair under the pointer
+  (`ScenePick.pair`: the ground is the commonest palette colour near the point, the text
+  the picked one), their keys, the contrast ratio and AA / AAA lights. Clicks unchanged.
+- **Tests page**: one 1320×1240 stage: the fg-on-bg ANSI table, `git diff` + `ls` + a swiftc
+  error, an htop-like TUI and a Claude Code transcript. git and ls use the named keys
+  (as git.conf.tpl and LS_COLORS do); compilers, htop and Claude Code use color0–15.
+- **Role map** (Inspector): `RoleMap.table`, what a key paints in each app, read off the
+  bundled templates by hand; tests check keys are Studio keys and apps bundled adapters.
+
 ## Open questions for the owner
 
 Answered 2026-11-20: Q1 save a copy, Q2 write `color0–15` only when changed (flagged

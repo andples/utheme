@@ -53,6 +53,7 @@ struct StudioCanvas: View {
                 }
                 .background(.bar)
             }
+            VisionBanner(studio: studio)
             Divider()
             GeometryReader { geo in
                 ScrollView {
@@ -125,17 +126,20 @@ struct StudioCanvas: View {
         }
     }
 
-    private func size(of p: StudioPage) -> CGSize { p.scene == nil ? CloseUpScene.size : SceneCanvas.size }
+    private func size(of p: StudioPage) -> CGSize { p == .tests ? TestScreensScene.size : p.scene == nil ? CloseUpScene.size : SceneCanvas.size }
 
     /// B, drawn by the same tiles, scaled to fit; not pickable.
     @ViewBuilder private func staticScene(_ p: StudioPage, _ b: CompareSide) -> some View {
         let sz = size(of: p)
         ScaledScene(size: sz) {
-            if let page = p.scene {
-                SceneCanvas(scene: ScenePalette(palette: b.palette, accentOverride: b.accentOverride), page: page,
+            let bp = studio.vision.simulate(b.palette)
+            if p == .tests {
+                TestScreensScene(palette: bp)
+            } else if let page = p.scene {
+                SceneCanvas(scene: ScenePalette(palette: bp, accentOverride: b.accentOverride), page: page,
                             themeName: b.name, wallpaper: compareWallpaper, language: language)
             } else {
-                CloseUpScene(palette: b.palette, wallpaper: compareWallpaper, select: { _ in }, selected: "")
+                CloseUpScene(palette: bp, wallpaper: compareWallpaper, select: { _ in }, selected: "")
                     .id(language)
             }
         }
@@ -196,6 +200,7 @@ struct StudioCanvas: View {
             .menuStyle(.borderlessButton)
             .fixedSize()
             .help("Code language in the editors (one shared approximation of syntax colours)")
+            VisionMenu(studio: studio)
             Toggle(isOn: $studio.highlightSelected) {
                 Label("Highlight", systemImage: "scope")
             }
@@ -208,9 +213,14 @@ struct StudioCanvas: View {
 
     @ViewBuilder private func scene(_ p: StudioPage, pickRange: ClosedRange<CGFloat> = 0...1) -> some View {
         // A snapshot being scrubbed in the history strip shows instead of the draft.
-        let palette = studio.displayPalette
-        let token = "\(studio.revision)|\(p.rawValue)|\(language.rawValue)|\(wallpaper == nil ? 0 : 1)|\(studio.previewItem?.id ?? 0)"
-        if let page = p.scene {
+        let palette = studio.canvasPalette
+        let token = "\(studio.revision)|\(p.rawValue)|\(language.rawValue)|\(wallpaper == nil ? 0 : 1)|\(studio.previewItem?.id ?? 0)|\(studio.vision.rawValue)"
+        if p == .tests {
+            PickableScene(studio: studio, size: TestScreensScene.size, token: token,
+                          context: { _ in .terminal }, pickRange: pickRange) {
+                TestScreensScene(palette: palette)
+            }
+        } else if let page = p.scene {
             let scene = ScenePalette(palette: palette, accentOverride: studio.draft.meta.accent)
             PickableScene(studio: studio, size: SceneCanvas.size, token: token,
                           context: { _ in page == .terminal ? .terminal : .app }, pickRange: pickRange) {

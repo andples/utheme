@@ -72,6 +72,8 @@ final class StudioModel: ObservableObject {
     @Published var hoveredKey: String?
     /// Keep the selected key highlighted on the canvas (everything else veiled).
     @Published var highlightSelected = false
+    /// The canvas's colour vision simulation (StudioTricks.swift).
+    @Published var vision: VisionMode = .normal
     /// Files view: every integration, not just enabled ones.
     @Published var filesEveryAdapter = false { didSet { if oldValue != filesEveryAdapter { refreshFiles() } } }
     /// Files view: the integration shown.

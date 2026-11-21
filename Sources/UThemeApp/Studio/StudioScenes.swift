@@ -8,6 +8,7 @@ import UThemeKit
 /// drawn by the shared scene tiles from the live draft.
 enum StudioPage: String, CaseIterable, Identifiable {
     case all = "All", closeUp = "Close-up", desktop = "Desktop", terminal = "Terminal", editor = "Editor"
+    case tests = "Tests"
     var id: String { rawValue }
 
     var scene: ScenePage? {
@@ -26,6 +27,7 @@ enum StudioPage: String, CaseIterable, Identifiable {
         case .desktop: return "Desktop: menu bar, folders in the macOS accent, editor, Zen, Obsidian"
         case .terminal: return "Terminal: Ghostty + tmux + btop, lazygit"
         case .editor: return "Editor: VS Code-style window chrome"
+        case .tests: return "Test screens: ANSI table, git diff + ls + compiler, htop, Claude Code"
         }
     }
 }
@@ -111,6 +113,7 @@ struct PickableScene<Content: View>: View {
     @State private var bitmapToken = ""
     @State private var hover: CGPoint?
     @State private var hoverKeys: [String] = []
+    @State private var hoverPair: ScenePair?
     @State private var veil: NSImage?
     @Environment(\.displayScale) private var displayScale
 
@@ -137,9 +140,11 @@ struct PickableScene<Content: View>: View {
                 case .active(let p):
                     hover = p
                     hoverKeys = keys(at: CGPoint(x: p.x / s, y: p.y / s))
+                    hoverPair = pair(at: CGPoint(x: p.x / s, y: p.y / s))
                 case .ended:
                     hover = nil
                     hoverKeys = []
+                    hoverPair = nil
                 }
             }
             .simultaneousGesture(SpatialTapGesture().onEnded { v in
@@ -148,9 +153,9 @@ struct PickableScene<Content: View>: View {
             })
             .overlay(alignment: .topLeading) {
                 if let hover, !hoverKeys.isEmpty {
-                    KeyChip(keys: hoverKeys, selected: studio.selectedKey)
+                    HoverBadge(keys: hoverKeys, pair: hoverPair, selected: studio.selectedKey)
                         .fixedSize()
-                        .offset(x: min(hover.x + 14, max(0, geo.size.width - 180)), y: hover.y + 16)
+                        .offset(x: min(hover.x + 14, max(0, geo.size.width - 340)), y: hover.y + 16)
                         .allowsHitTesting(false)
                 }
             }
@@ -162,9 +167,17 @@ struct PickableScene<Content: View>: View {
     /// The keys painting the scene point `p`, best first.
     private func keys(at p: CGPoint) -> [String] {
         guard pickRange.contains(p.x / size.width), let b = ensureBitmap() else { return [] }
-        let pick = ScenePick(scene: ScenePalette(palette: studio.palette, accentOverride: studio.draft.meta.accent))
+        let pick = ScenePick(scene: ScenePalette(palette: studio.pickPalette, accentOverride: studio.draft.meta.accent))
         let x = Int(p.x * CGFloat(b.width) / size.width), y = Int(p.y * CGFloat(b.height) / size.height)
         return pick.keys(at: x, y, in: b, context: context(p))
+    }
+
+    /// The fg/bg pair at the scene point `p`, for the hover badge.
+    private func pair(at p: CGPoint) -> ScenePair? {
+        guard pickRange.contains(p.x / size.width), let b = ensureBitmap() else { return nil }
+        let pick = ScenePick(scene: ScenePalette(palette: studio.pickPalette, accentOverride: studio.draft.meta.accent))
+        let k = CGFloat(b.width) / size.width
+        return pick.pair(at: Int(p.x * k), Int(p.y * k), in: b, context: context(p), radius: Int(6 * k))
     }
 
     private func ensureBitmap() -> SceneBitmap? {
@@ -182,7 +195,7 @@ struct PickableScene<Content: View>: View {
             if Task.isCancelled { return }
         }
         guard let b = ensureBitmap(), studio.color(key) != nil else { veil = nil; return }
-        let cs = ScenePick(scene: ScenePalette(palette: studio.palette, accentOverride: studio.draft.meta.accent)).colors(of: key)
+        let cs = ScenePick(scene: ScenePalette(palette: studio.pickPalette, accentOverride: studio.draft.meta.accent)).colors(of: key)
         // The pixel pass takes a while in debug builds; keep it off the main thread.
         let rgba = await Task.detached(priority: .userInitiated) { b.veil(except: cs, alpha: 165).rgba }.value
         if Task.isCancelled { return }
