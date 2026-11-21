@@ -108,6 +108,10 @@ public final class LiveSystem: SystemRunner, @unchecked Sendable {
         group.enter()
         DispatchQueue.global().async { errBox.data = err.fileHandleForReading.readDataToEndOfFile(); group.leave() }
 
+        // Signalled from the termination handler: `waitUntilExit` polls a run loop and
+        // added ~60 ms to every command (four per accent change).
+        let done = DispatchSemaphore(value: 0)
+        p.terminationHandler = { _ in done.signal() }
         do { try p.run() } catch {
             return CommandResult(status: 126, stdout: "", stderr: "\(first): \(error)", timedOut: false)
         }
@@ -115,8 +119,6 @@ public final class LiveSystem: SystemRunner, @unchecked Sendable {
             inPipe.fileHandleForWriting.write(Data(input.utf8))
             try? inPipe.fileHandleForWriting.close()
         }
-        let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async { p.waitUntilExit(); done.signal() }
         var timedOut = false
         if done.wait(timeout: .now() + timeout) == .timedOut {
             timedOut = true
