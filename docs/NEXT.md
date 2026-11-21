@@ -159,6 +159,35 @@ old. ctui has no update notice.
 - **TESTING.md eyeball pass with the owner**: the picker, the store UI, Settings, the
   Studio, and the integrations marked "eyes" (Zen CSS coverage, Xcode, accent pickup).
 
+## Linux build: one repo, shared core (decided 2026-11-21, not urgent)
+
+The owner and a friend will maintain a Linux build too. Decision: **one repo**, a shared
+core with a macOS build and a Linux build on top (not a second repo: the value is the shared
+themes, integrations, Omarchy parity and safety rules, which would drift if duplicated).
+Do it between feature tracks (after the Store scrolling work), as its own careful track.
+
+1. Split `UThemeKit` into `UThemeCore` (palette, themes, templates, manifest adapters,
+   engine, store, share codes, Studio engine, safety; no Darwin-only code), `UThemeMac`
+   (MacSystem: defaults, AppleScript appearance, accent, wallpaper, Terminal.app, Xcode,
+   SystemLook, ScratchSystem's mac parts) and `UThemeLinux` (gsettings light/dark for
+   GNOME/KDE, Hyprland/Sway borders, wallpaper via hyprpaper/swaybg, waybar, mako, …).
+   Today the Mac-specific code is concentrated in System.swift, SystemLook.swift,
+   ScratchSystem.swift, BuiltinAdapters.swift and parts of Engine/Adapter/Theme.
+2. Adapter manifests declare `platforms = ["macos", "linux"]` (default: both); each build
+   only offers integrations that work there. 5 of 25 manifests use macOS-only paths now.
+3. Pick the platform's `SystemRunner`/system integration at start-up instead of
+   `#if os(macOS)` spread through the engine.
+4. Front ends stay per platform: the SwiftUI app is Mac-only; on Linux start from the
+   terminal picker (`utheme pick`) and the CLI, then a tray/GTK front end owned by the
+   Linux maintainer.
+5. Folders per platform (`adapters/` shared, platform-only adapters marked), CODEOWNERS
+   (Linux maintainer on the Linux parts, owner on the Mac parts, both on the core), CI or
+   scripts that build and test both (`swift test` on macOS, `./scripts/linux-test.sh`).
+6. A short `docs/LINUX.md` guide: building, testing, adding a Linux integration, the
+   safety rules (UserFiles.edit / EditKind / SafetyTests) and Omarchy parity.
+Same split also unblocks the iPhone companion's "portable core" (see "Later").
+Repo stays private; adding the friend as a collaborator is the owner's call.
+
 ## Waiting on the owner
 
 - **Studio phase 3 decisions** (STUDIO.md phase 3; overrule if wanted): draft trials last

@@ -75,6 +75,10 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   `UThemeApp --window-snapshot <dir> [store] [settings] [perf]` renders both offscreen and
   times the Store with 500 synthetic themes. Eyeball lists: TESTING §6 and §6e.
 
+- Linux build planned (2026-11-21): one repo, `UThemeCore` + `UThemeMac` + `UThemeLinux`,
+  adapters declare platforms; a friend of the owner will maintain Linux. Plan in docs/NEXT.md
+  "Linux build"; do it after the Store scrolling work.
+
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file
   goes through `UserFiles.edit` with an `EditKind`. Never call `atomicWrite` on a user
