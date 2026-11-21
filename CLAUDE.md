@@ -53,7 +53,7 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   `utheme new --studio` via `StudioRequest`). Driven by script, not yet eyeballed (TESTING
   §6c). - Large live preview (2026-11-20, track C): P / ⤢ / clicking the code preview opens a
   full-screen scene laid out at the screen's own size, drawn unscaled (Desktop, Terminal,
-  Editor pages; ↑↓ pages, ←→ themes, ⏎/space apply, P/esc back). `ScenePalette` (UThemeKit, ScenePaletteTests) feeds the tiles in
+  Editor pages; ↑↓ pages, ←→ themes, ⏎/space apply, P/esc back). `ScenePalette` (UThemeCore, ScenePaletteTests) feeds the tiles in
   `Views/Scene/`; the macOS accent comes from `MacSystem.accent(for:)`, shared with the
   accent adapter. `scripts/scene-contact-sheet.sh` renders every theme. Keys (2026-11-21):
   space and ⏎ both apply, P opens the preview, ⌘P hides the detail column. Not yet eyeballed (TESTING §6d).
@@ -75,9 +75,15 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   `UThemeApp --window-snapshot <dir> [store] [settings] [perf]` renders both offscreen and
   times the Store with 500 synthetic themes. Eyeball lists: TESTING §6 and §6e.
 
-- Linux build planned (2026-11-21): one repo, `UThemeCore` + `UThemeMac` + `UThemeLinux`,
-  adapters declare platforms; a friend of the owner will maintain Linux. Plan in docs/NEXT.md
-  "Linux build"; do it after the Store scrolling work.
+- Linux groundwork (2026-11-21, docs/LINUX.md): the engine is split into SwiftPM targets
+  `UThemeCore` (everything platform-neutral, incl. resources: `Sources/UThemeCore/Resources`),
+  `UThemeMac` (MacPlatform, macOS built-in adapters, MacSystem's system calls,
+  SystemLook.expected) and `UThemeLinux` (stub LinuxPlatform), behind the `Platform`
+  protocol. `UThemeKit` is a thin umbrella (re-exports, `Engine(paths:system:)` picks the
+  platform from the runner's `isMac`); front ends keep `import UThemeKit`, tests
+  `@testable import UThemeCore`. Shared internals for the platform targets are `package`.
+  Manifests' `platforms` are honoured (PlatformTests). A friend of the owner maintains the
+  Linux side; the rest of the Linux work is theirs (docs/NEXT.md "Linux build").
 
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file
@@ -88,6 +94,7 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
 - Palette resolution and `.tpl` rendering must stay byte-identical to Omarchy. The
   ParityTests fixtures come from `scripts/make-parity-fixtures.sh` (run on Omarchy).
 - Most integrations are data: `Sources/UThemeCore/Resources/adapters/<id>/adapter.toml` +
-  templates. Write Swift (`BuiltinAdapters.swift`) only when a manifest can't express it.
+  templates (`platforms = [...]` when one OS only). Write Swift (`BuiltinAdapters.swift` in the
+  core, `MacAdapters.swift` / `UThemeLinux` per platform) only when a manifest can't express it.
 - Repo is private. Going public or releasing needs explicit approval.
 - Commit after each working step.

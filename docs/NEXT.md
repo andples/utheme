@@ -159,12 +159,22 @@ old. ctui has no update notice.
 - **TESTING.md eyeball pass with the owner**: the picker, the store UI, Settings, the
   Studio, and the integrations marked "eyes" (Zen CSS coverage, Xcode, accent pickup).
 
-## Linux build: one repo, shared core (decided 2026-11-21, not urgent)
+## Linux build: one repo, shared core (decided 2026-11-21; groundwork done 2026-11-21)
 
 The owner and a friend will maintain a Linux build too. Decision: **one repo**, a shared
 core with a macOS build and a Linux build on top (not a second repo: the value is the shared
 themes, integrations, Omarchy parity and safety rules, which would drift if duplicated).
-Do it between feature tracks (after the Store scrolling work), as its own careful track.
+
+**Groundwork done** (owner: "just the required groundwork"; the guide is docs/LINUX.md):
+targets `UThemeCore` / `UThemeMac` / `UThemeLinux` (a stub `LinuxPlatform`) behind a
+`Platform` protocol, `UThemeKit` as the umbrella that picks the platform at start-up
+(`Engine(paths:system:)`); `platforms` in manifests honoured and tested (PlatformTests);
+the CLI and core tests build and pass on Linux; `docs/LINUX.md`; `.github/CODEOWNERS` as a
+commented template. macOS behaviour unchanged. Items 1-3 and 5-6 below are done as far as
+the shared side goes. **What's left is the Linux maintainer's:** the Linux system
+integration in `UThemeLinux` (gsettings light/dark, wallpaper, `isDarkMode`), Linux
+adapters (waybar, mako, Hyprland/Sway borders, …), a Linux front end (item 4), CI, and
+filling in CODEOWNERS. The original plan, for reference:
 
 1. Split `UThemeKit` into `UThemeCore` (palette, themes, templates, manifest adapters,
    engine, store, share codes, Studio engine, safety; no Darwin-only code), `UThemeMac`
