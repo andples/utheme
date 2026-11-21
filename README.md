@@ -50,7 +50,8 @@ Install `utheme` Command.
 - Click the dots in the menu bar, or press **⌃⌘T** anywhere. Move with the arrow keys
   or **h j k l**, **Return** or **Space** applies, **P** opens the large preview,
   **/** searches, **Tab** cycles All / Dark / Light, **⌘P** hides the detail column, **Esc** closes, **?** lists every key (undo, settings,
-  next/previous, wallpaper, folder rename/ungroup…). Clicking another app closes it too.
+  next/previous, **S** for a random theme, wallpaper, folder rename/ungroup…), also in the
+  large preview. A small dice beside the filter applies a random theme too. Clicking another app closes it too.
   The picker opens in the middle of the screen under the mouse with the rest dimmed
   (like Peek), so it works over full-screen apps and with the menu bar icon hidden.
   The right-hand column shows the hovered theme large, with all its colours and actions;
@@ -59,7 +60,7 @@ Install `utheme` Command.
   Mac desktop filling the screen: wallpaper, menu bar, accent-coloured folders and themed
   apps (desktop), tmux, btop and lazygit (terminal), and a full editor. **↑ ↓** switch
   pages, **← →** the previous/next theme in the picker's order, **Return** or **Space**
-  applies, **P** or **Esc** go back. It's drawn at your screen's real size (as sharp as
+  applies, **S** shows a random theme, **?** lists the keys, **P** or **Esc** go back. It's drawn at your screen's real size (as sharp as
   real windows) on any display.
 - Settings: **⌘1–⌘5** switch pages (Integrations, Appearance, Themes, General, Maintenance). Maker: **⌘S** save, **⏎** save & apply, **⌘D** dark/light,
   **⌘R** shuffle, **⌘O** image, **⇧⌘W** wallpaper. **⌘W** / **Esc** close windows.
@@ -78,6 +79,7 @@ Install `utheme` Command.
 utheme list                    # installed themes (--all: every theme)
 utheme set tokyo-night         # switch (-n shows the plan without doing it)
 utheme undo
+utheme random                  # any installed theme but the current one
 utheme pick                    # choose in the terminal (same keys and folders)
 utheme open                    # open the menu bar picker
 utheme setup                   # choose integrations

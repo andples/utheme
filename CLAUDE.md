@@ -21,7 +21,7 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
 - Picker folders and keys (2026-11-20): `[[folder]]` tables in config.toml (Config.folders,
   FolderTests). Popover: drag to make folders, zoom-open panel, All/Dark/Light filter menu,
   hjkl/arrows/esc via a key monitor (PickerState.handle), closes on click-away, preview
-  toggle (P/⌘P). Default hotkey ⌃⌘T (old ⌃⌥⌘T default migrates). CLI `utheme pick` (terminal
+  toggle (P/⌘P), s random theme, ? key sheet (KeySheet / KeyHelp, also in the large preview). Default hotkey ⌃⌘T (old ⌃⌥⌘T default migrates). CLI `utheme pick` (terminal
   picker, tested in tmux) and `utheme open`. App UI built and launched, not yet eyeballed.
 - Theme from the wallpaper (2026-11-20): WallpaperTheme (analysis weighs coverage and
   salience; one `wallpaper` user theme rewritten in place with the picture hard-linked as

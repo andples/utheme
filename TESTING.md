@@ -131,7 +131,22 @@ open build/utheme.app
       and reads "Applied". Try / Favourite / Copy code are bare icons (grey, white on hover,
       tooltips with keys); ⋯ has Make Your Own, Move to Folder, Slack/Ghostty, Finder.
       ⌘P hides the column and the grid goes from 4 to 6 columns.
-- [ ] `?` in the picker shows the key sheet; every key listed does what it says. ⌘1–4 /
+- [ ] `?` in the picker shows the key sheet; every key listed does what it says.
+      Redesigned 2026-11-21 (owner: "too large on small screens"): a card of four groups
+      (Move / Apply & preview / Organise / Windows) in three columns on the picker, two or
+      one in a narrower space, scrolling if still too tall; keys as keycaps. ? / esc / any
+      key / a click outside closes it. `?` with the search field focused and empty opens
+      it (with text typed, `?` is part of the search); `/` still focuses search. Rendered
+      with `--window-snapshot <dir> help` (picker 900×620 dark and light, the sheet alone
+      at 700×520 / 520×420 / 360×300, over the large preview at 1440×900, 1024×768,
+      2560×1440, 1080×1920 and the Store's at 1440×900) and looked at. Eyes: the real
+      blur behind it (offscreen renders drop materials), the click-outside close, scrolling.
+- [ ] Random theme (2026-11-21): **s** or the small grey dice beside the filter (tooltip
+      "Random theme"; the key is only in the ? sheet) applies a random theme from what the
+      search and the light/dark filter show (themes in folders included), never the
+      current one, like ⏎. `utheme random` does the same from the CLI (RandomThemeTests).
+      Check: the dice is quiet enough; pressing s repeatedly never repeats the current theme.
+- [ ] ⌘1–4 /
       ⌘[ ⌘] switch Settings tabs; ⌘W, ⌘Q, ⌘V (share-code box) work in Settings; maker ⌘S,
       ⌘D, ⌘R, ⌘O, ⇧⌘W, ⌘=, ⌘-, Esc.
 - [x] Fixed (2026-11-20): `UTHEME_HOME` scratch runs changed the real desktop picture.
@@ -436,6 +451,8 @@ person. Use a scratch home (`UTHEME_HOME=/tmp/ut .build/debug/UThemeApp --picker
       theme in the grid's order (search results and the light/dark filter respected,
       wraps at the ends, an open folder's themes included); ⏎ or space applies (the pill shows
       Applying… then Applied); t tries; L changes the code language; ⌘W closes everything.
+      s shows a random theme from the same order (doesn't apply); ? opens the key sheet
+      sized for the screen, ? / esc / a click closes it (also in the Store's large preview).
 - [ ] **Pill and dots**: ‹ › and the dots are clickable; the pill shows the macOS accent
       utheme will set on the desktop page; it sits above the editor's status bar on page 3.
 - [ ] **Fills any screen** (2026-11-21, SceneLayout): no bars on any display, the wallpaper
