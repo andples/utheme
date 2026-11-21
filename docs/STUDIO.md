@@ -178,6 +178,32 @@ whole theme on every frame.
    `ThemeLibrary.partner(of:)` finds them and auto mode switches between them. Offer to
    set them as `dark_theme` / `light_theme`.
 
+### Studio tricks: Contrast targets and twin
+
+Built (2026-11-21, `ContrastFit.swift` in the core, `Studio/StudioContrast.swift`, ContrastFitTests).
+
+- **Contrast targets** (toolbar ◐ Contrast). Each of `foreground`, `cursor`, `selection` and
+  `color1–6`, `color8–14` has a target in **WCAG ratio** or **APCA Lc** (0.0.98G-4g, as
+  |Lc|). Defaults: text 10:1 / Lc 90, cursor (= `bright_foreground`) 12:1 / Lc 95, foreground
+  on selection 7:1 / Lc 75, ANSI 4.5:1 / Lc 60, `color8` 3:1 / Lc 45. `color0/7/15` have none
+  (Omarchy makes them background / foreground / bright_foreground). Everything is measured
+  against `background`, except `selection` (the foreground on it).
+- **Fit / Fit all** move only OKLCH lightness, by bisection, to the target (Leonardo-style:
+  onto it, not just past it; chroma reduced into sRGB, hue kept). A fit writes the key the
+  colour comes from (`color1` → `red`, `cursor` → `bright_foreground`; an overridden `colorN`
+  itself). Locked keys are left. Fit all is one undo step.
+- Targets are Studio session settings on `StudioModel`, never in colors.toml / utheme.toml.
+  Not persisted yet (a sidecar beside the autosave would be the place).
+- **Make the other mode** (same panel) opens a **new draft** "<Name> Light/Dark"; the original
+  is untouched. Surfaces mirror around the middle of OKLCH lightness (background kept in a
+  usable band, darker variants stay darker, `lighter_background` and `selection` flip side);
+  every other colour keeps hue and chroma and is re-solved against the new background to its
+  target, or, without one, the contrast it had (colourful keys at most the ANSI default).
+  `mode` and `light.mode` flip, `family` is kept (or set to the name), `variant_of` is the
+  original's id. Per-app override files aren't carried over (they hold the old mode's colours).
+- Future: linked-key sync between twins (the Pairing flow's "link" toggle), persisting targets,
+  and saving both twins together.
+
 ## Keyboard model (same as the picker)
 
 - **hjkl / arrows** move through the Roles list; **⏎** focuses the Inspector's hex field;
