@@ -124,6 +124,33 @@ maker) that can go full screen; while it's open the app's activation policy swit
 - **Meta**: name, family, author, license, tags, `[macos] appearance/accent`,
   `variant_of`: the `utheme.toml` fields, edited in a sheet.
 
+### Studio tricks: Shuffle, harmonies, paths (built 2026-11-21, TESTING §6c-4)
+
+Maths in `PaletteGen` (UThemeCore, PaletteGenTests); UI in `Studio/StudioTricks.swift`
+(toolbar **Shuffle** popover). Everything goes through `StudioModel.edit`, so undo, the
+history strip, autosave and locks behave as for any edit.
+
+- **Shuffle with locks** (Coolors): a new recipe near the current one (`SeededRNG`,
+  SplitMix64, so a seed always gives the same palette), then `regenerate` on unlocked keys.
+  **Wildness** 0–1: hue wanders up to ±180°×w, L/C and background tint a little; extra dots
+  may appear or go; mode never changes; 0 = no change. **Space** shuffles in the Studio
+  window (not in a text field); while Compare is on, Space keeps swapping A/B and **⌘R**
+  shuffles (⌘R works always). Each shuffle gets its own label ("Shuffle 3") so the history
+  strip keeps it. **⌘[ / ⌘]** step back/forward through the history strip (⌘ so plain
+  arrows stay with the Roles list and `[ ]` with lightness).
+- **Harmonies**: analogous (±30°), complementary (180°), split complementary (150°/210°),
+  triadic (120°/240°), tetradic (square: 90°/180°, the recipe has two spare dots), at the
+  accent's L and C. Clickable swatch rows set secondary/tertiary and regenerate unlocked.
+- **Path recipe** (poline / Colorbox): the recipe's dots are anchors (one dot: a mono path
+  to a darker, greyer self); `red green yellow blue magenta cyan` (color1–6 order) and
+  their brights are sampled along a curved OKLCH path: hue the short way round, L with
+  smoothstep, C with a sine ease plus a mid-segment bulge (**Curve**). L is kept in a
+  readable band and solved for contrast; `orange` keeps the generator's value. **Shift
+  hue** rotates the whole path live (one undo step per drag).
+- **Taste nudges** (Khroma without ML): ♥ Like stores the current recipe (session only);
+  Shuffle pulls the accent toward the likes' circular-mean hue and mean L/C/tint, more
+  with more likes (15% each, capped at 60%). Skip just shuffles again.
+
 ## Per-integration preview ("what will my apps get?")
 
 For each integration, show the **files it would write** for this draft and the
@@ -185,7 +212,7 @@ whole theme on every frame.
 - **/** searches keys and canvas elements; **Tab** cycles Roles → Canvas → Inspector.
 - **[ / ]** lightness −/+ for the selected key (⇧ for bigger steps); **{ / }** chroma;
   **, / .** hue. **L** lock, **D** derive, **F** apply the suggested fix.
-- **Space** flips A/B; **⌘P** canvas tiles; **⌘T** try; **⌘S** save; **⌘Z / ⇧⌘Z** undo/redo.
+- **Space** shuffles (Studio tricks), or flips A/B while comparing (⌘R shuffles then); **⌘[ / ⌘]** history; **⌘P** canvas tiles; **⌘T** try; **⌘S** save; **⌘Z / ⇧⌘Z** undo/redo.
 
 ## Engine and API changes
 

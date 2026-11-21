@@ -106,6 +106,7 @@ extension AppDelegate {
 
         // Space swaps A and B while comparing (not while typing in a field).
         studioKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak w] event in
+            if let w, event.window === w, let s = self?.studio, s.handleTrickKey(event, in: w) { return nil }  // StudioTricks
             guard let self, let w, event.window === w, w.attachedSheet == nil, let s = self.studio,
                   event.keyCode == 49, event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
                   s.compareMode != .off, !(w.firstResponder is NSText) else { return event }

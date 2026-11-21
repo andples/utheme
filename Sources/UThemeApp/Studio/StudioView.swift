@@ -129,6 +129,7 @@ struct StudioToolbar: View {
                 .popover(isPresented: $showRegenerate, arrowEdge: .bottom) {
                     RegeneratePanel(studio: studio) { showRegenerate = false }
                 }
+            StudioTricksButton(studio: studio)
 
             Button { showPictures = true } label: {
                 Label(studio.draft.backgrounds.isEmpty ? "Pictures" : "Pictures (\(studio.draft.backgrounds.count))", systemImage: "photo.on.rectangle")

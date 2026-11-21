@@ -104,6 +104,8 @@ final class StudioModel: ObservableObject {
     /// Pictures: extracting a palette from one (on a background queue).
     @Published var extracting: URL?
     var trialTimer: Timer?
+    /// Shuffle, harmonies, path recipes (StudioTricks.swift).
+    let tricks = StudioTricks()
 
     /// The values as last saved (or as opened); `isDirty` compares against it. Nil for a
     /// draft that has never been saved (always dirty).
