@@ -81,6 +81,7 @@ struct StudioToolbar: View {
     @State private var name = ""
     @State private var showRegenerate = false
     @State private var showPictures = false
+    @State private var showAdjust = false
     @FocusState private var nameFocused: Bool
 
     var body: some View {
@@ -130,6 +131,10 @@ struct StudioToolbar: View {
                     RegeneratePanel(studio: studio) { showRegenerate = false }
                 }
             StudioTricksButton(studio: studio)
+
+            Button { showAdjust = true } label: { Label("Adjust", systemImage: "slider.horizontal.3") }
+                .help("Whole-palette knobs: hue, chroma, lightness, warmth, contrast, harmonize, brights")
+                .popover(isPresented: $showAdjust, arrowEdge: .bottom) { StudioAdjustPanel(studio: studio) }
 
             Button { showPictures = true } label: {
                 Label(studio.draft.backgrounds.isEmpty ? "Pictures" : "Pictures (\(studio.draft.backgrounds.count))", systemImage: "photo.on.rectangle")
