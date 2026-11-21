@@ -85,6 +85,14 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   Manifests' `platforms` are honoured (PlatformTests). A friend of the owner maintains the
   Linux side; the rest of the Linux work is theirs (docs/NEXT.md "Linux build").
 
+- Studio tricks (2026-11-21, branch `studio-tricks`, not merged to main): Adjust knobs,
+  harmonize/tint, brights from normals (PaletteAdjust); contrast targets WCAG/APCA, Fit all,
+  light/dark twin (ContrastFit); shuffle with locks, harmonies, path recipes, like/skip
+  (PaletteGen); chart view, clashes, gamut edge, shade strip (PaletteAnalysis); vision
+  simulation, hover badge, Tests page, role map (VisionSim, ScenePair, RoleMap). 224 tests
+  (223 on Linux). Not yet eyeballed: TESTING §6c-4 to §6c-7. Built from research of
+  Coolors, Leonardo, Huetone, Material, poline, 4bit, terminal.sexy, Huemint, oklch.com.
+
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file
   goes through `UserFiles.edit` with an `EditKind`. Never call `atomicWrite` on a user
