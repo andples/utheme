@@ -5,7 +5,7 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
 
 ## State (2026-11-20, after merging the centred picker)
 - Engine, CLI, 20+ adapters and the test suite pass on macOS 27 / Swift 6.4 (`swift test`)
-  and on Linux (`./scripts/linux-test.sh`, Docker swift:6.1): 183 tests (182 on Linux) as of 2026-11-21; 417 bundled themes.
+  and on Linux (`./scripts/linux-test.sh`, Docker swift:6.1): 188 tests (187 on Linux) as of 2026-11-21; 417 bundled themes.
   Split text into lines with `splitLines` only (CRLF behaves the same on both platforms).
 - Menu bar app compiles and launches; its UI (picker, settings, maker) hasn't been checked by
   a person yet. See the results table in TESTING.md for what's verified and what's open.
