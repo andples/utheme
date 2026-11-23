@@ -37,6 +37,7 @@ enum WindowSnapshot {
         if what.contains("apply-timing") { applyTiming(model, out) }
         if what.contains("large-preview") { largePreview(model, out) }
         if what.contains("help") { help(model, out) }
+        if what.contains("arc") { ArcSnapshot.run(model, out) }
         if what.contains("scroll-perf") { ScrollPerf.run(model, out, picker: what.contains("picker")) }
         if what.contains("studio") || what.contains("studio-try") { studio(model, out, tryIt: what.contains("studio-try")) }
         return 0

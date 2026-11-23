@@ -25,7 +25,7 @@ final class ArcLayoutTests: XCTestCase {
         }
         // Monotonic outward: further, lower, more tilted, smaller.
         var last = l.placement(0)
-        for s in stride(from: 0.25, through: 4.4, by: 0.25) {
+        for s in stride(from: 0.25, through: 3.7, by: 0.25) {
             let p = l.placement(s)
             XCTAssertGreaterThan(p.x, last.x); XCTAssertGreaterThan(p.y, last.y); XCTAssertGreaterThan(p.angle, last.angle)
             XCTAssertLessThanOrEqual(p.scale, last.scale); XCTAssertLessThanOrEqual(p.opacity, last.opacity)
@@ -60,12 +60,12 @@ final class ArcLayoutTests: XCTestCase {
         XCTAssertFalse(l.wraps(count: 5))
         XCTAssertEqual(l.clamp(-2, count: 5), 0)
         XCTAssertEqual(l.clamp(9, count: 5), 4)
-        XCTAssertEqual(l.visiblePositions(focus: 0, count: 5), [0, 1, 2, 3, 4])
+        XCTAssertEqual(l.visiblePositions(focus: 0, count: 5), [0, 1, 2, 3], "slot 4 is past reach")
         XCTAssertNil(l.index(at: -1, count: 5))
         // Many: wraps, each theme drawn at most once.
         XCTAssertTrue(l.wraps(count: 40))
         let vis = l.visiblePositions(focus: 0.4, count: 40)
-        XCTAssertEqual(vis, Array(-4...4))
+        XCTAssertEqual(vis, Array(-3...4))
         XCTAssertEqual(Set(vis.compactMap { l.index(at: $0, count: 40) }).count, vis.count)
         XCTAssertEqual(l.index(at: -1, count: 40), 39)
         XCTAssertEqual(l.clamp(-7.5, count: 40), -7.5)
@@ -86,5 +86,18 @@ final class ArcLayoutTests: XCTestCase {
         XCTAssertGreaterThan(maxY, 120, "tips hang below the apex")
         let xs = pts.map(\.x)
         XCTAssertEqual(xs.min()!, -xs.max()!, accuracy: 1e-6)
+    }
+
+    func testArcConfigDefaultsAndRoundTrip() throws {
+        let d = Config.parse(try TOML.parse(""))
+        XCTAssertEqual(d.arcHotkey, "ctrl+cmd+y")
+        XCTAssertEqual(d.pickerStyle, "grid")
+        var c = Config()
+        c.arcHotkey = ""
+        c.pickerStyle = "arc"
+        let back = Config.parse(try TOML.parse(c.serialized()))
+        XCTAssertEqual(back.arcHotkey, "", "empty turns the arc hotkey off and stays off")
+        XCTAssertEqual(back.pickerStyle, "arc")
+        XCTAssertEqual(Config.parse(try TOML.parse("picker_style = \"bogus\"")).pickerStyle, "grid")
     }
 }

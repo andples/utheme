@@ -11,17 +11,17 @@ public struct ArcLayout: Equatable, Sendable {
     /// The circle the card centres sit on. Big = shallow curve.
     public var radius: Double = 1250
     /// The focused card's size (scale 1).
-    public var cardWidth: Double = 208
-    public var cardHeight: Double = 156
+    public var cardWidth: Double = 196
+    public var cardHeight: Double = 148
     /// Each slot away from the apex shrinks a card by this much, down to `minScale`.
     public var shrink: Double = 0.14
     public var minScale: Double = 0.52
     /// Space between neighbouring cards along the arc.
     public var gap: Double = 14
     /// Fully opaque up to this |slot|, transparent at `reach`.
-    public var fadeStart: Double = 2.2
+    public var fadeStart: Double = 2.0
     /// How far from the apex a card is drawn at all.
-    public var reach: Double = 4.4
+    public var reach: Double = 3.7
 
     public init() {}
 
@@ -134,7 +134,8 @@ public struct ArcLayout: Equatable, Sendable {
         // Rounded caps: a half circle from the outer tip to the inner tip, around the tip end.
         func cap(_ side: Double) -> [(x: Double, y: Double)] {
             (1..<8).map { j in
-                let u = Double(j) / 8 * .pi            // 0 → π: outer → inner
+                // Right tip: outer → inner (u 0 → π); left tip: inner → outer.
+                let u = Double(side > 0 ? j : 8 - j) / 8 * .pi
                 let push = tip * sin(u) / radius        // bulge outward past the tip angle
                 return point(side * (tipA + push), radius + tip * cos(u))
             }

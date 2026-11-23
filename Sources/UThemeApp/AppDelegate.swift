@@ -22,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var nextKey: HotKey?
     private var prevKey: HotKey?
     private var hotKeySpec = ""
+    /// The theme arc, the crescent switcher (Arc/).
+    var arc: ArcController!
     var windows: [String: NSWindow] = [:]
     /// The Theme Studio, while its window is open (AppDelegate+Studio.swift).
     var studio: StudioModel?
@@ -57,6 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self?.picker.largePreview = nil
             self?.stopMonitors()
         }
+
+        setUpArc()
 
         model.$currentID.combineLatest(model.$themes)
             .receive(on: RunLoop.main)
@@ -186,6 +190,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         startMonitors()
     }
 
+    /// The large preview for `t`, from the theme arc's P.
+    func openLargePreview(_ t: Theme) {
+        showPicker()
+        picker.openLargePreview(t.id)
+    }
+
     /// The large live preview fills the screen the picker is on; back to the panel after.
     func setPickerExpanded(_ on: Bool) {
         pickerWindow.setExpanded(on)
@@ -218,6 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             menu.addItem(.separator())
         }
         menu.addItem(withTitle: "Choose Theme…", action: #selector(menuShowPicker), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Theme Arc…", action: #selector(menuArc), keyEquivalent: "").target = self
         let undo = menu.addItem(withTitle: "Undo Theme Change", action: #selector(menuUndo), keyEquivalent: "")
         undo.target = self
         undo.isEnabled = model.canUndo
@@ -235,6 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func menuShowPicker() { showPicker() }
+    @objc private func menuArc() { arc.show() }
     @objc private func menuUndo() { model.undo() }
     @objc private func menuNext() { model.next(1) }
     @objc private func menuMaker() { showMaker() }
@@ -245,11 +257,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: - hotkeys and appearance
 
     @objc private func layoutChanged() {
+        arc?.layoutChanged()
         hotKeySpec = ""
         configChanged()
     }
 
     func configChanged() {
+        arc?.configure(model.config)
         let spec = model.config.hotkey
         guard spec != hotKeySpec else { return }
         hotKeySpec = spec
@@ -257,7 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         nextKey = nil
         prevKey = nil
         guard !spec.isEmpty else { return }
-        hotKey = HotKey(spec) { [weak self] in self?.togglePicker() }
+        hotKey = HotKey(spec) { [weak self] in self?.mainHotkey(spec) }
         if hotKey == nil { model.flash("Couldn't register the hotkey \(spec); it may be taken by another app.") }
         // Next/previous: the same chord with ] and [.
         let base = spec.split(separator: "+").dropLast().joined(separator: "+")

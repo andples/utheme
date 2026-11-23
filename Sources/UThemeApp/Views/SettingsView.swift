@@ -571,6 +571,7 @@ struct GeneralPane: View {
             } footer: {
                 SettingHelp("Opens the picker from anywhere (e.g. ctrl+cmd+t). The same keys with ] and [ switch to the next / previous theme, favourites first. Leave empty to turn it off.")
             }
+            ArcSettingsSection(model: model)
             Section {
                 Picker("Preview language", selection: $previewLanguage) {
                     ForEach(PreviewLanguage.allCases) { Text($0.rawValue).tag($0.rawValue) }
