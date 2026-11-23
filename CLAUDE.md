@@ -85,6 +85,13 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   Manifests' `platforms` are honoured (PlatformTests). A friend of the owner maintains the
   Linux side; the rest of the Linux work is theirs (docs/NEXT.md "Linux build").
 
+- Wallpapers per theme (2026-11-23, docs/WALLPAPERS.md): `ThemeWallpapers` (own backgrounds +
+  pictures linked into `~/.config/utheme/wallpapers/<id>/` + generated gradient/variants),
+  chosen one in config `[chosen_wallpapers]`, used by the wallpaper adapter. Named hotkeys in
+  config `[hotkeys]` (`HotkeyAction`: next wallpaper ⌃⌘W, next theme + wallpaper ⌃⌘N), going
+  through `AppModel.transition`. CLI `utheme wallpaper`, picker/Settings strip. ThemeWallpaperTests;
+  UI: TESTING §4c.
+
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file
   goes through `UserFiles.edit` with an `EditKind`. Never call `atomicWrite` on a user
