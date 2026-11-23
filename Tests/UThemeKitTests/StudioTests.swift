@@ -212,7 +212,7 @@ final class StudioTests: XCTestCase {
 
         d.locked = []
         let all = ThemeGenerator.regenerate(d, recipe: r)
-        XCTAssertNil(all["brown"], "not written by the generator: derived again")
+        XCTAssertEqual(all["brown"], made["brown"], "the generator writes every auto key (AutoKeys)")
         XCTAssertEqual(ThemeDraft.ordered(all.colors.filter { $0.key != "hyprland_active_border" }),
                        ThemeDraft.ordered(made.map { ThemeDraft.Entry($0.key, $0.value) }))
     }

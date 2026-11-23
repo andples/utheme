@@ -104,6 +104,8 @@ extension ThemeDraft {
         var sourceDirectory: String?
         var locked: [String]
         var originalMeta: String?
+        /// Auto keys (Simple mode); also in the scratch utheme.toml.
+        var auto: [String]?
     }
 
     static let scratchInfoName = ".studio.json"
@@ -115,7 +117,8 @@ extension ThemeDraft {
         let dir = paths.studioDraftDir(id)
         try write(to: dir)
         let info = ScratchInfo(id: id, themeID: themeID, origin: origin, sourceDirectory: sourceDirectory?.path,
-                               locked: locked.sorted(), originalMeta: metaSource)
+                               locked: locked.sorted(), originalMeta: metaSource,
+                               auto: autoKeys.sorted())
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         try enc.encode(info).write(to: dir.appendingPathComponent(Self.scratchInfoName))
@@ -132,6 +135,8 @@ extension ThemeDraft {
         d.locked = Set(info?.locked ?? [])
         // Edits are measured against the theme as it was opened, not the autosave.
         d.metaSource = info?.originalMeta
+        d.originalAuto = Self.parseAuto(d.metaSource)
+        if let auto = info?.auto { d.autoKeys = Set(auto).intersection(AutoKeys.autoable) }
         d.originalMeta = d.metaSource.flatMap { try? TOML.parse($0) }.map(Theme.parseMeta) ?? ThemeMeta()
         if let src = d.sourceDirectory, let t = try? Theme.load(from: src, origin: d.origin ?? .user) {
             d.originalMeta = t.meta

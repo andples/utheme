@@ -79,6 +79,14 @@ public enum ThemeGenerator {
             out.append((name, c.hex))
             if name != "orange" { out.append(("bright_\(name)", bright.hex)) }
         }
+        // The non-core keys come from the Studio's auto rules (AutoKeys), so a maker theme
+        // and a Simple-mode draft agree.
+        var core: [String: RGB] = [:]
+        for (k, v) in out where AutoKeys.core.contains(k) { core[k] = RGB(hex: v) }
+        let auto = AutoKeys.compute(core: core, light: !dark)
+        out = out.map { k, v in (k, auto[k] ?? v) }
+        let written = Set(out.map(\.0))
+        for k in AutoKeys.autoable where !written.contains(k) { if let v = auto[k] { out.append((k, v)) } }
         return out
     }
 
@@ -95,6 +103,9 @@ public enum ThemeGenerator {
         accent = "\(r.accent.hex)"
         \(r.secondary.map { "secondary = \"\($0.hex)\"\n" } ?? "")\(r.tertiary.map { "tertiary = \"\($0.hex)\"\n" } ?? "")mode = "\(r.mode.rawValue)"
         intensity = \(String(format: "%.2f", r.intensity))
+
+        [studio]
+        auto = [\(AutoKeys.autoable.map(TOML.quote).joined(separator: ", "))]
 
         """
         return (text, meta)
@@ -165,7 +176,7 @@ public enum ThemeGenerator {
 
     /// The draft with every *unlocked* colour re-made from `recipe` (the Studio's
     /// "Regenerate"). Locked keys keep their raw value, or stay derived. Unlocked standard
-    /// keys the generator doesn't write (`brown`, `color0–15`, ...) go back to derived, so
+    /// keys the generator doesn't write (`color0–15`, ...) go back to derived, so
     /// the result is the recipe's theme plus the locked keys. Keys outside Omarchy's
     /// standard set (`hyprland_*`, ...) and the metadata are left alone.
     public static func regenerate(_ draft: ThemeDraft, recipe: ThemeRecipe) -> ThemeDraft {
@@ -176,6 +187,8 @@ public enum ThemeGenerator {
             d.set(key, nil)
         }
         for (k, v) in generated where !d.isLocked(k) { d.set(k, v) }
+        // Auto keys (Simple mode) follow the new core keys.
+        d.recomputeAuto()
         return d
     }
 

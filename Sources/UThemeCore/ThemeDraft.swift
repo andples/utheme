@@ -47,6 +47,9 @@ public struct ThemeDraft: Sendable, Equatable, Identifiable {
     public private(set) var colors: [Entry]
     /// Keys `ThemeGenerator.regenerate` leaves alone.
     public var locked: Set<String>
+    /// Non-core keys the Studio computes from the core ones (`AutoKeys`, Simple mode).
+    /// Kept in utheme.toml as `[studio] auto = [...]` so reopening keeps it.
+    public var autoKeys: Set<String>
     public var meta: ThemeMeta
     /// Background images (copied, or hard-linked, into `backgrounds/` on write).
     public var backgrounds: [URL]
@@ -60,6 +63,8 @@ public struct ThemeDraft: Sendable, Equatable, Identifiable {
     /// changes are narrow line edits (comments and unknown tables like `[maker]` survive).
     var metaSource: String?
     var originalMeta: ThemeMeta
+    /// `autoKeys` as loaded (utheme.toml is only edited when it changes).
+    var originalAuto: Set<String>
     /// Subfolders other than `backgrounds/`, carried over verbatim.
     var folders: [URL]
 
@@ -74,6 +79,8 @@ public struct ThemeDraft: Sendable, Equatable, Identifiable {
         self.id = id
         self.colors = []
         self.locked = []
+        self.autoKeys = []
+        self.originalAuto = []
         self.meta = meta
         self.backgrounds = []
         self.files = [:]
@@ -91,6 +98,11 @@ public struct ThemeDraft: Sendable, Equatable, Identifiable {
         metaSource = source
         originalMeta = (try? TOML.parse(source)).map(Theme.parseMeta) ?? ThemeMeta()
         meta = originalMeta
+        // A new theme: every non-core key starts auto (Simple mode; the maker's utheme.toml
+        // says so too).
+        originalAuto = Self.parseAuto(source)
+        autoKeys = Set(AutoKeys.autoable)
+        recomputeAuto()
     }
 
     /// Opens a theme for editing. Nothing is written until `write(to:)` / `save(paths:)`.
@@ -121,6 +133,8 @@ public struct ThemeDraft: Sendable, Equatable, Identifiable {
         // measured against what the picker shows.
         originalMeta = try Theme.load(from: dir, origin: origin).meta
         meta = originalMeta
+        originalAuto = Self.parseAuto(metaSource)
+        autoKeys = originalAuto
 
         let bgDir = dir.appendingPathComponent("backgrounds")
         if let items = try? fm.contentsOfDirectory(atPath: bgDir.path) {
@@ -295,9 +309,21 @@ public struct ThemeDraft: Sendable, Equatable, Identifiable {
     /// utheme.toml as it will be written (nil: none). Unchanged metadata is the loaded file
     /// byte for byte; changes edit only the lines of the fields that changed.
     public var uthemeToml: String? {
-        if meta == originalMeta, let metaSource { return metaSource }
-        if metaSource == nil && meta == ThemeMeta() { return nil }
-        return MetaWriter.edit(metaSource ?? "", from: originalMeta, to: meta)
+        let autoSame = autoKeys == originalAuto
+        if meta == originalMeta, autoSame, let metaSource { return metaSource }
+        if metaSource == nil && meta == ThemeMeta() && autoKeys.isEmpty { return nil }
+        var t = MetaWriter.edit(metaSource ?? "", from: originalMeta, to: meta)
+        if !autoSame {
+            let keys = AutoKeys.autoable.filter(autoKeys.contains)
+            t = MetaWriter.replaceTable(t, "studio", keys.isEmpty ? [] : ["auto = [" + keys.map(TOML.quote).joined(separator: ", ") + "]"])
+        }
+        return t
+    }
+
+    /// `[studio] auto` from utheme.toml text (autoable keys only).
+    static func parseAuto(_ text: String?) -> Set<String> {
+        guard let text, let t = try? TOML.parse(text), let list = t["studio"]?["auto"]?.stringArray else { return [] }
+        return Set(list).intersection(AutoKeys.autoable)
     }
 
     /// Writes the draft as a theme folder at `dir`. The folder is built beside `dir` and
