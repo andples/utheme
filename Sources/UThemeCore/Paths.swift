@@ -35,6 +35,9 @@ public struct Paths: Sendable {
     /// User templates beat built-in ones with the same file name (Omarchy's rule).
     public var userTemplatesDir: URL { configDir.appendingPathComponent("templates", isDirectory: true) }
     public var userAdaptersDir: URL { configDir.appendingPathComponent("adapters", isDirectory: true) }
+    /// Pictures linked to themes (`ThemeWallpapers`): `wallpapers/<theme-id>/`, hard links
+    /// or copies of the user's files, so any theme (built-ins too) can have more pictures.
+    public var themeWallpapersDir: URL { configDir.appendingPathComponent("wallpapers", isDirectory: true) }
 
     /// `~/.local/share/utheme`: generated files. `current` is a symlink to one
     /// generation directory, swapped atomically on every switch.

@@ -12,6 +12,34 @@ public struct ThemeFolder: Sendable, Equatable, Identifiable {
     }
 }
 
+/// A named global hotkey the app registers (besides the picker's own `hotkey`), stored in
+/// config.toml's `[hotkeys]` table under `rawValue`. An empty value turns it off; a missing
+/// one means `defaultSpec`. To add one: a case here, then its action in AppDelegate.
+public enum HotkeyAction: String, Sendable, CaseIterable, Identifiable {
+    /// Cycle the current theme's wallpapers (`Engine.nextWallpaper`).
+    case nextWallpaper = "next_wallpaper"
+    /// Step to the next theme in the rotation (`Engine.cycleTarget`) with its chosen wallpaper.
+    case nextThemeWallpaper = "next_theme_wallpaper"
+
+    public var id: String { rawValue }
+
+    /// ⌃⌘W / ⌃⌘N: no macOS-wide shortcut, and ⌃⌘ chords are rare in apps (the picker is ⌃⌘T,
+    /// next/previous theme ⌃⌘] / ⌃⌘[).
+    public var defaultSpec: String {
+        switch self {
+        case .nextWallpaper: return "ctrl+cmd+w"
+        case .nextThemeWallpaper: return "ctrl+cmd+n"
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .nextWallpaper: return "Next wallpaper"
+        case .nextThemeWallpaper: return "Next theme + wallpaper"
+        }
+    }
+}
+
 /// `~/.config/utheme/config.toml`. utheme owns this file and rewrites it whole.
 public struct Config: Sendable, Equatable {
     /// Extra theme folders, e.g. "~/.config/omarchy/themes" or "~/dotfiles/themes".
@@ -34,6 +62,12 @@ public struct Config: Sendable, Equatable {
     /// Global hotkey for the picker, e.g. "ctrl+cmd+t". Empty disables it.
     public var hotkey = Config.defaultHotkey
     public static let defaultHotkey = "ctrl+cmd+t"
+    /// Named hotkeys (`HotkeyAction.rawValue` → spec). Missing means the default; "" is off.
+    /// Read them with `hotkey(for:)`.
+    public var hotkeys: [String: String] = [:]
+    /// Theme id → the wallpaper chosen for it (`WallpaperEntry.id`, e.g. "linked/sea.jpg").
+    /// Missing means the theme's preferred background (ThemeWallpapers.chosen).
+    public var chosenWallpapers: [String: String] = [:]
     /// Folders in the picker, in order. Themes in a folder show only inside it.
     public var folders: [ThemeFolder] = []
     /// Per-adapter reload timeout in seconds.
@@ -72,6 +106,12 @@ public struct Config: Sendable, Equatable {
         c.hotkey = t["hotkey"]?.string ?? defaultHotkey
         // The first default; nobody chose it, so move it to the new one.
         if c.hotkey == "ctrl+opt+cmd+t" { c.hotkey = defaultHotkey }
+        if let h = t["hotkeys"]?.table {
+            for (k, v) in h { if let s = v.string { c.hotkeys[k] = s } }
+        }
+        if let w = t["chosen_wallpapers"]?.table {
+            for (k, v) in w { if let s = v.string { c.chosenWallpapers[k] = s } }
+        }
         var seen = Set<String>()
         for f in t["folder"]?.array ?? [] {
             guard let name = f["name"]?.string, !name.isEmpty, !c.folders.contains(where: { $0.name == name }) else { continue }
@@ -114,6 +154,15 @@ public struct Config: Sendable, Equatable {
         s += "reload_timeout = \(reloadTimeout)\n"
         s += "\n# Integrations. Turn on with `utheme enable <id>` or in the app.\n[adapters]\n"
         for k in adapters.keys.sorted() { s += "\(k) = \(adapters[k]!)\n" }
+        s += "\n# Global hotkeys for actions (\"\" turns one off). The picker's is `hotkey` above.\n[hotkeys]\n"
+        for a in HotkeyAction.allCases { s += "\(a.rawValue) = \(TOML.quote(hotkey(for: a)))\n" }
+        for k in hotkeys.keys.sorted() where HotkeyAction(rawValue: k) == nil {
+            s += "\(TOML.quote(k)) = \(TOML.quote(hotkeys[k]!))\n"
+        }
+        if !chosenWallpapers.isEmpty {
+            s += "\n# The wallpaper picked for each theme. `utheme wallpaper` lists and changes them.\n[chosen_wallpapers]\n"
+            for k in chosenWallpapers.keys.sorted() { s += "\(TOML.quote(k)) = \(TOML.quote(chosenWallpapers[k]!))\n" }
+        }
         if !styles.isEmpty {
             s += "\n# Colour style per integration, for those that offer a choice. `utheme style <id>` lists them.\n[styles]\n"
             for k in styles.keys.sorted() { s += "\(k) = \(TOML.quote(styles[k]!))\n" }
@@ -167,6 +216,9 @@ public struct Config: Sendable, Equatable {
         while folders.contains(where: { $0.name == n }) { n = "\(base) \(k)"; k += 1 }
         return n
     }
+
+    /// The spec for a named hotkey: the configured one ("" = off), else its default.
+    public func hotkey(for action: HotkeyAction) -> String { hotkeys[action.rawValue] ?? action.defaultSpec }
 
     public func isEnabled(_ id: String) -> Bool { adapters[id] ?? false }
 
