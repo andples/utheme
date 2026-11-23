@@ -55,6 +55,9 @@ final class AppModel: ObservableObject {
     private var trialTimer: Timer?
     /// The Studio's Keep for a draft on trial: saves the draft, then applies it.
     var keepDraftTrial: (() -> Void)?
+    /// Plays a switch with a transition (ThemeTransition), calling `commit` to really apply.
+    /// Track A (wallpaper-switch) defines the same seam: keep one copy when merging.
+    var transition: ((_ fromWallpaper: URL?, _ toWallpaper: URL?, _ theme: Theme, _ commit: @escaping () -> Void) -> Void)?
     private var messageTimer: Timer?
 
     init() {
@@ -270,6 +273,12 @@ final class AppModel: ObservableObject {
     func next(_ step: Int) {
         work({ e in e.cycleTarget(step) }) { [weak self] r in
             guard let self, case .success(let t?) = r else { return }
+            // Animated unless auto mode only saves the pick for later.
+            if let transition = self.transition, !(self.config.auto && t.isLight == Self.systemIsDark) {
+                let w = ThemeTransition.wallpapers(for: t, model: self)
+                transition(w.from, w.to, t) { [weak self] in self?.apply(t) }
+                return
+            }
             self.apply(t)
         }
     }

@@ -569,3 +569,28 @@ publishing need an explicit go-ahead.
     the terminal adapters set `palette = N=…`. That would change those slots for every
     other program, only works in terminals utheme configures, and ties two
     integrations together. Revisit if `palette` looks too coarse.
+
+## 13. Switch transition (experimental)
+
+Hotkey switches (next / previous theme) can play a short transition so the change feels
+physical even inside another app (`Sources/UThemeApp/Transition/`). One click-through,
+non-activating panel per screen sits just under the menu bar (level `mainMenu - 1`: over the
+Dock and every app, on every Space and over full-screen apps; the menu bar stays so you see
+it change too). The apps blur (an `NSVisualEffectView` behind the window, no screen
+capture) and dim while the current wallpaper zooms in over them; a tilted wipe with a light
+edge sweeps the new wallpaper in from the right with a little parallax, and a card names the
+theme with its palette; the real switch commits as the wipe starts so terminals recolour
+underneath; then everything fades out onto the apps in the new theme (~1.25 s). `Fade`
+(and Reduce Motion) is the same without movement (~0.8 s). A theme without a picture shows
+its generated gradient (`WallpaperGenerator`).
+
+- The timing is a pure function (`TransitionTimeline`, `WipeGeometry` in the core,
+  TransitionTests); the app samples it at 120/s into Core Animation keyframes, so the
+  render server plays it and the main thread does nothing per frame. Pictures are decoded
+  off the main thread at screen size and the last four are cached.
+- A new press while one plays commits the old switch at once and starts the next from the
+  desktop already showing (skipping the intro).
+- AppModel's `transition` seam (shared with the wallpaper track) is set by AppDelegate to
+  `ThemeTransition.seam`. Settings (UserDefaults, app only): `transitionEnabled` (on),
+  `transitionStyle` (`swipe` / `fade`), `transitionSpeed` (1; 0.5 is half speed).
+- `UThemeApp --window-snapshot <dir> transition` draws key frames of both styles to PNGs.

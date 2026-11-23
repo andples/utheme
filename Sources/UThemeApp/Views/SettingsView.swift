@@ -431,6 +431,7 @@ struct AppearancePane: View {
             } footer: {
                 SettingHelp("The wallpaper integration must be on (Integrations → macOS). Only the current Space on each display changes.")
             }
+            TransitionSettingsSection(model: model)
         }
         .formStyle(.grouped)
     }
