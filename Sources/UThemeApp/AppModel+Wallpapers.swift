@@ -63,7 +63,7 @@ extension AppModel {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.allowedContentTypes = [.image]
-        panel.message = "Pictures to use with \(theme.name). They're linked, not moved."
+        panel.message = "Backgrounds for \(theme.name)"
         NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK { linkWallpapers(panel.urls, to: theme) }
     }

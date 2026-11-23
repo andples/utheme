@@ -69,7 +69,7 @@ struct WallpaperStripView: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Add pictures (or drop them here), or generate a gradient from the theme's colours")
+        .help("Add a background")
     }
 
     private func load() {

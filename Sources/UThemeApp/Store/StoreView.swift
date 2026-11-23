@@ -129,11 +129,24 @@ struct StoreView: View {
 
     // MARK: content
 
+    /// The theme page sits on top of the browsing view, which stays alive (hidden) so
+    /// going back lands where you were, scroll position and all.
     @ViewBuilder private var content: some View {
-        if let id = store.detailID, let t = store.theme(id) {
-            StoreDetailView(store: store, app: app, theme: t)
-                .id("detail")
-        } else if store.showsGrid {
+        let detail = store.detailID.flatMap { store.theme($0) }
+        ZStack {
+            browse
+                .opacity(detail == nil ? 1 : 0)
+                .allowsHitTesting(detail == nil)
+                .accessibilityHidden(detail != nil)
+            if let t = detail {
+                StoreDetailView(store: store, app: app, theme: t)
+                    .id("detail")
+            }
+        }
+    }
+
+    @ViewBuilder private var browse: some View {
+        if store.showsGrid {
             StoreGrid(store: store, app: app)
         } else if store.section == .importCode {
             StoreImportView(app: app, store: store)
