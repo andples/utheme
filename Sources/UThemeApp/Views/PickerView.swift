@@ -139,6 +139,7 @@ struct PickerView: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             swatches(p)
+            WallpaperStripView(model: model, theme: t, thumbSize: CGSize(width: 56, height: 35))
             Spacer(minLength: 0)
             HStack(spacing: 2) {
                 ApplyChipButton(palette: p, isApplied: t.id == model.currentID,

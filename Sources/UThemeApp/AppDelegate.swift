@@ -22,6 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var nextKey: HotKey?
     private var prevKey: HotKey?
     private var hotKeySpec = ""
+    /// The named hotkeys (`HotkeyAction`), registered from config; and the specs they were made from.
+    private var actionKeys: [HotkeyAction: HotKey] = [:]
+    private var actionSpecs: [HotkeyAction: String] = [:]
     var windows: [String: NSWindow] = [:]
     /// The Theme Studio, while its window is open (AppDelegate+Studio.swift).
     var studio: StudioModel?
@@ -246,10 +249,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc private func layoutChanged() {
         hotKeySpec = ""
+        actionSpecs = [:]
         configChanged()
     }
 
+    /// What each named hotkey does.
+    private func perform(_ action: HotkeyAction) {
+        switch action {
+        case .nextWallpaper: model.nextWallpaperByHotkey()
+        case .nextThemeWallpaper: model.nextThemeByHotkey()
+        }
+    }
+
+    /// (Re)registers the named hotkeys whose spec changed. "" leaves one off.
+    private func registerActionKeys() {
+        for action in HotkeyAction.allCases {
+            let spec = model.config.hotkey(for: action)
+            guard actionSpecs[action] != spec else { continue }
+            actionSpecs[action] = spec
+            actionKeys[action] = nil
+            guard !spec.isEmpty else { continue }
+            actionKeys[action] = HotKey(spec) { [weak self] in self?.perform(action) }
+            if actionKeys[action] == nil {
+                model.flash("Couldn't register \(HotKey.display(spec)) for “\(action.title)”; it may be taken by another app.")
+            }
+        }
+    }
+
     func configChanged() {
+        registerActionKeys()
         let spec = model.config.hotkey
         guard spec != hotKeySpec else { return }
         hotKeySpec = spec
