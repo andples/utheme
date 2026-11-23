@@ -11,7 +11,7 @@ extension StudioModel {
     /// line only when they differ from what Omarchy derives (`ThemeDraft.setColor`).
     func setColors(_ name: String, _ values: [String: String]) {
         guard !values.isEmpty else { return }
-        edit(name) { d in
+        edit(name, manual: Array(values.keys)) { d in
             for k in values.keys.sorted() where !d.isLocked(k) { d.setColor(k, values[k]!) }
         }
     }

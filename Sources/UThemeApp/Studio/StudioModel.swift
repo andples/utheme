@@ -17,6 +17,8 @@ final class StudioModel: ObservableObject {
     struct Snapshot: Equatable {
         var colors: [ThemeDraft.Entry]
         var locked: Set<String>
+        /// Simple mode's auto keys (AutoKeys).
+        var autoKeys: Set<String>
         var meta: ThemeMeta
         var lightModeFile: Bool
         /// The pictures, in order (adding, removing and reordering are undoable).
@@ -25,6 +27,7 @@ final class StudioModel: ObservableObject {
         init(_ d: ThemeDraft) {
             colors = d.colors
             locked = d.locked
+            autoKeys = d.autoKeys
             meta = d.meta
             lightModeFile = d.lightModeFile
             backgrounds = d.backgrounds
@@ -35,6 +38,7 @@ final class StudioModel: ObservableObject {
             for e in d.colors where !keep.contains(e.key) { d.set(e.key, nil) }
             for e in colors { d.set(e.key, e.value) }
             d.locked = locked
+            d.autoKeys = autoKeys
             d.meta = meta
             d.lightModeFile = lightModeFile
             d.backgrounds = backgrounds
@@ -170,9 +174,16 @@ final class StudioModel: ObservableObject {
 
     /// Changes the draft as one undo step named `name`. During a slider drag
     /// (`beginGesture` … `endGesture`), changes apply live and register one step at the end.
-    func edit(_ name: String, _ change: (inout ThemeDraft) -> Void) {
+    ///
+    /// Simple mode (docs/STUDIO.md): `manual` are the keys the person targeted; any of them
+    /// that were auto become manual. Then every auto key is recomputed from the core keys in
+    /// the same step, so bulk tools (Adjust, Shuffle, Fit All, Regenerate) leave auto keys
+    /// auto and they follow whatever the tool did to the core keys.
+    func edit(_ name: String, manual: [String] = [], _ change: (inout ThemeDraft) -> Void) {
         var d = draft
         change(&d)
+        d.makeManual(manual)
+        d.recomputeAuto()
         guard d != draft else { return }
         let before = Snapshot(draft)
         draft = d
@@ -219,7 +230,7 @@ final class StudioModel: ObservableObject {
     /// Sets a key's raw value (a hex colour); invalid input is ignored. `color0–15` get a
     /// line only when they differ from what Omarchy derives (STUDIO.md, owner's answer Q2).
     func setColor(_ key: String, _ rgb: RGB, name: String? = nil) {
-        edit(name ?? "Change \(key)") { $0.setColor(key, rgb.hex) }
+        edit(name ?? "Change \(key)", manual: [key]) { $0.setColor(key, rgb.hex) }
     }
 
     /// An overridden ANSI colour back to the value Omarchy derives (drops its line).
@@ -234,10 +245,24 @@ final class StudioModel: ObservableObject {
     /// Derived: no line in colors.toml (Omarchy fills it). Off writes today's resolved value.
     func setDerived(_ key: String, _ derived: Bool) {
         if derived {
-            edit("Derive \(key)") { $0.set(key, nil) }
+            edit("Derive \(key)", manual: [key]) { $0.set(key, nil) }
         } else if let v = palette.values[key], !v.isEmpty {
-            edit("Set \(key)") { $0.set(key, v) }
+            edit("Set \(key)", manual: [key]) { $0.set(key, v) }
         }
+    }
+
+    // MARK: - Simple mode (auto keys)
+
+    func isAuto(_ key: String) -> Bool { draft.autoKeys.contains(key) }
+
+    /// Back to the computed value (the reset for a key set by hand).
+    func makeAuto(_ key: String) {
+        edit("Make \(key) Auto") { $0.makeAuto([key]) }
+    }
+
+    /// Every non-core, unlocked key auto, as one undo step.
+    func makeRestAuto() {
+        edit("Make the Rest Auto") { d in d.makeAuto(AutoKeys.autoable.filter { !d.isLocked($0) }) }
     }
 
     func toggleLock(_ key: String) {
@@ -247,7 +272,7 @@ final class StudioModel: ObservableObject {
     }
 
     func apply(_ fix: ThemeCheck.Fix) {
-        edit(fix.summary) { $0.apply(fix) }
+        edit(fix.summary, manual: Array(fix.values.keys)) { $0.apply(fix) }
     }
 
     /// Re-makes every unlocked colour from `recipe`; locked keys stay.

@@ -43,7 +43,33 @@ enum WindowSnapshot {
         if what.contains("studio-chart") { studioChart(model, out) }
         if what.contains("studio") || what.contains("studio-try") { studio(model, out, tryIt: what.contains("studio-try")) }
         if what.contains("studio-tricks") { studioTricks(model, out) }
+        if what.contains("studio-simple") { studioSimple(model, out) }
         return 0
+    }
+
+    // MARK: studio Simple mode
+
+    /// The Roles list in Simple mode: a new (all-auto) draft, then one auto key set by hand
+    /// (it shows under "Set by hand"), then Tokyo Night as opened (every key manual).
+    static func studioSimple(_ model: AppModel, _ out: URL) {
+        let s = StudioModel(app: model, draft: ThemeDraft(recipe: ThemeRecipe(accent: RGB(0x7a, 0xa2, 0xf7), name: "Simple")))
+        let w = window(StudioView(studio: s, app: model), size: NSSize(width: 1440, height: 900), dark: true)
+        spin(1.0)
+        snap(w, out.appendingPathComponent("studio-simple-new.png"))
+        s.select("dark_background")
+        s.setColor("dark_background", RGB(0x10, 0x10, 0x18))
+        spin(0.6)
+        snap(w, out.appendingPathComponent("studio-simple-manual.png"))
+        s.setColor("background", RGB(0x22, 0x18, 0x30))
+        s.select("bright_red")
+        spin(0.6)
+        snap(w, out.appendingPathComponent("studio-simple-auto-inspector.png"))
+        if let t = model.themes.first(where: { $0.id == "tokyo-night" }), let d = try? ThemeDraft(theme: t) {
+            s.replace(with: d, dirty: false)
+            spin(0.6)
+            snap(w, out.appendingPathComponent("studio-simple-existing.png"))
+        }
+        s.discard()
     }
 
     // MARK: studio (phase 3: try, compare, history, pictures)

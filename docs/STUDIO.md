@@ -95,6 +95,51 @@ maker) that can go full screen; while it's open the app's activation policy swit
 - **⌘P** hides the canvas's secondary tiles and keeps the terminal + editor (same key
   as the picker's preview toggle).
 
+### Simple mode: core and auto keys (built 2026-11-24, TESTING §6c-8)
+
+The owner found ~27 keys too much to configure. The Roles list has a **Simple / All**
+toggle at the top (Simple by default, remembered in UserDefaults `studioRolesSimple`).
+
+- **Core keys** (all Simple shows): background, foreground, accent, muted, selection,
+  red, yellow, green, cyan, blue, magenta (`AutoKeys.core`).
+- **Auto keys**: every other named key (`AutoKeys.autoable`, 15: the surfaces, the
+  foreground shades, selection_foreground, orange, brown, the six brights). The Studio
+  computes them from the core keys in OKLCH (`AutoKeys.compute`, pure, AutoKeysTests) and
+  **writes them to colors.toml**, because Omarchy's own fallbacks are poor
+  (`lighter_background` → `background`, `muted` → `foreground`). `Palette.resolve` is
+  untouched. Rules: dark/darker_background = background L −0.035/−0.07 (light themes
+  −0.03/−0.06), lighter_background a step toward the foreground (+0.06 / −0.05);
+  dark_foreground 45 % of the way to the background, solved to 4.5:1;
+  light/bright_foreground +0.03/+0.07 L beyond the foreground; selection_foreground =
+  the foreground solved to 4.5:1 on the selection; orange = halfway between red and
+  yellow (hue, L, C), solved like the ANSI colours; brown = orange ×0.7 L, ×0.75 C;
+  bright_* = the generator's rule (L ±0.07/0.06, C ×0.9, solved to 5.5/4.5:1). The
+  maker (`ThemeGenerator.colors`) uses the same rules for the non-core keys, so recipe
+  themes and Simple drafts agree.
+- **Which keys are auto** is `ThemeDraft.autoKeys`, kept in the theme's utheme.toml as
+  `[studio] auto = [...]` (Omarchy never reads utheme.toml; the table is written only when
+  the set changes, so untouched themes stay byte for byte) and in the autosave's
+  `.studio.json`. Undo snapshots carry it.
+- **New drafts** (blank, maker recipe, picture → recipe) start with every non-core key
+  auto. **Existing themes** open with every key manual (exact colours kept) unless their
+  utheme.toml lists auto keys; **Make the Rest Auto** (Simple's "Set by hand" section,
+  All's Bright section) turns every non-core, unlocked key auto in one undo step.
+- Simple lists the core keys, then any non-core key set by hand ("Set by hand", so nothing
+  you set is hidden), the selected key if it's hidden, and "N more set automatically ·
+  Show" (switches to All). Overridden `color0–15` bring the ANSI 16 grid back. All shows
+  every key with an **auto** badge. The Inspector shows "auto · computed from the core
+  colours", or "Set by hand" with **Make Auto**.
+
+**The rule for tools** (`StudioModel.edit(_:manual:)`): after every edit, each auto key
+that isn't locked is recomputed from the core keys, in the same undo step. Keys the person
+*targeted* become manual first: the Inspector (hex, sliders, colour picker, Derived
+toggle), a check's fix, Chart drags / Even out / Nudge apart (`setColors`), Fit one key's
+contrast, Brights from normals and the Adjust knobs with the Brights scope. Bulk tools
+(Adjust on All/ANSI/Neutrals, Harmonize, Tint neutrals, Shuffle, harmonies, paths,
+Regenerate, Fit All, Palette from Picture) leave auto keys auto, so they follow whatever
+the tool did to the core keys. Locks win: a locked key is never recomputed. History
+snapshots restore colours, not the auto set.
+
 ## Tools
 
 - **Start from**: blank recipe (maker defaults), an existing theme (copy), a share

@@ -3,18 +3,90 @@ import SwiftUI
 import UThemeKit
 
 /// Every colour key by role (StudioRoles.groups): swatch, key, value, and badges for
-/// derived (no line in colors.toml), locked, and readability warnings. The resolved
-/// ANSI 16 are a 2×8 grid.
+/// auto (Simple mode), derived (no line in colors.toml), locked, and readability warnings.
+/// The resolved ANSI 16 are a 2×8 grid.
+///
+/// Simple (the default, remembered) shows the eleven core keys, any non-core key set by
+/// hand, and a line for the rest (auto); All shows every key (docs/STUDIO.md "Simple mode").
 @MainActor
 struct StudioRolesList: View {
     @ObservedObject var studio: StudioModel
+    @AppStorage("studioRolesSimple") private var simple = true
 
     var body: some View {
         let _ = studio.revision
         let issues = studio.issues
         let warned = Set(issues.flatMap(\.keys))
-        ScrollViewReader { proxy in
-            List(selection: Binding(get: { studio.selectedKey }, set: { if let k = $0 { studio.select(k) } })) {
+        VStack(spacing: 0) {
+            Picker("", selection: $simple) {
+                Text("Simple").tag(true)
+                Text("All").tag(false)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .help("Simple: the core colours and anything you set by hand; the rest is computed. All: every key.")
+            ScrollViewReader { proxy in
+                List(selection: Binding(get: { studio.selectedKey }, set: { if let k = $0 { studio.select(k) } })) {
+                    if simple { simpleSections(warned) } else { allSections(warned) }
+                }
+                .listStyle(.sidebar)
+                .onChange(of: studio.selectedKey) { _, k in withAnimation { proxy.scrollTo(k) } }
+            }
+        }
+    }
+
+    // MARK: Simple
+
+    @ViewBuilder private func simpleSections(_ warned: Set<String>) -> some View {
+        let manual = studio.draft.manualNonCore
+        let autoCount = studio.draft.autoKeys.count
+        let selected = studio.selectedKey
+        let hiddenSelected = !AutoKeys.core.contains(selected) && !manual.contains(selected)
+            && !ThemeDraft.ansiKeys.contains(selected)
+        Section("Core") {
+            ForEach(AutoKeys.core, id: \.self) { key in row(key, warned: warned.contains(key)).tag(key) }
+        }
+        if !manual.isEmpty {
+            Section("Set by hand") {
+                ForEach(manual, id: \.self) { key in row(key, warned: warned.contains(key)).tag(key) }
+                makeRestAutoRow(manual)
+            }
+        }
+        if hiddenSelected {
+            Section("Selected") { row(selected, warned: warned.contains(selected)).tag(selected) }
+        }
+        Section {
+            HStack(spacing: 4) {
+                Text("\(autoCount) more set automatically").foregroundStyle(.secondary)
+                Text("·").foregroundStyle(.tertiary)
+                Button("Show") { simple = false }.buttonStyle(.link)
+            }
+            .font(.caption)
+            .selectionDisabled()
+        }
+        if !studio.draft.overriddenANSI.isEmpty || ThemeDraft.ansiKeys.contains(selected) {
+            Section("ANSI 16") { ansiGrid(warned).selectionDisabled() }
+        }
+    }
+
+    /// "Make the rest auto": every non-core, unlocked key computed again (one undo step).
+    @ViewBuilder private func makeRestAutoRow(_ manual: [String]) -> some View {
+        let unlocked = manual.filter { !studio.draft.isLocked($0) }
+        if !unlocked.isEmpty {
+            HStack {
+                Spacer(minLength: 0)
+                Button("Make the Rest Auto") { studio.makeRestAuto() }
+                    .buttonStyle(.link).font(.caption)
+                    .help("Compute \(unlocked.count) key\(unlocked.count == 1 ? "" : "s") from the core colours; locked keys stay")
+            }
+            .selectionDisabled()
+        }
+    }
+
+    // MARK: All
+
+    @ViewBuilder private func allSections(_ warned: Set<String>) -> some View {
                 ForEach(StudioRoles.groups) { group in
                     Section(group.name) {
                         if group.name == "ANSI 16" {
@@ -24,13 +96,10 @@ struct StudioRolesList: View {
                             ForEach(group.keys, id: \.self) { key in
                                 row(key, warned: warned.contains(key)).tag(key)
                             }
+                            if group.name == "Bright" { makeRestAutoRow(studio.draft.manualNonCore) }
                         }
                     }
                 }
-            }
-            .listStyle(.sidebar)
-            .onChange(of: studio.selectedKey) { _, k in withAnimation { proxy.scrollTo(k) } }
-        }
     }
 
     private func row(_ key: String, warned: Bool) -> some View {
@@ -48,7 +117,9 @@ struct StudioRolesList: View {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow).font(.caption)
                     .help("Has a readability warning")
             }
-            if raw == nil {
+            if studio.isAuto(key) {
+                AutoBadge()
+            } else if raw == nil {
                 Text("derived").font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
                     .padding(.horizontal, 4).padding(.vertical, 1)
                     .background(Capsule().strokeBorder(.secondary.opacity(0.5)))
@@ -115,6 +186,16 @@ struct StudioRolesList: View {
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// Simple mode's "auto" mark: the key is computed from the core colours.
+struct AutoBadge: View {
+    var body: some View {
+        Text("auto").font(.system(size: 9, weight: .medium)).foregroundStyle(Color.accentColor)
+            .padding(.horizontal, 4).padding(.vertical, 1)
+            .background(Capsule().strokeBorder(Color.accentColor.opacity(0.6)))
+            .help("Auto: computed from the core colours (written to colors.toml)")
     }
 }
 

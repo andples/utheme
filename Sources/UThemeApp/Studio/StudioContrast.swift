@@ -12,7 +12,7 @@ extension StudioModel {
     /// Moves one key's lightness to its target (one undo step).
     func fitContrast(_ key: String) {
         let t = contrastTargets
-        edit("Fit \(key) Contrast") { $0 = ContrastFit.fitted($0, key: key, t) }
+        edit("Fit \(key) Contrast", manual: [key, ContrastFit.editKey(for: key, in: draft)]) { $0 = ContrastFit.fitted($0, key: key, t) }
     }
 
     /// Every unlocked key with a target, as one undo step.

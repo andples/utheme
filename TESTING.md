@@ -514,6 +514,24 @@ Offscreen first: `UTHEME_HOME=<scratch> .build/debug/UThemeApp --window-snapshot
 - [ ] **Role map** (Inspector, below Used by): e.g. `blue` lists Zed functions, Neovim
       functions, git function names, ls directories, Obsidian H4/links, terminals' ANSI 4.
 
+### 6c-8. Studio Simple mode (core and auto keys). VERIFY all (eyes)
+Offscreen first: `UTHEME_HOME=<scratch> .build/debug/UThemeApp --window-snapshot <dir> studio-simple`
+(new draft, one key set by hand, an auto key selected, Tokyo Night as opened; looked at
+2026-11-24, AppKit controls draw blank offscreen).
+- [ ] **Toggle**: Simple / All at the top of the Roles list; Simple is the default and is
+      remembered after closing and reopening the Studio.
+- [ ] **New draft** (blank or from the maker): Simple shows 11 core keys and "15 more set
+      automatically · Show"; Show switches to All, where those keys carry an **auto** badge.
+- [ ] **Core edit**: change background (or red): the surfaces (or orange, brown, bright_red)
+      follow in the canvas; one ⌘Z undoes both.
+- [ ] **Hand edit**: change an auto key: it becomes "Set by hand" in Simple; the Inspector's
+      **Make Auto** brings back the computed colour (undoable). A locked auto key stays put.
+- [ ] **Existing theme** (Tokyo Night): every non-core key is under "Set by hand" with its
+      exact colour; **Make the Rest Auto** recomputes them in one step; save, reopen: they
+      are still auto (utheme.toml has `[studio] auto`).
+- [ ] **Tools**: Adjust (All), Shuffle, Fit All keep auto keys auto; Brights from normals
+      makes the brights "Set by hand".
+
 ## 6d. Large live preview. VERIFY all (eyes)
 
 docs/NEXT.md track C. Built on the Mac on 2026-11-20; every page was rendered for every

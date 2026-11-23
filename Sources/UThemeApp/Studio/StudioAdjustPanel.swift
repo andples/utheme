@@ -57,7 +57,7 @@ struct StudioAdjustPanel: View {
                     .labelsHidden().fixedSize()
                     Spacer()
                     Button("Apply") {
-                        studio.edit("Brights from Normals") { PaletteAdjust.brightsFromNormals($0, mode: brightMode, amount: brightAmount).assign(to: &$0) }
+                        studio.edit("Brights from Normals", manual: Self.brights) { PaletteAdjust.brightsFromNormals($0, mode: brightMode, amount: brightAmount).assign(to: &$0) }
                     }
                     .help("Sets color9–15 from color1–7")
                 }
@@ -112,7 +112,7 @@ struct StudioAdjustPanel: View {
                 value.wrappedValue = v
                 if base == nil { start() }
                 guard let b = base else { return }
-                studio.edit(name) { make(b).assign(to: &$0) }
+                studio.edit(name, manual: targets(name)) { make(b).assign(to: &$0) }
             }), in: range) { editing in
                 if editing { start() } else { finish(name) { if let r = resets { value.wrappedValue = r } } }
             }
@@ -120,6 +120,14 @@ struct StudioAdjustPanel: View {
             Text(String(format: format, value.wrappedValue))
                 .font(.caption.monospacedDigit()).frame(width: 52, alignment: .trailing)
         }
+    }
+
+    /// Simple mode: the bright keys become manual when the person aims a tool at them
+    /// (Brights from normals, or a knob with the Brights scope). Bulk tools leave auto keys
+    /// auto; `StudioModel.edit` recomputes them.
+    static let brights = ["red", "yellow", "green", "cyan", "blue", "magenta"].map { "bright_\($0)" }
+    private func targets(_ name: String) -> [String] {
+        name == "Brights from Normals" || (name.hasPrefix("Adjust ") && scope == .bright) ? Self.brights : []
     }
 
     private func start() {

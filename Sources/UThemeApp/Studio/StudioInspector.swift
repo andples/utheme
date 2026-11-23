@@ -65,6 +65,9 @@ struct StudioInspector: View {
         if isANSI {
             return studio.draft.isOverridden(key) ? "overridden · its own line in colors.toml" : "derived from the named colours"
         }
+        if studio.isAuto(key) {
+            return studio.draft.isLocked(key) ? "auto, but locked · not recomputed" : "auto · computed from the core colours"
+        }
         return studio.draft.isDerived(key) ? "derived · no line in colors.toml" : "set in colors.toml"
     }
 
@@ -193,6 +196,7 @@ struct StudioInspector: View {
                         .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             } else {
+                if AutoKeys.autoable.contains(key) { autoRow }
                 Toggle(isOn: Binding(get: { studio.draft.isDerived(key) }, set: { studio.setDerived(key, $0) })) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Derived").font(.callout)
@@ -210,6 +214,27 @@ struct StudioInspector: View {
         }
         .toggleStyle(.switch)
         .controlSize(.small)
+    }
+
+    /// Simple mode: an auto key follows the core colours; editing it makes it manual.
+    private var autoRow: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 5) {
+                    Text(studio.isAuto(key) ? "Auto" : "Set by hand").font(.callout)
+                    if studio.isAuto(key) { AutoBadge() }
+                }
+                Text(studio.isAuto(key) ? "Computed from the core colours. Change it to set it by hand."
+                     : "Make it auto to compute it from the core colours again")
+                    .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            if !studio.isAuto(key) {
+                Button("Make Auto") { studio.makeAuto(key) }
+                    .disabled(studio.draft.isLocked(key))
+                    .help(studio.draft.isLocked(key) ? "Unlock it first" : "Compute \(key) from the core colours")
+            }
+        }
     }
 
     @ViewBuilder private var dependentsSection: some View {
