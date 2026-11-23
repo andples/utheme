@@ -99,6 +99,12 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   through `AppModel.transition`. CLI `utheme wallpaper`, picker/Settings strip. ThemeWallpaperTests;
   UI: TESTING §4c.
 
+- Wallpaper switch + arc (2026-11-23, branch `wallpaper-switch`, built on `studio-tricks`, not
+  merged to main): switch transition overlay (`Transition/`, TransitionTimeline, Swipe/Fade,
+  plugged into `AppModel.transition`; DESIGN §13, TESTING §6f) and the theme arc (`Arc/`,
+  ArcLayout, ⌃⌘Y `arc_hotkey`, `picker_style = "arc"`; TESTING §6d-2). 250 tests (249 on
+  Linux). None of it eyeballed yet. The arc's hotkey isn't in `[hotkeys]` yet (could be folded in).
+
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file
   goes through `UserFiles.edit` with an `EditKind`. Never call `atomicWrite` on a user
