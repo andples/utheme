@@ -571,6 +571,27 @@ scratch home: `UTHEME_HOME=/tmp/ut .build/debug/UThemeApp --store`, and once wit
       each, only while scrolling has paused; a first look at a full grid takes ~1 s to
       fill in. A disk cache would make reopening instant if that bothers anyone.
 
+## 6f. Switch transition (experimental). VERIFY all (eyes)
+
+DESIGN §13. Built 2026-11-23; key frames rendered offscreen and looked at
+(`UTHEME_HOME=/tmp/ut .build/debug/UThemeApp --window-snapshot /tmp/snap transition`,
+`THEMES=tokyo-night,kanagawa`). Never seen live. Settings → Appearance → Switch transition.
+
+- [ ] **Preview Transition** (Settings): desktop comes forward over Settings, the swipe
+      shows the next theme's wallpaper and card, apps come back; nothing is applied.
+- [ ] **Hotkey** ⌃⌘] / ⌃⌘[ from inside another app (a full-screen one too): focus and
+      typing stay in that app (type during the transition), clicks pass through, the menu
+      bar stays visible, the terminal recolours while the card shows.
+- [ ] **Smooth** on a 120 Hz screen (no hitch at the start or at the commit); a big HEIC
+      wallpaper starts within ~0.1 s.
+- [ ] **Fast presses** (]]] quickly): each lands, no flashes back to the old wallpaper,
+      ends on the last theme.
+- [ ] **Two displays**: plays on both; Spaces / full-screen apps covered.
+- [ ] **Reduce Motion** on: a plain fade. **Style** Fade: the same. Toggle off: instant
+      switch as before.
+- [ ] Wallpaper integration off: the same picture on both sides, only the card changes.
+- Tune: `defaults write <bundle id> transitionSpeed 0.5` for half speed.
+
 ## 7. Safety (the most important section). Read SAFETY.md first
 
 For each of Ghostty, VS Code, Zed, VSCodium, Helix and Zen, starting from a real config with

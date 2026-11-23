@@ -1,6 +1,6 @@
 import Foundation
 
-/// The maths of the app's theme switch transition (UThemeApp/Transition, DESIGN §14): what
+/// The maths of the app's theme switch transition (UThemeApp/Transition, DESIGN §13): what
 /// every part of the scene looks like at a moment `t` (0…1) of the sequence. Pure and
 /// platform-neutral so it can be tested; the app samples it into Core Animation keyframes
 /// (the render server then plays them at the display's rate) and the snapshot tool draws
