@@ -63,6 +63,29 @@ enum KeyHelp {
 
     static let pickerNote = "Anywhere: ⌃⌘T opens the picker, ⌃⌘] / ⌃⌘[ next / previous theme."
 
+    /// The theme arc's keys (Arc/ArcState.handle).
+    static let arc: [KeyGroup] = [
+        KeyGroup("Move", [
+            KeyRow(["←", "→", "h", "l"], "previous / next theme"),
+            KeyRow(["scroll", "swipe"], "turn the arc"),
+            KeyRow(["H", "L"], "5 back / on"),
+            KeyRow(["g", "G"], "first / last"),
+            KeyRow(["s"], "a random theme"),
+            KeyRow(["⇥"], "all / favourites"),
+        ]),
+        KeyGroup("Apply & preview", [
+            KeyRow(["⏎", "space", "click"], "apply"),
+            KeyRow(["p"], "large preview"),
+            KeyRow(["t"], "try for 10 seconds"),
+            KeyRow(["f"], "favourite"),
+            KeyRow(["u", "⌘Z"], "undo"),
+        ]),
+        KeyGroup("Windows", [
+            KeyRow(["?"], "these keys"),
+            KeyRow(["esc", "q", "⌘W"], "close"),
+        ]),
+    ]
+
     /// The large preview's keys; the Store's has no code language and copies a share code.
     static func preview(store: Bool) -> [KeyGroup] {
         [

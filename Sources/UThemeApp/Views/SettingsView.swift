@@ -580,6 +580,7 @@ struct GeneralPane: View {
             } footer: {
                 SettingHelp("The picker's keys open it from anywhere (e.g. ctrl+cmd+t); the same keys with ] and [ switch to the next / previous theme, favourites first. Next wallpaper cycles the current theme's wallpapers; Next theme + wallpaper steps to the next theme (favourites if two or more, else installed) with its chosen wallpaper. Leave a field empty to turn it off.")
             }
+            ArcSettingsSection(model: model)
             Section {
                 Picker("Preview language", selection: $previewLanguage) {
                     ForEach(PreviewLanguage.allCases) { Text($0.rawValue).tag($0.rawValue) }

@@ -603,6 +603,28 @@ icons, utheme's UI changing after the terminal):**
   most of the screen is wallpaper (intended, like a real desktop). Keys: space/⏎ apply,
   P opens and closes, in the picker and the Store.
 
+## 6d-2. Theme arc. VERIFY all (eyes)
+
+Offscreen look: `UTHEME_HOME=<scratch> .build/debug/UThemeApp --window-snapshot <dir> arc`
+(at rest, mid-turn, tinted, start of the list, ? sheet; the blur only shows live).
+- ⌃⌘Y opens the crescent in the middle of the screen under the mouse, glass blurred behind
+  it (masked to the crescent), a faint scrim; it rises in. Esc, click away, or switching
+  apps closes it and hands focus back. Right-click menu → Theme Arc… opens it too.
+- ← → / h l / ↑ ↓ spring the cards round; scroll wheel steps; a trackpad swipe follows
+  the fingers and snaps on lift. Smooth at 120 Hz with ~40 themes (wraps round once
+  there are more than 8; fewer stop at the ends with a small rubber band).
+- Cards: wallpaper (or scene picture), name, palette dots, ★ for favourites, "Current" on
+  the applied theme. After ~0.4 s resting, the crescent tints to the focused theme.
+- ⏎ / space / click the middle card applies and closes; click a side card turns to it;
+  Tab toggles All / Favourites; P closes the arc and opens the large preview; f, t, s, u,
+  g/G, H/L, ? work.
+- Hold-to-step: hold ⌃⌘, tap Y repeatedly: each tap steps right; releasing ⌃ or ⌘
+  applies. Press ⌃⌘Y and let go without stepping: stays open to browse; ⌃⌘Y again closes.
+- Settings → General → Theme arc: change / clear the shortcut (empty: ⌃⌘Y does nothing);
+  Picker style Arc: ⌃⌘T opens the arc (and steps like above), Grid: the picker again.
+- Decide: centred vs rising from the bottom edge (`ArcController.placement`); centred is
+  the default, not yet compared live.
+
 ## 6e. Store window. VERIFY all (eyes)
 
 docs/STORE.md "The Store window". Built 2026-11-20; rendered offscreen to PNG (Discover

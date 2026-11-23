@@ -56,6 +56,14 @@ Install `utheme` Command.
   (like Peek), so it works over full-screen apps and with the menu bar icon hidden.
   The right-hand column shows the hovered theme large, with all its colours and actions;
   **⌘P** hides it for a wider grid.
+- **Theme arc:** **⌃⌘Y** (Settings → General, config `arc_hotkey`; empty turns it off)
+  shows your themes as a crescent of cards, favourites first, the current one marked.
+  **← →** / **h l**, scrolling or a two-finger swipe turn it; **Return**, **Space** or a
+  click on the middle card applies, **P** opens the large preview, **Tab** switches
+  All / Favourites, **?** lists the keys, **Esc** or a click away closes. Like ⌘-Tab: keep
+  ⌃⌘ held and tap **Y** again to step, let go to apply. Resting on a card tints the arc in
+  its colours. Settings → Picker style **Arc** (`picker_style = "arc"`) makes ⌃⌘T open
+  the arc instead of the grid. Also in the menu bar icon's right-click menu.
 - **Large preview:** **P** (or a click on the code preview, or ⤢) shows the theme on a whole
   Mac desktop filling the screen: wallpaper, menu bar, accent-coloured folders and themed
   apps (desktop), tmux, btop and lazygit (terminal), and a full editor. **↑ ↓** switch

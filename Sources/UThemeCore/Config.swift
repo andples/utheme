@@ -68,6 +68,11 @@ public struct Config: Sendable, Equatable {
     /// Theme id → the wallpaper chosen for it (`WallpaperEntry.id`, e.g. "linked/sea.jpg").
     /// Missing means the theme's preferred background (ThemeWallpapers.chosen).
     public var chosenWallpapers: [String: String] = [:]
+    /// Global hotkey for the theme arc (the crescent switcher). Empty disables it.
+    public var arcHotkey = Config.defaultArcHotkey
+    public static let defaultArcHotkey = "ctrl+cmd+y"
+    /// What the main hotkey opens: "grid" (the picker) or "arc".
+    public var pickerStyle = "grid"
     /// Folders in the picker, in order. Themes in a folder show only inside it.
     public var folders: [ThemeFolder] = []
     /// Per-adapter reload timeout in seconds.
@@ -112,6 +117,8 @@ public struct Config: Sendable, Equatable {
         if let w = t["chosen_wallpapers"]?.table {
             for (k, v) in w { if let s = v.string { c.chosenWallpapers[k] = s } }
         }
+        c.arcHotkey = t["arc_hotkey"]?.string ?? defaultArcHotkey
+        c.pickerStyle = t["picker_style"]?.string == "arc" ? "arc" : "grid"
         var seen = Set<String>()
         for f in t["folder"]?.array ?? [] {
             guard let name = f["name"]?.string, !name.isEmpty, !c.folders.contains(where: { $0.name == name }) else { continue }
@@ -151,6 +158,7 @@ public struct Config: Sendable, Equatable {
             s += "installed = \(arr(i))\n"
         }
         s += "hotkey = \(TOML.quote(hotkey))\n"
+        s += "arc_hotkey = \(TOML.quote(arcHotkey))\npicker_style = \(TOML.quote(pickerStyle))\n"
         s += "reload_timeout = \(reloadTimeout)\n"
         s += "\n# Integrations. Turn on with `utheme enable <id>` or in the app.\n[adapters]\n"
         for k in adapters.keys.sorted() { s += "\(k) = \(adapters[k]!)\n" }
