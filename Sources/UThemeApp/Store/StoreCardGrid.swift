@@ -429,6 +429,8 @@ final class PillView: NSView {
         layerContentsRedrawPolicy = .never
         label.isSelectable = false
         label.drawsBackground = false
+        label.lineBreakMode = .byClipping
+        label.maximumNumberOfLines = 1
         addSubview(label)
     }
 
@@ -436,12 +438,31 @@ final class PillView: NSView {
 
     override var wantsUpdateLayer: Bool { true }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        NotificationCenter.default.removeObserver(self)
+        guard window != nil else { return }
+        // The accent changes with the theme: redo the fill and the text colour on it.
+        NotificationCenter.default.addObserver(self, selector: #selector(colorsChanged),
+                                               name: NSColor.systemColorsDidChangeNotification, object: nil)
+    }
+
+    @objc private func colorsChanged() { refresh() }
+    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); refresh() }
+
+    private func refresh() {
+        let (k, e, d) = (kind, enabled, dimmed)
+        label.stringValue = ""
+        set(k, enabled: e, dimmed: d)
+    }
+
     func set(_ k: Kind, enabled e: Bool, dimmed d: Bool = false) {
         guard k != kind || e != enabled || d != dimmed || label.stringValue.isEmpty else { return }
         kind = k; enabled = e; dimmed = d
         switch k {
         case .install:
-            label.attributedStringValue = NSAttributedString(string: "Install", attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .bold), .foregroundColor: NSColor.white])
+            label.attributedStringValue = NSAttributedString(string: "Install", attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold),
+                                                                                          .foregroundColor: Self.textOnAccent()])
         case .remove:
             label.attributedStringValue = NSAttributedString(string: "Remove", attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .semibold),
                                                                                          .foregroundColor: e ? NSColor.systemRed : NSColor.secondaryLabelColor])
@@ -465,18 +486,35 @@ final class PillView: NSView {
         needsDisplay = true
     }
 
-    private var padH: CGFloat { kind == .install ? 11 : kind == .remove ? 10 : 8 }
+    private var padH: CGFloat { kind == .install ? 12 : kind == .remove ? 10 : 8 }
+
+    /// The text's own size (NSTextField's intrinsic size came out short and clipped "Install").
+    private var textSize: NSSize {
+        let s = label.attributedStringValue.size()
+        return NSSize(width: ceil(s.width) + 2, height: ceil(s.height))
+    }
 
     override var fittingSize: NSSize {
-        let s = label.intrinsicContentSize
-        return NSSize(width: ceil(s.width + 2 * padH), height: ceil(s.height + 6))
+        let s = textSize
+        return NSSize(width: s.width + 2 * padH, height: s.height + 8)
+    }
+
+    /// Dark text on a light accent (yellow, orange), white otherwise.
+    static func textOnAccent() -> NSColor {
+        guard let c = NSColor.controlAccentColor.usingColorSpace(.sRGB) else { return .white }
+        let lum = 0.2126 * c.redComponent + 0.7152 * c.greenComponent + 0.0722 * c.blueComponent
+        return lum > 0.6 ? NSColor.black.withAlphaComponent(0.85) : .white
     }
     override var intrinsicContentSize: NSSize { fittingSize }
 
     override func layout() {
         super.layout()
-        let s = label.intrinsicContentSize
-        label.frame = NSRect(x: (bounds.width - s.width) / 2, y: (bounds.height - s.height) / 2, width: s.width, height: s.height)
+        // Centred with slack each side: NSTextField insets its text, so a frame exactly the
+        // text's width clipped "Install" to "Instal".
+        let s = textSize
+        let slack: CGFloat = 3
+        label.frame = NSRect(x: (bounds.width - s.width) / 2 - slack, y: (bounds.height - s.height) / 2,
+                             width: s.width + 2 * slack, height: s.height)
         layer?.cornerRadius = bounds.height / 2
     }
 
