@@ -22,7 +22,14 @@ public struct WallpaperEntry: Sendable, Equatable, Identifiable {
     public var name: String {
         switch kind {
         case .generated: return "Generated"
-        default: return url?.lastPathComponent ?? id
+        default:
+            let file = url?.lastPathComponent ?? id
+            // A saved gradient variant: "generated-diagonal-1a2b3c.png" → "Diagonal gradient".
+            let parts = file.split(separator: "-")
+            if parts.count == 3, parts[0] == "generated", let s = WallpaperGenerator.Style(rawValue: String(parts[1])) {
+                return "\(s.title) gradient"
+            }
+            return file
         }
     }
 }
