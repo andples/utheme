@@ -278,6 +278,13 @@ Repo stays private; adding the friend as a collaborator is the owner's call.
 
 ## Later, needs the owner first
 
+- **Studio guide / tutorial (pencilled in 2026-11-23, owner asked; don't build yet).** The
+  Studio tricks (branch `studio-tricks`: Adjust, Contrast, Shuffle, Chart, Vision, Tests
+  page) are confusing on first use. Wanted: a guide or interactive tutorial on how to use
+  them. Wait until the owner has tested the tricks, then plan it with them (in-app
+  walkthrough vs. a help page vs. a short doc).
+
+
 - **Distribution:** not the Mac App Store (its sandbox forbids what utheme does).
   Developer ID signing + notarization, a DMG on GitHub releases, a Homebrew cask, Sparkle
   for updates. Needs a public repo (or release repo) and a licensing check of the bundled
