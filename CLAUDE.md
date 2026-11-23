@@ -105,6 +105,11 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   ArcLayout, ⌃⌘Y `arc_hotkey`, `picker_style = "arc"`; TESTING §6d-2). 250 tests (249 on
   Linux). None of it eyeballed yet. The arc's hotkey isn't in `[hotkeys]` yet (could be folded in).
 
+- Studio Simple mode (2026-11-24, branch `wallpaper-switch`): 11 core keys (background,
+  foreground, accent, muted, selection, six hues); the other 15 are "auto" (`AutoKeys.compute`,
+  written to colors.toml, recomputed on core edits; resolve untouched). Auto set in utheme.toml
+  `[studio] auto`. The maker uses the same rules. History snapshots don't restore the auto set yet.
+
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file
   goes through `UserFiles.edit` with an `EditKind`. Never call `atomicWrite` on a user
