@@ -1,0 +1,63 @@
+# Wallpapers per theme
+
+Any theme, built-ins included, can have several wallpapers. One is chosen per theme, and
+the wallpaper integration (`macos-wallpaper`) sets that one on every switch.
+
+## A theme's wallpapers (`ThemeWallpapers.list`)
+
+In this order:
+
+1. **The theme's own** `backgrounds/` pictures, by file name. Id `theme/<file>`.
+2. **Linked pictures** in `~/.config/utheme/wallpapers/<theme-id>/`, by file name. Id
+   `linked/<file>`. Linking hard-links the user's file there (instant, no space), or copies it
+   when it's on another volume. The original is never moved, changed or deleted; removing a
+   linked picture deletes only utheme's link or copy (only inside that folder). A second
+   picture with the same name but a different size gets "name 2.jpg"; the same one again is
+   reused.
+3. **Generated**, the automatic gradient from the palette (`WallpaperGenerator.png`, the
+   "glow" style, file in `~/.local/share/utheme/wallpapers`), only when the theme has no
+   pictures of its own and `generated_wallpaper` is on. Id `generated`. It can't be removed.
+
+"Generate" in the + menu (or `utheme wallpaper generate [glow|diagonal|horizon]`) saves a
+gradient variant from the palette as a linked picture, `generated-<style>-<palette hash>.png`,
+shown as "Diagonal gradient" etc. An edited theme gets a new file (macOS caches by path).
+
+## The chosen one
+
+Stored in config.toml, `[chosen_wallpapers]`: theme id → entry id. Missing (or no longer
+there) means the theme's preferred background (`[macos] wallpaper` in utheme.toml, else its
+first), else the first entry. Linking or generating a picture chooses it. Choosing, linking or
+removing the chosen picture of the applied theme re-applies just the wallpaper
+(`apply(only: ["macos-wallpaper"])`, no history, no install).
+
+Engine: `wallpapers(for:)`, `linkWallpaper(_:to:)`, `generateWallpaper(_:for:)`,
+`unlinkWallpaper(_:from:)`, `setWallpaper(_:for:)`, `nextWallpaper(_ step:)` (current theme,
+wraps). Names accept the id, the file name, the display name or a 1-based number.
+
+## Follow my wallpaper
+
+Linked pictures live under `~/.config/utheme`, so `WallpaperTheme.isUthemeImage` treats them
+as utheme's own: setting one never triggers a wallpaper-theme remake.
+
+## Hotkeys
+
+Named hotkeys live in config.toml `[hotkeys]` (`HotkeyAction`; "" turns one off; Settings →
+General). Adding one is a case in `HotkeyAction` plus its action in `AppDelegate.perform`.
+
+| Action | Default | Does |
+|---|---|---|
+| `next_wallpaper` | ⌃⌘W | the current theme's next wallpaper |
+| `next_theme_wallpaper` | ⌃⌘N | the next theme in the rotation (installed favourites if two or more, else installed themes, `Engine.rotation`), with its chosen wallpaper |
+
+The picker stays on ⌃⌘T, next/previous theme on ⌃⌘] / ⌃⌘[. Neither default is a macOS
+shortcut; ⌃⌘ chords are rare in apps.
+
+Both hotkeys go through `AppModel.transition` (from picture, to picture, theme, commit), the
+seam a full-screen transition plugs into; with none plugged in they commit at once.
+
+## Where to change them
+
+- Picker detail column: a strip of thumbnails under the swatches. Click to choose, + to add
+  pictures or generate a gradient, drop picture files on the strip, right-click to remove.
+- Settings → Appearance → Wallpaper: the same strip for the current theme.
+- CLI: `utheme wallpaper [list|add <file>...|generate [style]|set <name>|remove <name>|next|prev] [--theme T]`.

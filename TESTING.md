@@ -162,6 +162,26 @@ open build/utheme.app
       few themes with the wallpaper, accent and light/dark integrations on: the real desktop
       doesn't change.
 
+## 4c. Wallpapers per theme (docs/WALLPAPERS.md). VERIFY all (eyes)
+
+- [ ] Scratch home first: `UTHEME_HOME=<dir> utheme wallpaper add <pic> --theme nord`, then
+      `list`, `generate diagonal`, `set 1`, `next`, `remove <name>`: the original picture is
+      still where it was; the copies live in `<dir>/.config/utheme/wallpapers/nord/`.
+- [ ] Picker detail column: the wallpaper strip shows under the swatches without pushing
+      the buttons off the column; the chosen one is ringed. Click another: the desktop
+      changes (current theme) or it's remembered (other theme: switch to it and check).
+- [ ] + → Add Pictures…, and dropping a picture from Finder on the strip: linked, chosen,
+      set at once for the current theme. + → Generate Horizon Gradient looks good on a few
+      themes, light and dark.
+- [ ] Right-click → Remove on a linked picture: gone from the strip; the theme's own
+      pictures and "Generated" have no Remove.
+- [ ] ⌃⌘W cycles the current theme's wallpapers and wraps; ⌃⌘N steps through favourites
+      (or installed themes) with each theme's chosen wallpaper. Change both in Settings →
+      General; empty turns one off. A clash with another app shows a message.
+- [ ] Settings → Appearance → Wallpaper shows the current theme's strip.
+- [ ] With Follow my wallpaper on, choosing a linked picture doesn't make a new
+      "Wallpaper" theme.
+
 ## 5. Integrations (real machine). VERIFY items
 
 Enable each in Settings → Integrations (the toggle shows a consent sheet with the
@@ -697,6 +717,7 @@ person looking at the screen are marked **eyes**.
 | 3 app bundle | ✅ / eyes | Builds, ad-hoc signed, LSUIElement. Bundled CLI finds its resources with `.build` moved away. Welcome window opens on first run with 13 detected integrations; Review Changes shows the exact diffs and `defaults` commands. Menu bar item present (`utheme: Nord`). Icon look: eyes. SwiftUI buttons/checkboxes have no accessibility labels (VoiceOver can't name them). |
 | 4 picker | eyes | Not verified: the popover is transient, and the ⌃⌥⌘T keystroke sent via System Events opened no window I could see. Needs a person (or Screen Recording for the agent). |
 | 5 integrations | see notes | **ghostty** ✅ SIGUSR2 reloads live on macOS (Ghostty 1.3.2), absolute `config-file` path works; disable now signals too, so the user's colours come back at once. **zed** ✅ settings + theme object round trip; no theme errors in Zed's log; live look: eyes. **zen** ✅ files: both profiles, `@import` goes first, everything removed on disable; CSS coverage: eyes (Zen was in use). Leftover: once Zen restarts while enabled, `prefs.js` keeps `toolkit.legacyUserProfileCustomizations.stylesheets=true`. **terminal-app** ✅ other profiles untouched (checked with a domain compare), new windows use the utheme profile; ❌ live: a running Terminal ignores profile edits from outside, so the AppleScript reload was removed (Shell integration covers open windows). **macos-accent** ✅ written, and an unset (Multicolour) accent is deleted again on disable; live pickup: eyes. **macos-appearance** ✅ flips; was not restored on disable (fixed). **macos-wallpaper** ✅ both displays; was not restored on disable and uninstall deleted the picture it pointed to (fixed). Other Spaces: eyes. **xcode** ✅ defaults + valid `.xccolortheme`, removed on disable; Xcode picking it up: eyes. **ctui / ttyp** ✅ `~/Library/Application Support/<name>` is where both keep their data. **claude-code**, **shell** ✅ round trip. **neovim**: the real `init.lua` here is a self-referencing symlink, so nothing could be hooked; utheme now says so instead of a silent ✓. VS Code, VSCodium, Helix, kitty, iTerm2, Warp, btop, tmux, Obsidian, JankyBorders, SketchyBar: not installed, so only file round trips in a scratch home. |
+| 4c wallpapers per theme | eyes | 2026-11-23: engine + CLI tested (ThemeWallpaperTests; CLI run in a scratch home); app compiles. Strip, drops, hotkeys: eyes. |
 | 6 settings / auto / maker | eyes | Not verified (GUI). `utheme new --from-image` and `--accent` work from the CLI. |
 | 6 settings (rebuilt) | eyes | 2026-11-20: five sidebar pages, grouped forms; window sized by the window (hosting controller `.minSize` only), min 640×420, remembers its frame. Every page rendered offscreen at 640×420 (dark) and 1000×760 (light) and scrolled to the bottom; footers and controls checked. The owner's "doesn't scroll" didn't reproduce offscreen with the old code (it scrolled programmatically there), so whether wheel scrolling now works: eyes. |
 | 6b store / share codes (app) | VERIFY | Written on Linux 2026-10-18, never compiled. The Store is now a window (6e). |

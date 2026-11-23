@@ -138,6 +138,18 @@ USAGE
   utheme open [store|studio]              open the menu bar app's picker (or the Store, the Studio)
   utheme studio [<theme>]                 open the Theme Studio on a new theme or that one
                                           (built-ins save as a copy)
+  utheme wallpaper [list] [--theme T] [--json]
+                                          a theme's wallpapers (current theme by default)
+  utheme wallpaper add <file>... [--theme T]
+                                          link pictures to a theme (hard link or copy; the
+                                          original stays put) and use the last one
+  utheme wallpaper generate [glow|diagonal|horizon] [--theme T]
+                                          save a gradient from the theme's colours
+  utheme wallpaper set <name|n> [--theme T]
+                                          choose one (by file name or list number)
+  utheme wallpaper remove <name|n> [--theme T]
+                                          unlink one you added
+  utheme wallpaper next | prev            cycle the current theme's wallpapers
   utheme auto                             pick the light or dark theme for the current appearance
   utheme show <theme>                     palette and a preview
 
@@ -186,7 +198,7 @@ func run() throws -> Int32 {
     guard let cmd = argv.first else { print(usage); return 0 }
     argv.removeFirst()
     let a = Args(argv, valued: ["only", "accent", "secondary", "tertiary", "mode", "intensity", "name",
-                                "from-image", "id", "format", "collection", "sort"])
+                                "from-image", "id", "format", "collection", "sort", "theme"])
     if a.has("help") { print(usage); return 0 }
     let engine = Engine()
     if engine.isScratch, !["help", "--help", "-h", "version", "--version"].contains(cmd) {
@@ -273,6 +285,9 @@ func run() throws -> Int32 {
             throw CLIError("no installed themes; see `utheme store`")
         }
         printReport(try engine.apply(next.id))
+
+    case "wallpaper", "wallpapers", "wp":
+        return try wallpaperCommand(engine, a)
 
     case "random":
         guard let t = engine.randomTarget() else { throw CLIError("no other installed theme to pick; see `utheme store`") }
@@ -652,6 +667,68 @@ func openStore(_ request: StoreRequest, engine: Engine) throws {
     #else
     throw CLIError("the Store window is part of the macOS app; `utheme store` lists the themes here")
     #endif
+}
+
+/// `utheme wallpaper …` (docs/WALLPAPERS.md).
+func wallpaperCommand(_ e: Engine, _ a: Args) throws -> Int32 {
+    let sub = a.positional.first ?? "list"
+    let rest = Array(a.positional.dropFirst())
+    let themeID = try a.flag("theme").map { try resolveTheme(e, $0).id }
+    func applied(_ entry: WallpaperEntry, _ t: String?) {
+        let id = t ?? e.state.current
+        let now = id == e.state.current && e.config.isEnabled(ThemeWallpapers.adapterID)
+        print("\(statusMark(.ok)) \(entry.name)" + dim(now ? "  (set as the wallpaper)" : "  (chosen for \(id ?? "?"))"))
+    }
+    switch sub {
+    case "list", "ls":
+        let (t, list, chosen) = try e.wallpapers(for: themeID)
+        if a.has("json") {
+            printJSON(["theme": t.id, "chosen": chosen?.id as Any,
+                       "wallpapers": list.map { ["id": $0.id, "name": $0.name, "kind": $0.kind.rawValue,
+                                                 "path": $0.url?.path as Any] }])
+            return 0
+        }
+        print(bold(t.name) + dim("  \(list.count) wallpaper\(list.count == 1 ? "" : "s")"))
+        if list.isEmpty { print(dim("  none: `utheme wallpaper add <file>` or `utheme wallpaper generate`")) }
+        for (i, w) in list.enumerated() {
+            let mark = w.id == chosen?.id ? paint("●", "32") : " "
+            let kind = w.kind == .theme ? "theme's own" : w.kind == .linked ? "linked" : "from the palette"
+            print("  \(mark) \(String(i + 1).padding(toLength: 3, withPad: " ", startingAt: 0))\(w.name)  \(dim(kind))")
+        }
+        if !e.config.isEnabled(ThemeWallpapers.adapterID) {
+            print(dim("  the wallpaper integration is off: `utheme enable \(ThemeWallpapers.adapterID)`"))
+        }
+    case "add", "link":
+        guard !rest.isEmpty else { throw CLIError("usage: utheme wallpaper add <file>... [--theme T]") }
+        var last: WallpaperEntry?
+        for p in rest {
+            let url = URL(fileURLWithPath: (p as NSString).expandingTildeInPath).standardizedFileURL
+            last = try e.linkWallpaper(url, to: themeID)
+        }
+        if let last { applied(last, themeID) }
+    case "generate", "gen":
+        let name = rest.first ?? "glow"
+        guard let style = WallpaperGenerator.Style(rawValue: name) else {
+            throw CLIError("styles: " + WallpaperGenerator.Style.allCases.map(\.rawValue).joined(separator: ", "))
+        }
+        applied(try e.generateWallpaper(style, for: themeID), themeID)
+    case "set", "use":
+        guard !rest.isEmpty else { throw CLIError("usage: utheme wallpaper set <name|number> [--theme T]") }
+        applied(try e.setWallpaper(rest.joined(separator: " "), for: themeID), themeID)
+    case "remove", "rm", "unlink":
+        guard !rest.isEmpty else { throw CLIError("usage: utheme wallpaper remove <name|number> [--theme T]") }
+        try e.unlinkWallpaper(rest.joined(separator: " "), from: themeID)
+        print("\(statusMark(.ok)) removed \(rest.joined(separator: " "))" + dim("  (your original file is untouched)"))
+    case "next", "prev":
+        guard themeID == nil else { throw CLIError("next/prev cycle the current theme's wallpapers; use `set` for another theme") }
+        guard let w = try e.nextWallpaper(sub == "next" ? 1 : -1) else {
+            throw CLIError("this theme has no wallpapers; add one with `utheme wallpaper add <file>`")
+        }
+        applied(w, nil)
+    default:
+        throw CLIError("usage: utheme wallpaper [list|add <file>|generate [style]|set <name>|remove <name>|next|prev] [--theme T]")
+    }
+    return 0
 }
 
 func resolveTheme(_ e: Engine, _ q: String) throws -> Theme {

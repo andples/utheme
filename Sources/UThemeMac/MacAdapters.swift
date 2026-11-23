@@ -89,11 +89,13 @@ struct WallpaperAdapter: Adapter {
 
     func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {
         var p = AdapterPlan()
-        if let bg = theme.preferredBackground {
+        // The theme's chosen wallpaper (ThemeWallpapers: own, linked or generated).
+        let chosen = ThemeWallpapers.chosen(for: theme, paths: ctx.paths, config: ctx.config)
+        if let bg = chosen?.url {
             p.changes.append(.custom(name: "set wallpaper to \(bg.lastPathComponent)") { actx in
                 Self.set(bg, actx)
             })
-        } else if ctx.config.generatedWallpaper {
+        } else if chosen?.kind == .generated {
             let dir = ctx.paths.wallpapersDir
             p.changes.append(.custom(name: "set wallpaper to a generated gradient") { actx in
                 do {

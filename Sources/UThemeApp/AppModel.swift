@@ -55,9 +55,15 @@ final class AppModel: ObservableObject {
     private var trialTimer: Timer?
     /// The Studio's Keep for a draft on trial: saves the draft, then applies it.
     var keepDraftTrial: (() -> Void)?
-    /// Plays a switch with a transition (ThemeTransition), calling `commit` to really apply.
-    /// Track A (wallpaper-switch) defines the same seam: keep one copy when merging.
+    /// Seam for a full-screen transition (e.g. "swipe to the new theme"). Hotkey-driven
+    /// switches ("Next wallpaper", "Next theme + wallpaper") call it with the picture on
+    /// screen now, the one about to be set (either may be nil: none, or the integration
+    /// is off) and the theme that will be applied, and the transition must call `commit`
+    /// exactly once (typically when its cover is fully drawn) to make the switch. Nil: the
+    /// switch commits at once. Called on the main actor. See AppModel+Wallpapers.swift.
     var transition: ((_ fromWallpaper: URL?, _ toWallpaper: URL?, _ theme: Theme, _ commit: @escaping () -> Void) -> Void)?
+    /// Bumped whenever a theme's wallpapers change, so wallpaper strips reload.
+    @Published var wallpaperRevision = 0
     private var messageTimer: Timer?
 
     init() {

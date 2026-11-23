@@ -426,10 +426,15 @@ struct AppearancePane: View {
                 Toggle("Generate a gradient for themes without one", isOn: Binding(get: { model.config.generatedWallpaper },
                                                                                     set: { v in model.updateConfig { $0.generatedWallpaper = v } }))
                     .disabled(!model.config.wallpaper)
+                if let t = model.currentTheme {
+                    LabeledContent("\(t.name)'s wallpapers") {
+                        WallpaperStripView(model: model, theme: t)
+                    }
+                }
             } header: {
                 Text("Wallpaper")
             } footer: {
-                SettingHelp("The wallpaper integration must be on (Integrations → macOS). Only the current Space on each display changes.")
+                SettingHelp("The wallpaper integration must be on (Integrations → macOS). Only the current Space on each display changes. Any theme can have more pictures: click + or drop pictures on the row (they're linked into ~/.config/utheme/wallpapers, never moved), click one to use it, right-click to remove it. The picker shows the same row for every theme; \(HotKey.display(model.config.hotkey(for: .nextWallpaper)).ifEmpty("the Next wallpaper hotkey")) cycles them (Settings → General).")
             }
             TransitionSettingsSection(model: model)
         }
@@ -567,10 +572,13 @@ struct GeneralPane: View {
                         Button("Save", action: saveHotkey).disabled(hotkey == model.config.hotkey)
                     }
                 }
+                ForEach(HotkeyAction.allCases) { action in
+                    HotkeyRow(model: model, action: action)
+                }
             } header: {
                 Text("Keyboard")
             } footer: {
-                SettingHelp("Opens the picker from anywhere (e.g. ctrl+cmd+t). The same keys with ] and [ switch to the next / previous theme, favourites first. Leave empty to turn it off.")
+                SettingHelp("The picker's keys open it from anywhere (e.g. ctrl+cmd+t); the same keys with ] and [ switch to the next / previous theme, favourites first. Next wallpaper cycles the current theme's wallpapers; Next theme + wallpaper steps to the next theme (favourites if two or more, else installed) with its chosen wallpaper. Leave a field empty to turn it off.")
             }
             Section {
                 Picker("Preview language", selection: $previewLanguage) {
@@ -611,6 +619,38 @@ struct GeneralPane: View {
             return
         }
         model.updateConfig { $0.hotkey = spec }
+    }
+}
+
+/// One named hotkey (`HotkeyAction`): a spec field, its symbols, and Save. Empty turns it off.
+@MainActor
+struct HotkeyRow: View {
+    @ObservedObject var model: AppModel
+    let action: HotkeyAction
+    @State private var spec = ""
+
+    var body: some View {
+        LabeledContent(action.title) {
+            HStack(spacing: 8) {
+                TextField("Shortcut", text: $spec, prompt: Text("off"))
+                    .labelsHidden()
+                    .onSubmit(save)
+                    .frame(width: 150)
+                Text(HotKey.display(spec)).foregroundStyle(.secondary).frame(minWidth: 50, alignment: .leading)
+                Button("Save", action: save).disabled(spec == model.config.hotkey(for: action))
+            }
+        }
+        .onAppear { spec = model.config.hotkey(for: action) }
+    }
+
+    private func save() {
+        let s = spec.trimmingCharacters(in: .whitespaces)
+        if !s.isEmpty && HotKey.parse(s) == nil {
+            model.flash("“\(s)” isn't a shortcut I understand. Try \(action.defaultSpec).")
+            return
+        }
+        let key = action.rawValue
+        model.updateConfig { $0.hotkeys[key] = s }
     }
 }
 

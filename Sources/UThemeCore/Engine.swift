@@ -708,10 +708,7 @@ public final class Engine: @unchecked Sendable {
     /// The theme `next` (`step` 1) or `prev` (-1) switches to: around the favourites if two
     /// or more are installed, else around every installed theme. Nil if there's none.
     public func cycleTarget(_ step: Int) -> Theme? {
-        let installed = installedThemes
-        let ids = Set(installed.map(\.id))
-        let favs = config.favorites.compactMap { library.theme($0) }.filter { ids.contains($0.id) }
-        let ring = favs.count >= 2 ? favs : installed
+        let ring = rotation
         guard !ring.isEmpty else { return nil }
         let idx = ring.firstIndex { $0.id == state.current } ?? (step > 0 ? -1 : 0)
         return ring[((idx + step) % ring.count + ring.count) % ring.count]

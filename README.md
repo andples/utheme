@@ -69,6 +69,14 @@ Install `utheme` Command.
   The Dark / Light filter keeps folders and shows only what matches inside them.
 - **⌥-click** a theme (or press **T**) to try it for ten seconds.
 - **⌃⌘]** / **⌃⌘[** switch to the next or previous theme (favourites first).
+- **Wallpapers per theme**: any theme can have more pictures. In the picker's detail
+  column, click **+** (or drop pictures on the row) to link them: they're hard-linked or
+  copied into `~/.config/utheme/wallpapers/<theme>/`, never moved. **+** also generates
+  gradients from the theme's colours. Click a picture to use it with that theme,
+  right-click to remove it. **⌃⌘W** cycles the current theme's wallpapers, **⌃⌘N** goes to
+  the next theme (favourites first) with its wallpaper (Settings → General to change or
+  turn off). CLI: `utheme wallpaper add ~/Pictures/sea.jpg`, `utheme wallpaper next`.
+  Details: docs/WALLPAPERS.md.
 - **Auto mode** (Settings → Appearance) follows macOS light/dark.
 - **Follow my wallpaper** (Settings → Appearance, or the maker) makes a theme from the
   desktop picture whenever it changes and switches to it, with the picture as its

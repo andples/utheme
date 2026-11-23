@@ -92,6 +92,12 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
   simulation, hover badge, Tests page, role map (VisionSim, ScenePair, RoleMap). 224 tests
   (223 on Linux). Not yet eyeballed: TESTING §6c-4 to §6c-7. Built from research of
   Coolors, Leonardo, Huetone, Material, poline, 4bit, terminal.sexy, Huemint, oklch.com.
+- Wallpapers per theme (2026-11-23, docs/WALLPAPERS.md): `ThemeWallpapers` (own backgrounds +
+  pictures linked into `~/.config/utheme/wallpapers/<id>/` + generated gradient/variants),
+  chosen one in config `[chosen_wallpapers]`, used by the wallpaper adapter. Named hotkeys in
+  config `[hotkeys]` (`HotkeyAction`: next wallpaper ⌃⌘W, next theme + wallpaper ⌃⌘N), going
+  through `AppModel.transition`. CLI `utheme wallpaper`, picker/Settings strip. ThemeWallpaperTests;
+  UI: TESTING §4c.
 
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file
