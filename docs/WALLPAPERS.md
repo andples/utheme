@@ -24,9 +24,13 @@ shown as "Diagonal gradient" etc. An edited theme gets a new file (macOS caches 
 
 ## The chosen one
 
-Stored in config.toml, `[chosen_wallpapers]`: theme id → entry id. Missing (or no longer
-there) means the theme's preferred background (`[macos] wallpaper` in utheme.toml, else its
-first), else the first entry. Linking or generating a picture chooses it. Choosing, linking or
+Stored in config.toml, `[chosen_wallpapers]`: theme id → entry id. **Default: none** (owner,
+2026-11-26): a theme brings no wallpaper unless one was picked for it, or its own utheme.toml
+names one (`[macos] wallpaper`; the Studio names the first picture you add). No built-in or
+imported theme names one. With none, switching puts the person's own picture back if utheme
+had changed it, else leaves the desktop alone. The strip's "None" tile and
+`utheme wallpaper set none` go back to none. Picking, linking or generating a picture chooses
+it, and turns the wallpaper integration on if it was off (picking is the opt-in). Choosing, linking or
 removing the chosen picture of the applied theme re-applies just the wallpaper
 (`apply(only: ["macos-wallpaper"])`, no history, no install).
 

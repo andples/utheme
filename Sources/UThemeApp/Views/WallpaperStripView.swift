@@ -17,6 +17,7 @@ struct WallpaperStripView: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
+                noneTile
                 ForEach(strip?.items ?? []) { item in
                     WallpaperThumb(item: item, chosen: item.id == strip?.chosenID, size: thumbSize)
                         .onTapGesture { model.chooseWallpaper(item.entry, for: theme) }
@@ -52,6 +53,20 @@ struct WallpaperStripView: View {
         .onChange(of: theme.id) { _, _ in strip = nil; load() }
         .onChange(of: model.wallpaperRevision) { _, _ in load() }
         .onChange(of: model.config.chosenWallpapers[theme.id]) { _, _ in load() }
+    }
+
+    /// None: switching to this theme leaves your desktop picture alone (the default).
+    private var noneTile: some View {
+        let on = strip != nil && strip?.chosenID == nil
+        return ZStack {
+            RoundedRectangle(cornerRadius: 5).fill(.quaternary.opacity(0.5))
+            Text("None").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+        }
+        .frame(width: thumbSize.width, height: thumbSize.height)
+        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(on ? Color.accentColor : .black.opacity(0.15), lineWidth: on ? 2 : 0.5))
+        .contentShape(Rectangle())
+        .onTapGesture { model.clearWallpaper(for: theme) }
+        .help("Keep your own wallpaper")
     }
 
     private var addMenu: some View {

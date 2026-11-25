@@ -57,6 +57,7 @@ final class ScratchSystemTests: XCTestCase {
         for id in ["macos-accent", "macos-appearance", "macos-wallpaper", "ghostty", "tmux"] {
             try e.enable(id, applyNow: false)
         }
+        try e.updateConfig { $0.chosenWallpapers = ["catppuccin-latte": "generated"] }
 
         let r = try e.apply("catppuccin-latte")
         assertOnlyReads(real)

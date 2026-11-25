@@ -43,6 +43,9 @@ extension ThemeDraft {
         }
         if (try? fm.linkItem(at: source, to: dest)) == nil { try fm.copyItem(at: source, to: dest) }
         backgrounds.append(dest)
+        // Adding a picture is choosing to have one: name it, so the theme brings it
+        // (themes that name none leave the desktop alone; ThemeWallpapers.chosen).
+        if meta.wallpaper == nil { meta.wallpaper = Self.wallpaperValue(dest) }
         return dest
     }
 
@@ -51,7 +54,7 @@ extension ThemeDraft {
     public mutating func removeBackground(at index: Int) {
         guard backgrounds.indices.contains(index) else { return }
         let removed = backgrounds.remove(at: index)
-        if meta.wallpaper == Self.wallpaperValue(removed) { meta.wallpaper = nil }
+        if meta.wallpaper == Self.wallpaperValue(removed) { meta.wallpaper = backgrounds.first.map(Self.wallpaperValue) }
     }
 
     /// Moves a picture; the folder's order is written with `01-` prefixes (`backgroundFileNames`).
@@ -67,11 +70,10 @@ extension ThemeDraft {
         return backgrounds.first
     }
 
-    /// Names a picture in `[macos] wallpaper` (nil: none named, so the first is used). The
-    /// first picture is used anyway, so naming it is skipped unless a name was already set.
+    /// Names a picture in `[macos] wallpaper` (nil: none, so the theme leaves the desktop
+    /// picture alone).
     public mutating func setPreferredBackground(_ url: URL?) {
         guard let url, backgrounds.contains(url) else { meta.wallpaper = nil; return }
-        if url == backgrounds.first, meta.wallpaper == nil { return }
         meta.wallpaper = Self.wallpaperValue(url)
     }
 

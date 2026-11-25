@@ -52,6 +52,11 @@ extension AppModel {
         wallpaperJob { e in try e.setWallpaper(eid, for: id) }
     }
 
+    func clearWallpaper(for theme: Theme) {
+        let id = theme.id
+        wallpaperJob { e in try e.clearWallpaper(for: id) }
+    }
+
     func removeWallpaper(_ entry: WallpaperEntry, from theme: Theme) {
         let id = theme.id, eid = entry.id
         wallpaperJob { e in try e.unlinkWallpaper(eid, from: id) }
@@ -106,9 +111,12 @@ extension AppModel {
 
     /// Hands the switch to `transition` if one is plugged in, else commits now. Wallpapers
     /// only count when the wallpaper integration is on.
+    /// It starts from the real desktop picture, and ends on the theme's picked wallpaper or,
+    /// with none picked, the same desktop picture (it won't change).
     private func viaTransition(_ from: URL?, _ to: URL?, _ theme: Theme, _ commit: @escaping () -> Void) {
         let on = config.isEnabled(ThemeWallpapers.adapterID)
-        if let transition { transition(on ? from : nil, on ? to : nil, theme, commit) } else { commit() }
+        let desk = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
+        if let transition { transition(desk ?? from, (on ? to : nil) ?? desk, theme, commit) } else { commit() }
     }
 }
 #endif

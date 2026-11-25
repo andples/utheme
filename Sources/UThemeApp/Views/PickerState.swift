@@ -62,8 +62,9 @@ final class PickerState: ObservableObject {
         if showHelp { showHelp = false }
         selection = target
         clearHover()
-        AppDelegate.shared?.setPickerExpanded(true)
-        largePreview = LargePreview(themeID: target)
+        // Its own window (Dock, ⌘-Tab), not the floating picker panel.
+        let order = navigable.filter { model.theme($0) != nil }
+        AppDelegate.shared?.showPreviewWindow(themeID: target, order: order, language: previewLanguage)
     }
 
     func closeLargePreview() {

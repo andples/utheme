@@ -80,11 +80,24 @@ struct StoreView: View {
                 .menuStyle(.borderlessButton)
                 .fixedSize()
                 .help("Sort order (with a search, best matches still come first)")
+                zoomSlider
             }
             searchField
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
+    }
+
+    /// Card size, like Finder's: small grid on the left (more per row), big on the right.
+    private var zoomSlider: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "square.grid.3x3").font(.system(size: 10)).foregroundStyle(.secondary)
+            Slider(value: $store.cardWidth, in: StoreModel.cardWidths)
+                .controlSize(.mini)
+                .frame(width: 80)
+            Image(systemName: "square.grid.2x2").font(.system(size: 12)).foregroundStyle(.secondary)
+        }
+        .help("Card size (⌘+ / ⌘− / ⌘0)")
     }
 
     private var searchField: some View {

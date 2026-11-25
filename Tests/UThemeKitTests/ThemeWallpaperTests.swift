@@ -131,4 +131,28 @@ final class ThemeWallpaperTests: XCTestCase {
         XCTAssertEqual(back.hotkey(for: .nextWallpaper), "", "empty disables")
         XCTAssertEqual(back.hotkey(for: .nextThemeWallpaper), "ctrl+opt+n")
     }
+
+    /// Themes bring no wallpaper unless one is picked; picking turns the integration on;
+    /// None puts the person's own picture back.
+    func testNoWallpaperUntilPickedAndNonePutsYoursBack() throws {
+        let sys = FakeSystem(mac: true)
+        let e = Engine(paths: paths, system: sys)   // wallpaper integration off
+        let mine = sys.desktops
+        try e.apply("nord")
+        XCTAssertNil(try e.wallpapers(for: "nord").chosen, "nothing picked: none")
+        XCTAssertEqual(sys.desktops, mine)
+
+        try e.setWallpaper("generated", for: "nord")
+        XCTAssertTrue(e.config.isEnabled(ThemeWallpapers.adapterID), "picking one is the opt-in")
+        XCTAssertTrue(sys.desktops.allSatisfy { $0.hasPrefix(paths.dataDir.path) }, "\(sys.desktops)")
+
+        // Another theme, none picked: back to the person's own picture.
+        try e.apply("gruvbox")
+        XCTAssertEqual(sys.desktops, mine)
+
+        // None for nord too: switching back leaves the desktop alone.
+        XCTAssertNil(try e.setWallpaper("none", for: "nord"))
+        try e.apply("nord")
+        XCTAssertEqual(sys.desktops, mine)
+    }
 }

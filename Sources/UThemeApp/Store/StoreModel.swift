@@ -106,6 +106,21 @@ final class StoreModel: ObservableObject {
     @Published var importText = ""
     /// The grid's column count, reported by the view for ↑ ↓.
     var columns = 4
+
+    /// Zoom (⌘+ ⌘− ⌘0, the header slider): the narrowest a grid card may be. Capped at the
+    /// card pictures' own size so they stay sharp.
+    static let cardWidths: ClosedRange<CGFloat> = 140...StoreCardView.maxWidth
+    @Published var cardWidth: CGFloat = {
+        let v = UserDefaults.standard.double(forKey: "store.cardWidth")
+        return v > 0 ? min(max(CGFloat(v), StoreModel.cardWidths.lowerBound), StoreModel.cardWidths.upperBound) : StoreCardView.minWidth
+    }() {
+        didSet { UserDefaults.standard.set(Double(cardWidth), forKey: "store.cardWidth") }
+    }
+
+    func zoom(_ step: Int) {
+        let r = Self.cardWidths
+        cardWidth = step == 0 ? StoreCardView.minWidth : min(max(cardWidth + CGFloat(step) * 30, r.lowerBound), r.upperBound)
+    }
     /// Seconds the last refresh took (search + sort), for the snapshot harness.
     private(set) var lastRefresh = 0.0
 
@@ -280,6 +295,14 @@ final class StoreModel: ObservableObject {
         let esc = code == 53, ret = code == 36 || code == 76, space = code == 49
         let up = code == 126, down = code == 125, left = code == 123, right = code == 124
 
+        if mods == .command || mods == [.command, .shift] {
+            switch chars {
+            case "=", "+": zoom(1); return true
+            case "-": zoom(-1); return true
+            case "0": zoom(0); return true
+            default: break
+            }
+        }
         if mods == .command {
             switch chars {
             case "f": searchFocused = true; return true

@@ -356,7 +356,11 @@ final class EngineTests: XCTestCase {
     func testWallpaperIsPutBackOnDisable() throws {
         let sys = FakeSystem(mac: true)
         let e = makeEngine(sys)
-        try e.updateConfig { $0.adapters["macos-wallpaper"] = true }
+        // Themes bring no wallpaper unless one is picked for them.
+        try e.updateConfig {
+            $0.adapters["macos-wallpaper"] = true
+            $0.chosenWallpapers = ["nord": "generated", "gruvbox": "generated"]
+        }
         try e.apply("nord")
         try e.apply("gruvbox")
         XCTAssertTrue(sys.desktops.allSatisfy { $0.hasPrefix(paths.dataDir.path) }, "\(sys.desktops)")
@@ -381,7 +385,10 @@ final class EngineTests: XCTestCase {
     func testAppearanceAndWallpaperArePlannedOnMac() throws {
         let sys = FakeSystem(mac: true)
         let e = makeEngine(sys)
-        try e.updateConfig { $0.adapters = ["macos-appearance": true, "macos-wallpaper": true] }
+        try e.updateConfig {
+            $0.adapters = ["macos-appearance": true, "macos-wallpaper": true]
+            $0.chosenWallpapers = ["catppuccin-latte": "generated"]
+        }
         let r = try e.apply("catppuccin-latte", dryRun: true)
         let changes = r.preview.flatMap(\.changes)
         XCTAssertTrue(changes.contains("set appearance to light"), "\(changes)")

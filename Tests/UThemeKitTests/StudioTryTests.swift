@@ -219,9 +219,10 @@ final class StudioTryTests: XCTestCase {
         // Back in name order: names as they are.
         again.moveBackground(from: 0, to: 2)
         XCTAssertEqual(again.backgroundFileNames, ["01-b-sea.png", "02-a-sun.jpg", "03-c-moss.png"])
-        // Removing the preferred picture forgets the preference.
+        // Removing the preferred picture names the first one left (a theme with pictures
+        // keeps one named, so it still brings a wallpaper).
         again.removeBackground(at: 1)
-        XCTAssertNil(again.meta.wallpaper)
+        XCTAssertEqual(again.meta.wallpaper, "backgrounds/01-b-sea.png")
         XCTAssertEqual(again.preferredBackground?.lastPathComponent, "01-b-sea.png")
 
         ThemeDraft.prunePictures(paths: paths, keep: [])

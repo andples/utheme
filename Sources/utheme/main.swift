@@ -713,8 +713,9 @@ func wallpaperCommand(_ e: Engine, _ a: Args) throws -> Int32 {
         }
         applied(try e.generateWallpaper(style, for: themeID), themeID)
     case "set", "use":
-        guard !rest.isEmpty else { throw CLIError("usage: utheme wallpaper set <name|number> [--theme T]") }
-        applied(try e.setWallpaper(rest.joined(separator: " "), for: themeID), themeID)
+        guard !rest.isEmpty else { throw CLIError("usage: utheme wallpaper set <name|number|none> [--theme T]") }
+        if let entry = try e.setWallpaper(rest.joined(separator: " "), for: themeID) { applied(entry, themeID) }
+        else { print("\(statusMark(.ok)) no wallpaper" + dim("  (switching to it leaves your desktop picture alone)")) }
     case "remove", "rm", "unlink":
         guard !rest.isEmpty else { throw CLIError("usage: utheme wallpaper remove <name|number> [--theme T]") }
         try e.unlinkWallpaper(rest.joined(separator: " "), from: themeID)

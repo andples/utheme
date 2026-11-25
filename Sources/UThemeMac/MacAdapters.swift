@@ -104,8 +104,14 @@ struct WallpaperAdapter: Adapter {
                     return "could not write the wallpaper: \(error)"
                 }
             })
+        } else if FileManager.default.fileExists(atPath: Self.savedURL(ctx.paths).path) {
+            // None picked: the person's own wallpaper. utheme changed it earlier, so put theirs back.
+            p.changes.append(.custom(name: "put your own wallpaper back") { actx in
+                Self.restore(actx.paths, actx.system)
+                return nil
+            })
         } else {
-            p.notes.append("theme has no background; generated wallpapers are off")
+            p.notes.append("no wallpaper picked for this theme; the desktop picture is left alone")
         }
         return p
     }
@@ -154,12 +160,16 @@ struct WallpaperAdapter: Adapter {
     }
 
     /// Puts back the user's picture on every desktop still showing utheme's.
-    func cleanup(_ ctx: PlanContext) {
-        let file = Self.savedURL(ctx.paths)
+    func cleanup(_ ctx: PlanContext) { Self.restore(ctx.paths, ctx.system) }
+
+    /// The user's own pictures back on every desktop still showing utheme's; a desktop they
+    /// changed since keeps theirs. Forgets the saved pictures (the next change saves anew).
+    static func restore(_ paths: Paths, _ sys: SystemRunner) {
+        let file = savedURL(paths)
         guard let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
-        if let now = Self.desktops(ctx.system) {
+        if let now = desktops(sys) {
             for (i, current) in now.enumerated() where current == saved.ours {
-                if let original = saved.original[safe: i] ?? saved.original.first { Self.setDesktop(i, to: original, ctx.system) }
+                if let original = saved.original[safe: i] ?? saved.original.first { setDesktop(i, to: original, sys) }
             }
         }
         try? FileManager.default.removeItem(at: file)

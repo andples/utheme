@@ -65,9 +65,10 @@ extension AppDelegate {
         DispatchQueue.main.async { [weak self] in self?.updateActivationPolicy() }
     }
 
-    /// A Dock icon while the Studio or the Store is open; a menu bar accessory otherwise.
+    /// A Dock icon while the Studio, the Store or the preview window is open; a menu bar
+    /// accessory otherwise.
     func updateActivationPolicy() {
-        let open = [Self.studioWindowID, Self.storeWindowID].contains { id in windows[id]?.isVisible == true }
+        let open = [Self.studioWindowID, Self.storeWindowID, Self.previewWindowID].contains { id in windows[id]?.isVisible == true }
         let policy: NSApplication.ActivationPolicy = open || studio != nil ? .regular : .accessory
         if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
     }

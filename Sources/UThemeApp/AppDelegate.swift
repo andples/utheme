@@ -36,6 +36,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// The Store window's state and keys, while it's open (AppDelegate+Store.swift).
     var storeModel: StoreModel?
     var storeKeyMonitor: Any?
+    /// The large preview's own window (PreviewWindow.swift).
+    var previewModel: PreviewWindowModel?
+    var previewKeyMonitor: Any?
     /// Undo managers for utheme's other windows (the Studio's is the StudioModel's).
     var windowUndoManagers: [ObjectIdentifier: UndoManager] = [:]
 
@@ -347,6 +350,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         windowUndoManagers[ObjectIdentifier(w)] = nil
         if id == Self.studioWindowID { studioWillClose() }
         if id == Self.storeWindowID { storeWillClose() }
+        if id == Self.previewWindowID { previewWillClose() }
         // Drop the window so its SwiftUI state starts fresh next time.
         DispatchQueue.main.async { [weak self] in self?.windows[id] = nil }
     }

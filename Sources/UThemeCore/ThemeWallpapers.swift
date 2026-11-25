@@ -64,13 +64,15 @@ public enum ThemeWallpapers {
         return out
     }
 
-    /// The chosen entry: the remembered one if it's still there, else the theme's preferred
-    /// background, else the first entry (a linked picture, or the gradient).
+    /// The chosen entry: the one the person picked for this theme, else the one the theme's
+    /// own utheme.toml names (`[macos] wallpaper`, which the Studio's ★ writes: someone
+    /// chose it on purpose). Nil means none: switching to the theme leaves the desktop
+    /// picture alone. Built-in and imported themes don't name one, so they default to none.
     public static func chosen(for theme: Theme, paths: Paths, config: Config) -> WallpaperEntry? {
         let all = list(for: theme, paths: paths, config: config)
-        if let id = config.chosenWallpapers[theme.id], let e = all.first(where: { $0.id == id }) { return e }
-        if let p = theme.preferredBackground, let e = all.first(where: { $0.url == p }) { return e }
-        return all.first
+        if let id = config.chosenWallpapers[theme.id] { return all.first { $0.id == id } }
+        if theme.meta.wallpaper != nil, let p = theme.preferredBackground { return all.first { $0.url == p } }
+        return nil
     }
 
     /// Finds an entry by id ("linked/sea.jpg"), file name ("sea.jpg"), name, or 1-based index.
@@ -184,7 +186,8 @@ extension Engine {
     /// Chooses a wallpaper (by id, file name or 1-based index) for a theme; applied now if
     /// the theme is.
     @discardableResult
-    public func setWallpaper(_ name: String, for themeID: String? = nil) throws -> WallpaperEntry {
+    public func setWallpaper(_ name: String, for themeID: String? = nil) throws -> WallpaperEntry? {
+        if name.lowercased() == "none" { try clearWallpaper(for: themeID); return nil }
         let (t, list, _) = try wallpapers(for: themeID)
         guard let e = ThemeWallpapers.find(name, in: list) else {
             throw UThemeError.notFound("\(t.name) has no wallpaper “\(name)”; `utheme wallpaper list` shows them")
@@ -205,9 +208,20 @@ extension Engine {
         return e
     }
 
+    /// Picking a wallpaper is the opt-in: it turns the wallpaper integration on if it was
+    /// off. Other themes have none chosen, so they still leave the desktop alone.
     func choose(_ e: WallpaperEntry, for t: Theme) throws {
         try updateConfig { $0.chosenWallpapers[t.id] = e.id }
+        if !config.isEnabled(ThemeWallpapers.adapterID), adapter(ThemeWallpapers.adapterID) != nil {
+            _ = try enable(ThemeWallpapers.adapterID, applyNow: false)
+        }
         try reapplyWallpaper(t)
+    }
+
+    /// Back to none for `themeID`: switching to it leaves the desktop picture as it is.
+    public func clearWallpaper(for themeID: String? = nil) throws {
+        let t = try wallpaperTheme(themeID)
+        try updateConfig { $0.chosenWallpapers[t.id] = nil }
     }
 
     /// Sets the chosen wallpaper of `theme` if it's the applied one and the integration is on.

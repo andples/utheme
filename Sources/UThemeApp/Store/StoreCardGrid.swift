@@ -480,6 +480,12 @@ final class PillView: NSView {
                             range: NSRange(location: 0, length: s.length))
             label.attributedStringValue = s
         }
+        // Centred by the text itself, across the whole pill (exact, whatever the insets).
+        let centred = NSMutableAttributedString(attributedString: label.attributedStringValue)
+        let ps = NSMutableParagraphStyle()
+        ps.alignment = .center
+        centred.addAttribute(.paragraphStyle, value: ps, range: NSRange(location: 0, length: centred.length))
+        label.attributedStringValue = centred
         alphaValue = d ? 0.5 : 1
         invalidateIntrinsicContentSize()
         needsLayout = true
@@ -509,12 +515,9 @@ final class PillView: NSView {
 
     override func layout() {
         super.layout()
-        // Centred with slack each side: NSTextField insets its text, so a frame exactly the
-        // text's width clipped "Install" to "Instal".
+        // The whole pill's width, text centred in it (a text-wide frame clipped "Install").
         let s = textSize
-        let slack: CGFloat = 3
-        label.frame = NSRect(x: (bounds.width - s.width) / 2 - slack, y: (bounds.height - s.height) / 2,
-                             width: s.width + 2 * slack, height: s.height)
+        label.frame = NSRect(x: 0, y: ((bounds.height - s.height) / 2).rounded(), width: bounds.width, height: s.height)
         layer?.cornerRadius = bounds.height / 2
     }
 
@@ -585,6 +588,10 @@ final class StoreGridLayout: NSCollectionViewFlowLayout {
     static let lineSpacing: CGFloat = 20
     private(set) var columns = 1
     var onColumns: ((Int) -> Void)?
+    /// The Store's zoom: the narrowest a card may be (fewer, bigger cards as it grows).
+    var minCardWidth: CGFloat = StoreCardView.minWidth {
+        didSet { if minCardWidth != oldValue { invalidateLayout() } }
+    }
 
     override init() {
         super.init()
@@ -600,8 +607,11 @@ final class StoreGridLayout: NSCollectionViewFlowLayout {
         let w = collectionView?.enclosingScrollView?.contentView.bounds.width ?? collectionView?.bounds.width ?? 800
         preparedWidth = w
         let avail = w - 2 * Self.inset
-        let cols = max(1, Int((avail + Self.spacing) / (StoreCardView.minWidth + Self.spacing)))
-        let cardW = max(40, min(StoreCardView.maxWidth, floor((avail - CGFloat(cols - 1) * Self.spacing) / CGFloat(cols))))
+        let minW = minCardWidth
+        let cols = max(1, Int((avail + Self.spacing) / (minW + Self.spacing)))
+        // Cards stretch to fill the row, but not past the scene pictures' own size (sharp).
+        let maxW = min(StoreCardView.maxWidth, max(minW, minW * 1.3))
+        let cardW = max(40, min(maxW, floor((avail - CGFloat(cols - 1) * Self.spacing) / CGFloat(cols))))
         let gap = cols > 1 ? floor((avail - CGFloat(cols) * cardW) / CGFloat(cols - 1)) : 0
         itemSize = NSSize(width: cardW, height: StoreCardView.height(width: cardW))
         minimumInteritemSpacing = max(0, gap - 0.5)
@@ -744,6 +754,7 @@ struct StoreCardGrid: NSViewRepresentable {
             actions.row = v.row
             actions.order = v.order
             guard let cv = collection else { return }
+            if kind == .grid, let l = cv.collectionViewLayout as? StoreGridLayout { l.minCardWidth = v.store.cardWidth }
             let newIDs = v.themes.map(\.id)
             let reset = resetKey != nil && resetKey != v.resetKey
             resetKey = v.resetKey
