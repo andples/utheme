@@ -409,6 +409,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if dir.path.hasPrefix("/opt") && !fm.isWritableFile(atPath: dir.path) { continue }
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
             let link = dir.appendingPathComponent("utheme")
+            // Replace an earlier link, never a program of someone else's.
+            let isLink = (try? fm.destinationOfSymbolicLink(atPath: link.path)) != nil
+            if !isLink, fm.fileExists(atPath: link.path) { continue }
             try? fm.removeItem(at: link)
             do {
                 try fm.createSymbolicLink(at: link, withDestinationURL: cli)

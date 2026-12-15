@@ -396,7 +396,14 @@ final class AppModel: ObservableObject {
         guard trial != nil else { return }
         cancelTrial()
         let e = engine
-        worker.sync { _ = try? e.revertTrial() }
+        // Not worker.sync: the job it waits for may itself need the main thread (setting the
+        // wallpaper does), so keep the run loop turning until the revert is done.
+        let done = DispatchSemaphore(value: 0)
+        worker.async { _ = try? e.revertTrial(); done.signal() }
+        let deadline = Date().addingTimeInterval(20)
+        while done.wait(timeout: .now()) == .timedOut, Date() < deadline {
+            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02))
+        }
     }
 
     // MARK: - auto mode
