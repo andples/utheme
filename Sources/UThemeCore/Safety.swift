@@ -45,7 +45,8 @@ enum EditGuard {
         guard let s = String(data: data, encoding: .utf8) else {
             throw SafetyError.refused("\(url.lastPathComponent) isn't UTF-8 text")
         }
-        return s
+        // Foundation drops a byte-order mark; keep it, so every byte can go back.
+        return s.utf8.count == data.count ? s : String(decoding: data, as: UTF8.self)
     }
 
     /// Lines of `old` that are missing from `new` (as a multiset).
@@ -93,7 +94,7 @@ enum EditGuard {
             let removed = removedLines(old, new)
             let added = addedLines(old, new).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
             let keyLine: (String) -> Bool = { l in
-                let t = l.trimmingCharacters(in: .whitespaces)
+                let t = ByteOrderMark.split(l).rest.trimmingCharacters(in: .whitespaces)
                 return t.hasPrefix(key) && t.dropFirst(key.count).trimmingCharacters(in: .whitespaces).hasPrefix("=")
             }
             if removed.count > 1 || removed.contains(where: { !keyLine($0) && !$0.trimmingCharacters(in: .whitespaces).isEmpty }) {
@@ -264,7 +265,7 @@ package enum UserFiles {
             throw SafetyError.refused("\(url.lastPathComponent) appeared while utheme was editing it; try again")
         }
 
-        try atomicWrite(new, to: url)
+        try atomicWrite(new, to: url, sync: true)
 
         // Read back. Anything other than exactly what we meant: put the original back.
         let written = try? Data(contentsOf: target)
@@ -278,14 +279,21 @@ package enum UserFiles {
     /// Copies the file into the backups folder (keeping the 20 newest per file name).
     package static func backupFile(_ file: URL, _ data: Data, into dir: URL) throws -> URL {
         let fm = FileManager.default
-        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        // Settings files can hold tokens, so copies are for the user's eyes only.
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyyMMdd-HHmmss"
         // Encode the full path so two settings.json files don't collide.
-        let tag = file.path.replacingOccurrences(of: "/", with: "%")
+        var tag = file.path.replacingOccurrences(of: "/", with: "%")
+        // File names stop at 255 bytes: for a very deep path, its end and a fingerprint.
+        if tag.utf8.count > 200 {
+            let id = fingerprint(Data(tag.utf8))
+            while tag.utf8.count > 170 { tag.removeFirst() }
+            tag = "%\(id)…\(tag)"
+        }
         let dest = dir.appendingPathComponent("\(f.string(from: Date()))-\(UUID().uuidString.prefix(4))\(tag)")
-        try data.write(to: dest)
+        try writeNew(data, to: dest, mode: 0o600)
         let mine = ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasSuffix(tag) }.sorted()
         for old in mine.dropLast(20) { try? fm.removeItem(at: dir.appendingPathComponent(old)) }
         return dest

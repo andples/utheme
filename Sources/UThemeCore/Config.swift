@@ -94,6 +94,14 @@ public struct Config: Sendable, Equatable {
         return try parse(TOML.parse(contentsOf: url))
     }
 
+    /// `load` for changing and saving the file again. Saving rewrites it whole, so one that
+    /// can't be read is never replaced: that would drop every setting over one typo.
+    static func loadForSaving(_ paths: Paths) throws -> Config {
+        do { return try load(paths) } catch {
+            throw UThemeError.invalid("\(paths.tildify(paths.configFile)) can't be read, so nothing was changed; fix it and try again (\(error))")
+        }
+    }
+
     static func parse(_ t: TOMLValue) -> Config {
         var c = Config()
         c.themeDirs = t["theme_dirs"]?.stringArray ?? []
@@ -125,7 +133,7 @@ public struct Config: Sendable, Equatable {
             let ids = (f["themes"]?.stringArray ?? []).filter { seen.insert($0).inserted }
             c.folders.append(ThemeFolder(name: name, themes: ids))
         }
-        c.reloadTimeout = t["reload_timeout"]?.double ?? 3.0
+        if let s = t["reload_timeout"]?.double, s.isFinite { c.reloadTimeout = min(60, max(0.1, s)) }
         if let st = t["styles"]?.table {
             for (k, v) in st { if let s = v.string { c.styles[k] = s } }
         }
@@ -133,6 +141,10 @@ public struct Config: Sendable, Equatable {
     }
 
     public func serialized() -> String {
+        func bare(_ k: String) -> String {
+            let ok = !k.isEmpty && k.unicodeScalars.allSatisfy { $0.isASCII && ($0.properties.isAlphabetic || $0.properties.numericType != nil || $0 == "_" || $0 == "-") }
+            return ok ? k : TOML.quote(k)
+        }
         func arr(_ a: [String]) -> String { "[" + a.map(TOML.quote).joined(separator: ", ") + "]" }
         var s = """
         # utheme configuration. The menu bar app rewrites this file; edits are kept
@@ -161,7 +173,7 @@ public struct Config: Sendable, Equatable {
         s += "arc_hotkey = \(TOML.quote(arcHotkey))\npicker_style = \(TOML.quote(pickerStyle))\n"
         s += "reload_timeout = \(reloadTimeout)\n"
         s += "\n# Integrations. Turn on with `utheme enable <id>` or in the app.\n[adapters]\n"
-        for k in adapters.keys.sorted() { s += "\(k) = \(adapters[k]!)\n" }
+        for k in adapters.keys.sorted() { s += "\(bare(k)) = \(adapters[k]!)\n" }
         s += "\n# Global hotkeys for actions (\"\" turns one off). The picker's is `hotkey` above.\n[hotkeys]\n"
         for a in HotkeyAction.allCases { s += "\(a.rawValue) = \(TOML.quote(hotkey(for: a)))\n" }
         for k in hotkeys.keys.sorted() where HotkeyAction(rawValue: k) == nil {
@@ -173,7 +185,7 @@ public struct Config: Sendable, Equatable {
         }
         if !styles.isEmpty {
             s += "\n# Colour style per integration, for those that offer a choice. `utheme style <id>` lists them.\n[styles]\n"
-            for k in styles.keys.sorted() { s += "\(k) = \(TOML.quote(styles[k]!))\n" }
+            for k in styles.keys.sorted() { s += "\(bare(k)) = \(TOML.quote(styles[k]!))\n" }
         }
         if !folders.isEmpty {
             s += "\n# Picker folders, in order. Drop one theme on another in the picker to make one.\n"

@@ -12,7 +12,9 @@ never lose or damage anything of yours.** Here is how that's enforced in code
   theme as installed (docs/STORE.md).
 - Installing or removing a theme only writes `config.toml`. Importing a share code
   only writes a new folder in `~/.config/utheme/themes`, never over an existing one;
-  a code holds colours and a name, nothing that can run.
+  a code holds colours and a name, nothing that can run. Importing a file, folder or
+  repo under the id of a theme you already have moves yours to
+  `~/.local/state/utheme/backups/themes/` first.
 - `utheme set <theme> -n` shows the full plan without doing anything.
 
 ## The only edits utheme makes to your files
@@ -53,7 +55,8 @@ Every change to a file utheme doesn't own goes through `UserFiles.edit`:
     exact text and order, nothing outside the list changes, and the result is still
     strict JSON (no trailing commas or comments).
 - **It backs the file up**, every time (`~/.local/state/utheme/backups/`, the 20
-  newest copies per file).
+  newest copies per file, readable only by you).
+- **It writes down the original value first**, so a crash part way can't lose it.
 - **It re-reads the file just before writing**, and backs off if you or the app
   changed it in the meantime.
 - **It writes atomically** (temp file + rename, keeping permissions and symlinks),
@@ -74,13 +77,22 @@ stays as it was, and the other integrations still apply.
 - **Folders utheme created are removed only if empty.**
 - **Symlinks are removed only if they still point into utheme's folder.**
 - macOS settings (accent, highlight) are restored only if still at utheme's value.
+- **A setting that can't be put back right now** (a read-only file, say) stays on
+  record; turn the integration off again once the file can be written.
+- **The exception: a dynamic wallpaper.** macOS doesn't tell apps which aerial, dynamic
+  or colour wallpaper you have, so if you pick a wallpaper for a theme, utheme can't put
+  yours back. It says so first; choose it again in System Settings → Wallpaper.
 
 ## Never
 - Never rewrites, reformats or re-serialises a user config file.
 - Never installs extensions, plugins or client mods on its own.
 - Never restarts your apps (Zen, Xcode: changes show at their next launch).
 - Never runs code from an imported theme. Lua, scripts, terminal configs that name
-  programs, and CSS are dropped at import.
+  programs, and CSS are dropped at import. Names and app settings in its `utheme.toml`
+  can't leave the comment or quotes they're written into, and its own `ghostty.conf`,
+  `kitty.conf` or `alacritty.toml` (in a folder you placed yourself) loses any line that
+  could name a program.
+- Never saves over a `config.toml` of its own that it can't read; it says what's wrong.
 
 ## Tested
 `SafetyTests` checks each rule above, including a randomized test: dozens of random

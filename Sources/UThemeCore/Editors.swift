@@ -31,6 +31,14 @@ package func splitLines(_ text: String) -> [String] {
         .map { String(String.UnicodeScalarView($0)) }
 }
 
+/// A UTF-8 byte-order mark some Windows editors put first. Edits happen after it.
+enum ByteOrderMark {
+    static func split(_ text: String) -> (mark: String, rest: String) {
+        guard text.unicodeScalars.first == "\u{FEFF}" else { return ("", text) }
+        return ("\u{FEFF}", String(text.unicodeScalars.dropFirst()))
+    }
+}
+
 public enum MarkerBlock {
     /// Recorded in the opening marker when the file had no final newline, so removal
     /// gives back the exact original bytes.
@@ -53,11 +61,16 @@ public enum MarkerBlock {
         return ls
     }
 
-    /// The block's line range, if present.
+    /// The block's line range, if present: a closing marker and the nearest opening one
+    /// before it. An opening marker whose end was deleted doesn't count, or everything the
+    /// user wrote between it and a later block would pass for utheme's.
     static func range(in ls: [String], id: String) -> ClosedRange<Int>? {
-        guard let a = ls.firstIndex(where: { $0.contains(">>> utheme:\(id) >>>") }) else { return nil }
-        guard let b = ls[a...].firstIndex(where: { $0.contains("<<< utheme:\(id) <<<") }) else { return nil }
-        return a...b
+        var start: Int?
+        for (i, l) in ls.enumerated() {
+            if l.contains(">>> utheme:\(id) >>>") { start = i }
+            else if let a = start, l.contains("<<< utheme:\(id) <<<") { return a...i }
+        }
+        return nil
     }
 
     public static func contains(_ text: String, id: String) -> Bool {
@@ -75,6 +88,8 @@ public enum MarkerBlock {
     /// purely additive (no separator lines), so `remove` restores the exact original.
     public static func install(_ text: String, id: String, body: [String], comment c: String, commentEnd e: String = "",
                                position: HookPosition) -> String {
+        let (mark, text) = ByteOrderMark.split(text)
+        if !mark.isEmpty { return mark + install(text, id: id, body: body, comment: c, commentEnd: e, position: position) }
         var ls = lines(text)
         if let r = range(in: ls, id: id) {
             let flag = ls[r.lowerBound].contains(noEOL)
@@ -114,7 +129,10 @@ public enum MarkerBlock {
         var replacement: [String] = []
         if let expected {
             let inner = Array(ls[(r.lowerBound + 1)..<r.upperBound])
-            replacement = inner.filter { l in !expected.contains(l) && !(l.hasPrefix("[") && l.hasSuffix("]")) }
+            // The `[table]` header utheme added itself is the block's first line.
+            replacement = inner.enumerated().filter { i, l in
+                !expected.contains(l) && !(i == 0 && l.hasPrefix("[") && l.hasSuffix("]"))
+            }.map(\.element)
         }
         ls.replaceSubrange(r, with: replacement)
         if ls.isEmpty { return "" }
@@ -210,6 +228,8 @@ public enum JSONCEdit {
                 }
                 throw UThemeError.parse("unbalanced brackets")
             default:
+                let start = i
+                defer { if i == start { i = b.count } } // no value here: malformed, stop
                 while i < b.count, ![0x2c, 0x7d, 0x5d, 0x0a, 0x0d, 0x20, 0x09, 0x2f].contains(b[i]) { i += 1 }
             }
         }
@@ -371,7 +391,7 @@ public enum JSONArrayEdit {
 public enum KeyLineEdit {
     static func keyLineIndex(_ ls: [String], key: String) -> Int? {
         for (i, l) in ls.enumerated() {
-            let t = l.trimmingCharacters(in: .whitespaces)
+            let t = (i == 0 ? ByteOrderMark.split(l).rest : l).trimmingCharacters(in: .whitespaces)
             if t.hasPrefix("[") { return nil } // first table: top level ends
             guard t.hasPrefix(key) else { continue }
             let rest = t.dropFirst(key.count).trimmingCharacters(in: .whitespaces)
@@ -417,6 +437,8 @@ public enum KeyLineEdit {
     /// Sets `key = rawValue` at the top level (before any `[table]`). Inserts exactly
     /// one line and keeps the file's final-newline style, so `remove` undoes it exactly.
     public static func set(_ text: String, key: String, rawValue: String) -> String {
+        let (mark, text) = ByteOrderMark.split(text)
+        if !mark.isEmpty { return mark + set(text, key: key, rawValue: rawValue) }
         var ls = MarkerBlock.lines(text)
         let line = "\(key) = \(rawValue)"
         if let i = keyLineIndex(ls, key: key) {
@@ -432,6 +454,8 @@ public enum KeyLineEdit {
     }
 
     public static func remove(_ text: String, key: String) -> String {
+        let (mark, text) = ByteOrderMark.split(text)
+        if !mark.isEmpty { return mark + remove(text, key: key) }
         var ls = MarkerBlock.lines(text)
         guard let i = keyLineIndex(ls, key: key) else { return text }
         ls.remove(at: i)

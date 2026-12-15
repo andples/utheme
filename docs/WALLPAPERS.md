@@ -12,7 +12,7 @@ In this order:
    `linked/<file>`. Linking hard-links the user's file there (instant, no space), or copies it
    when it's on another volume. The original is never moved, changed or deleted; removing a
    linked picture deletes only utheme's link or copy (only inside that folder). A second
-   picture with the same name but a different size gets "name 2.jpg"; the same one again is
+   picture with the same name but different contents gets "name 2.jpg"; the same one again is
    reused.
 3. **Generated**, the automatic gradient from the palette (`WallpaperGenerator.png`, the
    "glow" style, file in `~/.local/share/utheme/wallpapers`), only when the theme has no

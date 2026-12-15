@@ -486,6 +486,7 @@ func run() throws -> Int32 {
             print("\(statusMark(.ok)) imported \(r.theme.name) as \(r.theme.id)")
         }
         if !r.dropped.isEmpty { print(dim("  left out for safety: \(r.dropped.joined(separator: ", "))")) }
+        if let old = r.replaced { print(dim("  your previous \(r.theme.id) was moved to \(engine.paths.tildify(old))")) }
         if !r.existed { showTheme(r.theme) }
 
     case "export":

@@ -129,6 +129,13 @@ struct VSCodeAdapter: Adapter {
     /// guard like any user file: only utheme's one entry is added, nothing re-serialised.
     static func register(extDir: URL, base: URL, backups: URL) -> String? {
         let file = base.appendingPathComponent("extensions.json")
+        // No list yet but other extensions are there: the editor builds the list from the
+        // folders. One holding only utheme's entry would hide all the others.
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: file.path),
+           ((try? fm.contentsOfDirectory(atPath: base.path)) ?? []).contains(where: {
+               !$0.hasPrefix(".") && $0 != extDir.lastPathComponent && fm.fileExists(atPath: base.appendingPathComponent("\($0)/package.json").path)
+           }) { return nil }
         let entry: [String: Any] = [
             "identifier": ["id": extID],
             "version": extVersion,

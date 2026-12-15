@@ -108,7 +108,7 @@ extension Engine {
     /// Links a picture to a theme (default: the current one) and chooses it. The file is
     /// hard-linked into `~/.config/utheme/wallpapers/<theme-id>/` (copied across volumes);
     /// the original is never moved or changed. A picture already linked under that name with
-    /// the same size is reused. Re-applies the wallpaper if the theme is applied.
+    /// the same contents is reused. Re-applies the wallpaper if the theme is applied.
     @discardableResult
     public func linkWallpaper(_ file: URL, to themeID: String? = nil) throws -> WallpaperEntry {
         let t = try wallpaperTheme(themeID)
@@ -125,7 +125,7 @@ extension Engine {
             var dest = dir.appendingPathComponent("\(base).\(ext)")
             var n = 2
             while fm.entryExists(dest) {
-                if Self.sameSize(dest, file) { break }
+                if Self.sameSize(dest, file), fm.contentsEqual(atPath: dest.path, andPath: file.path) { break }
                 dest = dir.appendingPathComponent("\(base) \(n).\(ext)")
                 n += 1
             }

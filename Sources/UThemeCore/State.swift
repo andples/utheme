@@ -61,7 +61,21 @@ public struct State: Codable, Sendable, Equatable {
         return (try? d.decode(State.self, from: data)) ?? State()
     }
 
+    /// The file is there but isn't a state file any more (a partial copy, a bad edit).
+    static func isDamaged(_ paths: Paths) -> Bool {
+        guard let data = try? Data(contentsOf: paths.stateFile) else { return false }
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .iso8601
+        return (try? d.decode(State.self, from: data)) == nil
+    }
+
     func save(_ paths: Paths) throws {
+        // It holds the user's original values: a damaged one is set aside, not overwritten.
+        if Self.isDamaged(paths) {
+            let aside = paths.stateDir.appendingPathComponent("backups/state-damaged-\(Int(Date().timeIntervalSince1970)).json")
+            try FileManager.default.createDirectory(at: aside.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if !FileManager.default.fileExists(atPath: aside.path) { try FileManager.default.copyItem(at: paths.stateFile, to: aside) }
+        }
         let e = JSONEncoder()
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
         e.dateEncodingStrategy = .iso8601
@@ -89,7 +103,11 @@ public struct State: Codable, Sendable, Equatable {
     }
 
     /// Remembers the value utheme last set, so a later restore can tell whether you've changed it since.
-    mutating func setOurs(_ id: String, _ target: String, _ key: String, _ value: String) {
+    func ours(_ id: String, _ target: String, _ key: String) -> String? {
+        baseline[id]?.first { $0.target == target && $0.key == key }?.ours
+    }
+
+    mutating func setOurs(_ id: String, _ target: String, _ key: String, _ value: String?) {
         guard var list = baseline[id], let i = list.firstIndex(where: { $0.target == target && $0.key == key }) else { return }
         list[i].ours = value
         baseline[id] = list

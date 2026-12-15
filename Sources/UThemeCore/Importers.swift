@@ -10,6 +10,23 @@ public enum Importer {
         /// A share code whose theme utheme already had: nothing was written, and `id`
         /// names that theme.
         public var existed: Bool = false
+        /// Where the theme that had this id before went (`Paths.themeBackupsDir`).
+        public var replaced: URL?
+    }
+
+    /// Moves the user theme `id` (if there is one) into the theme backups, as the Studio
+    /// does: importing over a theme must not delete the user's edits or pictures.
+    static func setAside(_ id: String, paths: Paths) throws -> URL? {
+        let fm = FileManager.default
+        let dir = paths.userThemesDir.appendingPathComponent(id)
+        guard fm.entryExists(dir) else { return nil }
+        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
+        let backups = paths.themeBackupsDir.appendingPathComponent(id)
+        let backup = backups.appendingPathComponent("\(stamp)-\(UUID().uuidString.prefix(4))")
+        try fm.createDirectory(at: backups, withIntermediateDirectories: true)
+        try fm.moveItem(at: dir, to: backup)
+        ThemeDraft.prune(backups, keep: 20)
+        return backup
     }
 
     /// Imports a share code (`ut1-…`), file, folder, or git URL into the user themes folder.
@@ -21,7 +38,7 @@ public enum Importer {
         if source.hasPrefix("https://") || source.hasPrefix("git@") || source.hasSuffix(".git") {
             let tmp = fm.temporaryDirectory.appendingPathComponent("utheme-import-\(UUID().uuidString.prefix(8))")
             defer { try? fm.removeItem(at: tmp) }
-            let r = system.run(["git", "clone", "--depth", "1", "--quiet", source, tmp.path], timeout: 120)
+            let r = system.run(["git", "clone", "--depth", "1", "--quiet", "--", source, tmp.path], timeout: 120)
             guard r.ok else { throw UThemeError.io("git clone failed: \(r.stderr.trimmingCharacters(in: .whitespacesAndNewlines))") }
             return try importFolder(tmp, paths: paths, id: id ?? repoID(source))
         }
@@ -49,8 +66,9 @@ public enum Importer {
             }
         }
         let themeID = GeneratorSlug.slug(id ?? parsed.name)
+        let replaced = try setAside(themeID, paths: paths)
         try write(parsed.colors, name: parsed.name, source: url.path, id: themeID, paths: paths)
-        return Result(id: themeID, name: parsed.name, dropped: [])
+        return Result(id: themeID, name: parsed.name, dropped: [], replaced: replaced)
     }
 
     static func repoID(_ url: String) -> String {
@@ -164,9 +182,12 @@ public enum Importer {
         }
         // Validate before replacing anything.
         let theme = try Theme.load(from: staging, origin: .user)
-        try? fm.removeItem(at: dest)
-        try fm.moveItem(at: staging, to: dest)
-        return Result(id: themeID, name: theme.meta.name ?? Theme.prettify(themeID), dropped: dropped.sorted())
+        let replaced = try setAside(themeID, paths: paths)
+        do { try fm.moveItem(at: staging, to: dest) } catch {
+            if let replaced { try? fm.moveItem(at: replaced, to: dest) }
+            throw error
+        }
+        return Result(id: themeID, name: theme.meta.name ?? Theme.prettify(themeID), dropped: dropped.sorted(), replaced: replaced)
     }
 
     // MARK: base16 / base24

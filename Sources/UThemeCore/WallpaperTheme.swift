@@ -94,6 +94,8 @@ public enum WallpaperTheme {
     public static func save(_ recipe: ThemeRecipe, image: URL?, fingerprint: String, paths: Paths) throws {
         let fm = FileManager.default
         let dir = paths.userThemesDir.appendingPathComponent(themeID)
+        // A theme of the user's own that happens to be called "Wallpaper" isn't ours to rewrite.
+        if savedFingerprint(paths: paths) == nil { _ = try Importer.setAside(themeID, paths: paths) }
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         let f = ThemeGenerator.files(recipe, id: themeID)
         try atomicWrite(f.colors, to: dir.appendingPathComponent("colors.toml"))
@@ -102,16 +104,18 @@ public enum WallpaperTheme {
         meta += "\n[wallpaper]\nfingerprint = \(TOML.quote(fingerprint))\n"
         let bg = dir.appendingPathComponent("backgrounds")
         if let image {
-            // Replace the old picture. A new name each time, so macOS sees a new file.
-            try? fm.removeItem(at: bg)
+            // A new name each time, so macOS sees a new file.
             try fm.createDirectory(at: bg, withIntermediateDirectories: true)
+            let old = ((try? fm.contentsOfDirectory(atPath: bg.path)) ?? []).filter { $0.hasPrefix("wallpaper-") }
             let ext = image.pathExtension.isEmpty ? "jpg" : image.pathExtension.lowercased()
             var h: UInt32 = 2166136261  // FNV-1a, stable across runs (hashValue isn't)
             for b in fingerprint.utf8 { h = (h ^ UInt32(b)) &* 16777619 }
             let stamp = String(h, radix: 36)
             let dest = bg.appendingPathComponent("wallpaper-\(stamp).\(ext)")
             // A hard link is instant and costs no space; copy across volumes.
-            if (try? fm.linkItem(at: image, to: dest)) == nil { try fm.copyItem(at: image, to: dest) }
+            if !fm.fileExists(atPath: dest.path), (try? fm.linkItem(at: image, to: dest)) == nil { try fm.copyItem(at: image, to: dest) }
+            // The old one goes last: the desktop may be showing it, and then it's `image` itself.
+            for n in old where n != dest.lastPathComponent { try? fm.removeItem(at: bg.appendingPathComponent(n)) }
             meta += "source = \(TOML.quote(image.path))\n"
         }
         try atomicWrite(meta, to: dir.appendingPathComponent("utheme.toml"))

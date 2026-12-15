@@ -55,6 +55,10 @@ public final class Engine: @unchecked Sendable {
     public private(set) var library: ThemeLibrary
     public private(set) var adapters: [Adapter]
     public private(set) var adapterProblems: [String] = []
+    /// Why config.toml couldn't be read, while no readable version has been seen (else the
+    /// last good one stays in use).
+    private var configProblem: String?
+    private var configLoaded = false
     private let queue = DispatchQueue(label: "utheme.engine")
     /// macOS-wide defaults this apply actually changed ("domain|key"), so the colour
     /// notification goes out only when something did.
@@ -77,7 +81,7 @@ public final class Engine: @unchecked Sendable {
         self.paths = paths
         self.system = system
         self.platform = platform
-        self.config = (try? Config.load(paths)) ?? Config()
+        self.config = Config()
         self.library = ThemeLibrary(themes: [])
         self.adapters = []
         reload()
@@ -92,7 +96,11 @@ public final class Engine: @unchecked Sendable {
 
     /// Re-reads config, themes and adapters from disk.
     public func reload() {
-        config = (try? Config.load(paths)) ?? config
+        do {
+            config = try Config.load(paths)
+            configLoaded = true
+            configProblem = nil
+        } catch { configProblem = configLoaded ? nil : "\(error)" }
         library = ThemeLibrary.load(paths: paths, config: config)
         var list: [Adapter] = platform.builtinAdapters + BuiltinAdapters.all
         var problems: [String] = []
@@ -132,7 +140,7 @@ public final class Engine: @unchecked Sendable {
 
     public func updateConfig(_ change: (inout Config) -> Void) throws {
         try withLock {
-            var c = (try? Config.load(paths)) ?? config
+            var c = try Config.loadForSaving(paths)
             change(&c)
             try saveConfig(&c)
             config = c
@@ -253,6 +261,11 @@ public final class Engine: @unchecked Sendable {
     ///   be reverted, even after a crash. Any other full apply clears a pending trial.
     func applyLocked(_ theme: Theme, only: Set<String>?, recordHistory: Bool, install: Bool,
                      trial: TrialRecord? = nil) throws -> ApplyReport {
+        // With a config that never loaded, every integration would look turned off.
+        if configProblem != nil {
+            config = try Config.loadForSaving(paths)
+            (configLoaded, configProblem) = (true, nil)
+        }
         let fm = FileManager.default
         let ctx = planContext
         var st = State.load(paths)
@@ -452,7 +465,12 @@ public final class Engine: @unchecked Sendable {
                 }
                 try? fm.removeItem(at: at)
             } else if fm.fileExists(atPath: at.path) {
-                guard mayReplace(at, id, st) else { return "\(paths.tildify(at)) already exists; left alone" }
+                guard mayReplace(at, id, st), !fm.isDirectory(at), let data = try? Data(contentsOf: at) else {
+                    return "\(paths.tildify(at)) already exists; left alone"
+                }
+                do { _ = try UserFiles.backupFile(at, data, into: backupsDir(id)) } catch {
+                    return "could not back up \(paths.tildify(at)): \(error)"
+                }
                 try? fm.removeItem(at: at)
             }
             do {
@@ -486,15 +504,21 @@ public final class Engine: @unchecked Sendable {
             recordBaseline(&st, id, BaselineEntry(kind: .key, target: file.path, key: key, format: format,
                                                   existed: old != nil, value: old, type: nil))
             if old == raw { st.setOurs(id, file.path, key, raw); return nil }
+            let ours = st.ours(id, file.path, key)
             do {
+                // On disk before the edit: after a crash, the original must still be known.
+                st.setOurs(id, file.path, key, raw)
+                try st.save(paths)
                 if !exists { try makeParents(of: real, id, &st) }
                 try UserFiles.edit(file, kind: .key(key, format), create: create, backups: backupsDir(id)) { t in
                     format == .jsonc ? try JSONCEdit.set(t, key: key, rawValue: raw) : KeyLineEdit.set(t, key: key, rawValue: raw)
                 }
-                st.setOurs(id, file.path, key, raw)
                 if !exists { st.addCreatedKeyFile(id, real) }
                 return nil
-            } catch { return "could not set \(key) in \(paths.tildify(file)): \(error)" }
+            } catch {
+                st.setOurs(id, file.path, key, ours)
+                return "could not set \(key) in \(paths.tildify(file)): \(error)"
+            }
 
         case .defaults(let domain, let key, let value):
             let system = actx.system
@@ -510,12 +534,15 @@ public final class Engine: @unchecked Sendable {
             // Already set: writing it again would only make apps redraw.
             let wanted: String? = { if case .delete = value { return nil }; return value.readBack }()
             if current == wanted { st.setOurs(id, domain, key, value.readBack); return nil }
+            let ours = st.ours(id, domain, key)
+            st.setOurs(id, domain, key, value.readBack)
+            do { try st.save(paths) } catch { return "could not record the original \(key): \(error)" }
             let argv: [String]
             if case .delete = value { argv = ["defaults", "delete", domain, key] }
             else { argv = ["defaults", "write", domain, key] + value.args }
             let r = system.run(argv, timeout: 5)
             if case .delete = value, r.status == 1 { return nil } // already absent
-            if r.ok { st.setOurs(id, domain, key, value.readBack); changedDefaults.insert(domain + "|" + key) }
+            if r.ok { changedDefaults.insert(domain + "|" + key) } else { st.setOurs(id, domain, key, ours) }
             return r.ok ? nil : "defaults failed: \(r.stderr.trimmingCharacters(in: .whitespacesAndNewlines))"
 
         case .darkMode(let dark):
@@ -536,7 +563,8 @@ public final class Engine: @unchecked Sendable {
     /// Files outside our folders may be replaced only if we made them, or if
     /// the path is plainly utheme's (e.g. …/themes/utheme.toml).
     func mayReplace(_ url: URL, _ id: String, _ st: State) -> Bool {
-        st.owns(id, url) || url.path.lowercased().contains("utheme")
+        // Within the home folder only: a home called /Users/utheme doesn't make every file ours.
+        st.owns(id, url) || paths.tildify(url).lowercased().contains("utheme")
     }
 
     func writeOwned(_ data: Data, to url: URL, _ id: String, _ st: inout State) -> String? {
@@ -658,7 +686,7 @@ public final class Engine: @unchecked Sendable {
             return t
         }
         try withLock {
-            var c = (try? Config.load(paths)) ?? config
+            var c = try Config.loadForSaving(paths)
             var list = c.installed ?? Self.defaultInstalled(c, current: State.load(paths).current)
             for t in themes where t.origin != .user && !list.contains(t.id) { list.append(t.id) }
             c.installed = list
@@ -682,7 +710,7 @@ public final class Engine: @unchecked Sendable {
         }
         let gone = Set(themes.map(\.id))
         try withLock {
-            var c = (try? Config.load(paths)) ?? config
+            var c = try Config.loadForSaving(paths)
             let list = c.installed ?? Self.defaultInstalled(c, current: State.load(paths).current)
             c.installed = list.filter { !gone.contains($0) }
             c.favorites.removeAll { gone.contains($0) }
@@ -743,6 +771,8 @@ public final class Engine: @unchecked Sendable {
         public var existed: Bool
         /// Files left out of an imported folder for safety.
         public var dropped: [String]
+        /// Where a theme of yours with the same id was moved, if the import replaced one.
+        public var replaced: URL?
     }
 
     /// Imports a share code (`ut1-…`), file, folder or git URL like `utheme import`, reloads
@@ -762,7 +792,7 @@ public final class Engine: @unchecked Sendable {
             throw UThemeError.io("imported \(r.name) as \(r.id), but it didn't load; see `utheme doctor`")
         }
         if !isInstalled(t) { try addThemes([t.id]) }
-        return ImportedTheme(theme: t, existed: r.existed, dropped: r.dropped)
+        return ImportedTheme(theme: t, existed: r.existed, dropped: r.dropped, replaced: r.replaced)
     }
 
     /// Saves config.toml; call with the lock held. The first save writes out the derived
@@ -776,7 +806,7 @@ public final class Engine: @unchecked Sendable {
     /// while the config still lacks it, from the theme that was current before. A config
     /// that can't be saved never fails the switch that already happened.
     func recordInstall(_ theme: Theme, install: Bool, previous: String?) {
-        var c = (try? Config.load(paths)) ?? config
+        guard var c = try? Config.load(paths) else { return } // unreadable: never saved over
         var list = c.installed ?? Self.defaultInstalled(c, current: previous)
         let add = install && theme.origin != .user && !list.contains(theme.id)
         guard add || c.installed == nil else { return }
@@ -795,12 +825,16 @@ public final class Engine: @unchecked Sendable {
     /// Re-applies the previous theme in the history.
     @discardableResult
     public func undo() throws -> ApplyReport {
-        var st = state
-        guard st.history.count >= 2 else { throw UThemeError.invalid("nothing to undo") }
-        st.history.removeLast()
-        let prev = st.history.last!
-        try st.save(paths)
-        return try apply(prev, recordHistory: false)
+        // All under the lock: another process's switch in between would be lost on save.
+        try withLock {
+            var st = State.load(paths)
+            guard st.history.count >= 2 else { throw UThemeError.invalid("nothing to undo") }
+            st.history.removeLast()
+            let prev = st.history.last!
+            try st.save(paths)
+            guard let theme = library.theme(prev) else { throw UThemeError.notFound("no theme named “\(prev)”") }
+            return try applyLocked(theme, only: nil, recordHistory: false, install: false)
+        }
     }
 
     // MARK: - enable / disable
@@ -848,6 +882,7 @@ public final class Engine: @unchecked Sendable {
         let ctx = planContext
         var conflicts: [String] = []
         try withLock {
+            var c = try Config.loadForSaving(paths)
             var st = State.load(paths)
             for h in a.hooks(ctx) {
                 let fm = FileManager.default
@@ -876,7 +911,6 @@ public final class Engine: @unchecked Sendable {
                 st.hooks[id] = list
             }
             try st.save(paths)
-            var c = (try? Config.load(paths)) ?? config
             c.adapters[id] = true
             try saveConfig(&c)
             config = c
@@ -896,7 +930,7 @@ public final class Engine: @unchecked Sendable {
             throw UThemeError.invalid("\(a.info.name) has no style “\(style)”; choose " + a.info.styles.map(\.id).joined(separator: " or "))
         }
         try withLock {
-            var c = (try? Config.load(paths)) ?? config
+            var c = try Config.loadForSaving(paths)
             c.styles[id] = style
             try saveConfig(&c)
             config = c
@@ -924,11 +958,11 @@ public final class Engine: @unchecked Sendable {
     public func disable(_ id: String) throws -> [String] {
         let ctx = planContext
         return try withLock {
+            var c = try Config.loadForSaving(paths)
             var st = State.load(paths)
             _ = system.scratch?.drain()
             var notes = try undoAdapter(id, &st, ctx)
             try st.save(paths)
-            var c = (try? Config.load(paths)) ?? config
             c.adapters[id] = false
             try saveConfig(&c)
             config = c
@@ -978,11 +1012,19 @@ public final class Engine: @unchecked Sendable {
         st.hooks[id] = nil
         st.createdHookFiles[id] = nil
 
+        // Originals that couldn't be put back now (a read-only file, say) stay recorded, so
+        // turning it off again can finish the job.
+        var unrestored: [BaselineEntry] = []
         for e in (st.baseline[id] ?? []).reversed() {
             switch e.kind {
             case .key:
                 let url = URL(fileURLWithPath: e.target)
-                guard let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
+                guard fm.fileExists(atPath: url.path) else { continue }
+                guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+                    problems.append("\(paths.tildify(url)) can't be read; \(e.key) wasn't put back")
+                    unrestored.append(e)
+                    continue
+                }
                 let format = e.format ?? .toml
                 let current = format == .jsonc ? JSONCEdit.get(text, key: e.key) : KeyLineEdit.get(text, key: e.key)
                 // Only put the original back if the value is still the one utheme set.
@@ -1001,12 +1043,16 @@ public final class Engine: @unchecked Sendable {
                         return e.existed ? KeyLineEdit.set(t, key: e.key, rawValue: e.value ?? "\"\"")
                             : KeyLineEdit.remove(t, key: e.key)
                     }
-                } catch { problems.append("\(paths.tildify(url)): \(error)") }
+                } catch {
+                    problems.append("\(paths.tildify(url)): \(error)")
+                    unrestored.append(e)
+                }
             case .defaults:
                 if let ours = e.ours {
                     let now = system.run(["defaults", "read", e.target, e.key], timeout: 3)
                     let cur = now.ok ? now.stdout.trimmingCharacters(in: .whitespacesAndNewlines) : nil
-                    if cur != ours { problems.append("kept your own \(e.key) setting"); continue }
+                    // utheme's value can be "unset" (multicolour accent): no value reads as "".
+                    if (cur ?? "") != ours { problems.append("kept your own \(e.key) setting"); continue }
                 }
                 if e.existed, let v = e.value {
                     let flag: String
@@ -1024,7 +1070,7 @@ public final class Engine: @unchecked Sendable {
                 if e.target == "-g" { platform.postColorChange(accent: true, system) }
             }
         }
-        st.baseline[id] = nil
+        st.baseline[id] = unrestored.isEmpty ? nil : unrestored.reversed()
 
         // Files and links utheme created: removed only while they're still exactly what
         // utheme wrote. Anything you changed is kept.
@@ -1079,22 +1125,26 @@ public final class Engine: @unchecked Sendable {
     /// The config and user themes in ~/.config/utheme stay unless `removeConfig`.
     public func uninstall(removeConfig: Bool = false) throws {
         let ctx = planContext
+        var unfinished = false
         try withLock {
             var st = State.load(paths)
             let ids = Set(config.adapters.keys).union(st.hooks.keys).union(st.created.keys).union(st.baseline.keys)
             for id in ids.sorted() { try undoAdapter(id, &st, ctx) }
             reloadRestored(ids.sorted(), ctx)
+            try st.save(paths)
+            unfinished = !st.baseline.isEmpty
         }
         let fm = FileManager.default
         try? fm.removeItem(at: paths.dataDir)
         // The state dir holds the lock; clear its contents.
         for item in (try? fm.contentsOfDirectory(atPath: paths.stateDir.path)) ?? [] where item != "lock" && item != "backups" {
+            // Originals that couldn't be put back are still in there.
+            if unfinished && item == "state.json" { continue }
             try? fm.removeItem(at: paths.stateDir.appendingPathComponent(item))
         }
         if removeConfig {
             try? fm.removeItem(at: paths.configFile)
-        } else {
-            var c = (try? Config.load(paths)) ?? config
+        } else if var c = try? Config.load(paths) {
             for k in c.adapters.keys { c.adapters[k] = false }
             try? saveConfig(&c)
             config = c
@@ -1109,6 +1159,12 @@ public final class Engine: @unchecked Sendable {
         let st = state
         if Resources.root == nil {
             items.append(DoctorItem(adapter: nil, severity: .error, message: "built-in themes and adapters not found (set UTHEME_RESOURCES)", fixable: false))
+        }
+        do { _ = try Config.load(paths) } catch {
+            items.append(DoctorItem(adapter: nil, severity: .error, message: "\(paths.tildify(paths.configFile)) can't be read, so settings can't be saved: \(error)", fixable: false))
+        }
+        if State.isDamaged(paths) {
+            items.append(DoctorItem(adapter: nil, severity: .error, message: "\(paths.tildify(paths.stateFile)) is damaged, so utheme has forgotten the original values of the settings it changed; they're in the backups folder beside it", fixable: false))
         }
         for p in library.problems + adapterProblems {
             items.append(DoctorItem(adapter: nil, severity: .warning, message: p, fixable: false))

@@ -92,15 +92,21 @@ extension FileManager {
 /// Writes atomically: to a temp file beside the target, then rename. If the
 /// target is a symlink (dotfiles!), the write goes to the file it points at
 /// and the link survives.
-package func atomicWrite(_ data: Data, to url: URL) throws {
+/// `sync` waits for the disk before the rename, so a power cut can't leave an empty file.
+package func atomicWrite(_ data: Data, to url: URL, sync: Bool = false) throws {
     let fm = FileManager.default
     let target = resolvingSymlinks(url)
     try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
     let tmp = target.deletingLastPathComponent()
         .appendingPathComponent(".\(target.lastPathComponent).utheme-\(UUID().uuidString.prefix(8))")
-    try data.write(to: tmp)
-    if let attrs = try? fm.attributesOfItem(atPath: target.path), let perms = attrs[.posixPermissions] {
-        try? fm.setAttributes([.posixPermissions: perms], ofItemAtPath: tmp.path)
+    // A private file's contents are never readable by others, not even for a moment.
+    let perms = (try? fm.attributesOfItem(atPath: target.path))?[.posixPermissions]
+    do {
+        try writeNew(data, to: tmp, mode: perms == nil ? 0o666 : 0o600, sync: sync)
+        if let perms { try? fm.setAttributes([.posixPermissions: perms], ofItemAtPath: tmp.path) }
+    } catch {
+        try? fm.removeItem(at: tmp)
+        throw error
     }
     if rename(tmp.path, target.path) != 0 {
         let err = String(cString: strerror(errno))
@@ -109,8 +115,18 @@ package func atomicWrite(_ data: Data, to url: URL) throws {
     }
 }
 
-package func atomicWrite(_ string: String, to url: URL) throws {
-    try atomicWrite(Data(string.utf8), to: url)
+package func atomicWrite(_ string: String, to url: URL, sync: Bool = false) throws {
+    try atomicWrite(Data(string.utf8), to: url, sync: sync)
+}
+
+/// Writes a file that mustn't exist yet, created with `mode` (less the umask).
+func writeNew(_ data: Data, to url: URL, mode: mode_t, sync: Bool = false) throws {
+    let fd = open(url.path, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, mode)
+    guard fd >= 0 else { throw UThemeError.io("could not write \(url.path): \(String(cString: strerror(errno)))") }
+    let h = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    try h.write(contentsOf: data)
+    if sync { try h.synchronize() }
+    try h.close()
 }
 
 /// Follows a chain of symlinks (relative or absolute) to the final path,
