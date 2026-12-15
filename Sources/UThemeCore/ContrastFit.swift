@@ -247,6 +247,8 @@ public enum ContrastFit {
         out.sourceDirectory = nil
         out.files = [:]
         out.folders = []
+        // Solved here to their contrast targets; left auto, the next edit would recompute them.
+        out.autoKeys = []
         out.meta.name = twinName(d.name, light: toLight)
         out.meta.family = d.meta.family ?? d.name
         out.meta.variantOf = d.themeID

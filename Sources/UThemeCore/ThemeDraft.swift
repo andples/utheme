@@ -134,7 +134,12 @@ public struct ThemeDraft: Sendable, Equatable, Identifiable {
         originalMeta = try Theme.load(from: dir, origin: origin).meta
         meta = originalMeta
         originalAuto = Self.parseAuto(metaSource)
-        autoKeys = originalAuto
+        // A colour edited by hand in the file isn't what the core keys make it any more.
+        let computed = originalAuto.isEmpty ? [:] : AutoKeys.compute(palette)
+        autoKeys = originalAuto.filter { k in
+            guard let own = self[k], let want = computed[k] else { return true }
+            return RGB(hex: own) == RGB(hex: want)
+        }
 
         let bgDir = dir.appendingPathComponent("backgrounds")
         if let items = try? fm.contentsOfDirectory(atPath: bgDir.path) {

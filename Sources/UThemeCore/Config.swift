@@ -23,8 +23,8 @@ public enum HotkeyAction: String, Sendable, CaseIterable, Identifiable {
 
     public var id: String { rawValue }
 
-    /// ⌃⌘W / ⌃⌘N: no macOS-wide shortcut, and ⌃⌘ chords are rare in apps (the picker is ⌃⌘T,
-    /// next/previous theme ⌃⌘] / ⌃⌘[).
+    /// ⌃⌘W / ⌃⌘N: ⌃⌘ chords are rare in apps (the picker is ⌃⌘T, next/previous theme
+    /// ⌃⌘] / ⌃⌘[), but Finder uses ⌃⌘N (New Folder with Selection) and ⌃⌘T (Add to Sidebar).
     public var defaultSpec: String {
         switch self {
         case .nextWallpaper: return "ctrl+cmd+w"

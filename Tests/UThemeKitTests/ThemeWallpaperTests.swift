@@ -156,6 +156,36 @@ final class ThemeWallpaperTests: XCTestCase {
         XCTAssertEqual(sys.desktops, mine)
     }
 
+    func testNoneTakesEffectAtOnceAndBeatsTheThemesOwn() throws {
+        let sys = FakeSystem(mac: true), mine = sys.desktops
+        _ = try ThemeGenerator.save(ThemeRecipe(accent: RGB(0x80, 0x40, 0x20), name: "Photo"), paths: paths, background: try picture("sea.jpg"))
+        let e = Engine(paths: paths, system: sys)
+        try e.updateConfig { $0.adapters[ThemeWallpapers.adapterID] = true }
+        try e.apply("photo")
+        XCTAssertTrue(sys.desktops.allSatisfy { $0.hasSuffix("photo/backgrounds/sea.jpg") }, "a theme made from a picture brings it: \(sys.desktops)")
+        try e.setWallpaper("none", for: "photo")
+        XCTAssertEqual(sys.desktops, mine)
+        XCTAssertNil(try e.wallpapers(for: "photo").chosen)
+        try e.apply("photo")
+        XCTAssertEqual(sys.desktops, mine)
+        // A pick whose file was renamed falls back to the one the theme names.
+        try e.updateConfig { $0.chosenWallpapers["photo"] = "theme/old-name.jpg" }
+        XCTAssertEqual(try e.wallpapers(for: "photo").chosen?.id, "theme/sea.jpg")
+    }
+
+    func testTheSettingTurnsWallpapersOff() throws {
+        let sys = FakeSystem(mac: true), mine = sys.desktops
+        let e = Engine(paths: paths, system: sys)
+        try e.apply("nord")
+        try e.setWallpaper("generated", for: "nord")
+        XCTAssertNotEqual(sys.desktops, mine)
+        try e.updateConfig { $0.wallpaper = false }
+        try e.apply("nord")
+        XCTAssertEqual(sys.desktops, mine)
+        try e.setWallpaper("generated", for: "nord") // picking one turns it back on
+        XCTAssertNotEqual(sys.desktops, mine)
+    }
+
     // MARK: wallpapers macOS doesn't name (dynamic, aerial)
 
     func testPlaceholderDesktopPictureIsUnknown() throws {

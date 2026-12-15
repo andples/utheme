@@ -49,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.mainMenu = makeMainMenu()
         model = AppModel.shared
         model.transition = ThemeTransition.seam  // hotkey switches animate (Transition/)
+        model.commitPendingTransition = { ThemeTransition.shared.commitPending() }
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
@@ -294,8 +295,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func configChanged() {
+        // The picker's own hotkey first: a default of the others never takes one you chose.
+        registerPickerKey()
         registerActionKeys()
         arc?.configure(model.config)
+    }
+
+    private func registerPickerKey() {
         let spec = model.config.hotkey
         guard spec != hotKeySpec else { return }
         hotKeySpec = spec

@@ -7,6 +7,15 @@ MIT License, Copyright (c) David Heinemeier Hansson and contributors:
 - Sources/UThemeCore/Resources/adapters/{ghostty,kitty,alacritty,helix,btop,vscode,obsidian,claude-code}/*.tpl
 - The palette resolution rules in Sources/UThemeCore/Palette.swift (a port of omarchy-theme-color)
 
+Projects the Omarchy themes' palettes come from that aren't listed further down:
+
+- Nord (https://github.com/nordtheme/nord), MIT: Copyright (c) 2016-present Sven Greb
+- Tokyo Night (https://github.com/enkia/tokyo-night-vscode-theme), MIT: Copyright (c) 2018-present Enkia
+- Osaka Jade (https://github.com/Justikun/omarchy-osaka-jade-theme), MIT: Copyright (c) 2025 Justin Lowry
+- Last Horizon (https://github.com/HANCORE-linux/omarchy-lasthorizon-theme), MIT: Copyright (c) 2025 HANCORE
+- Solitude (https://github.com/HANCORE-linux/omarchy-solitude-theme), MIT: Copyright (c) 2026 HANCORE
+- Miasma (https://github.com/xero/miasma.nvim) and Retro 82 (https://github.com/OldJobobo/retro-82.nvim), CC0-1.0
+
 
 Bundled theme palettes
 ======================
@@ -20,7 +29,7 @@ Hand-made from upstream palettes (each project's own terminal colours):
 - Catppuccin (https://github.com/catppuccin/catppuccin), MIT: Copyright (c) 2021 Catppuccin
 - Rosé Pine (https://github.com/rose-pine/rose-pine-palette), MIT: Copyright (c) Rosé Pine
 - Tokyo Night (https://github.com/folke/tokyonight.nvim), Apache License 2.0
-  (https://www.apache.org/licenses/LICENSE-2.0), by Folke Lemaitre. The colour values in
+  (licenses/Apache-2.0.txt), by Folke Lemaitre. The colour values in
   tokyo-night-storm, tokyo-night-moon and tokyo-night-day are taken from its extras;
   tokyo-night-day uses the main background for its panel (see its utheme.toml).
 - Kanagawa (https://github.com/rebelot/kanagawa.nvim), MIT: Copyright (c) 2021 Tommaso Laurenzi

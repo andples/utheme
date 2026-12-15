@@ -108,7 +108,8 @@ README.md, and the Mac verification checklist in TESTING.md. **What to do next: 
 - Studio Simple mode (2026-11-24, branch `wallpaper-switch`): 11 core keys (background,
   foreground, accent, muted, selection, six hues); the other 15 are "auto" (`AutoKeys.compute`,
   written to colors.toml, recomputed on core edits; resolve untouched). Auto set in utheme.toml
-  `[studio] auto`. The maker uses the same rules. History snapshots don't restore the auto set yet.
+  `[studio] auto`. The maker uses the same rules. History snapshots keep the auto set
+  (2026-12-16); keys whose value in colors.toml isn't the computed one load as manual.
 
 ## Rules
 - **Never wipe or damage a user's settings (SAFETY.md).** Every write to a non-utheme file

@@ -7,6 +7,7 @@ import AppKit
 // main thread, so assume the isolation the AppKit calls need.
 MainActor.assumeIsolated {
     let app = NSApplication.shared
+    signal(SIGPIPE, SIG_IGN) // writing to a helper that just died is an error, not the end of the app
     // The Store's picture renderer (SceneThumbs.swift): a helper process the app starts
     // itself, reading jobs from stdin. Never starts the app.
     if CommandLine.arguments.contains(SceneThumbWorker.flag) {

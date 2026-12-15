@@ -27,6 +27,7 @@ final class ArcController: NSObject, NSWindowDelegate {
     /// While the hotkey's modifiers are still held from the press that opened the arc.
     private var holdMods: NSEvent.ModifierFlags?
     private var stepped = false
+    private var holdTimer: Timer?
     private var scrollAccum = 0.0
     private(set) var isOpen = false
     /// Hands the large preview to the picker (AppDelegate).
@@ -118,6 +119,13 @@ final class ArcController: NSObject, NSWindowDelegate {
         if !mods.isEmpty, NSEvent.modifierFlags.intersection([.command, .control, .option, .shift]).isSuperset(of: mods) {
             holdMods = mods
             stepped = false
+            // The release goes to the app you came from until utheme is active, so look too.
+            holdTimer = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] t in
+                MainActor.assumeIsolated {
+                    guard let self, self.isOpen, self.holdMods != nil else { t.invalidate(); return }
+                    self.modifiersAre(NSEvent.modifierFlags)
+                }
+            }
         }
     }
 
@@ -239,10 +247,13 @@ final class ArcController: NSObject, NSWindowDelegate {
     }
 
     /// ⌘-Tab style: the hotkey's modifiers let go.
-    private func flagsChanged(_ e: NSEvent) {
+    private func flagsChanged(_ e: NSEvent) { modifiersAre(e.modifierFlags) }
+
+    private func modifiersAre(_ flags: NSEvent.ModifierFlags) {
         guard isOpen, let held = holdMods else { return }
-        if !e.modifierFlags.intersection([.command, .control, .option, .shift]).isSuperset(of: held) {
+        if !flags.intersection([.command, .control, .option, .shift]).isSuperset(of: held) {
             holdMods = nil
+            holdTimer?.invalidate()
             if stepped, let t = state.focused { apply(t) }
         }
     }

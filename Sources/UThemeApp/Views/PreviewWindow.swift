@@ -77,7 +77,9 @@ final class PreviewWindowModel: ObservableObject {
         case "j": stepPage(1)
         case "1", "2", "3": withAnimation(.easeInOut(duration: 0.22)) { page = ScenePage(rawValue: Int(chars)! - 1) ?? .desktop }
         case "t": if let t = theme { app.tryTheme(t) }
-        case "L": language = language.next
+        case "L":
+            language = language.next
+            UserDefaults.standard.set(language.rawValue, forKey: PreviewLanguage.defaultsKey) // the picker reads it when it opens
         case "s": random()
         case "?": withAnimation(.easeOut(duration: 0.15)) { showHelp = true }
         case "p", "P", "q": AppDelegate.shared?.closePreviewWindow()

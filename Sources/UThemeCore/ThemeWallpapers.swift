@@ -41,6 +41,8 @@ public struct WallpaperEntry: Sendable, Equatable, Identifiable {
 public enum ThemeWallpapers {
     /// The integration that sets the desktop picture.
     public static let adapterID = "macos-wallpaper"
+    /// In `[chosen_wallpapers]`: none, for a theme that names a wallpaper of its own.
+    static let noneID = "none"
     static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "heic", "webp", "tiff", "bmp", "gif"]
 
     public static func linkedDir(_ themeID: String, paths: Paths) -> URL {
@@ -70,7 +72,11 @@ public enum ThemeWallpapers {
     /// picture alone. Built-in and imported themes don't name one, so they default to none.
     public static func chosen(for theme: Theme, paths: Paths, config: Config) -> WallpaperEntry? {
         let all = list(for: theme, paths: paths, config: config)
-        if let id = config.chosenWallpapers[theme.id] { return all.first { $0.id == id } }
+        if let id = config.chosenWallpapers[theme.id] {
+            if id == noneID { return nil }
+            // A picked file that's gone (the Studio renames pictures for order): as if unpicked.
+            if let e = all.first(where: { $0.id == id }) { return e }
+        }
         if theme.meta.wallpaper != nil, let p = theme.preferredBackground { return all.first { $0.url == p } }
         return nil
     }
@@ -211,26 +217,30 @@ extension Engine {
     /// Picking a wallpaper is the opt-in: it turns the wallpaper integration on if it was
     /// off. Other themes have none chosen, so they still leave the desktop alone.
     func choose(_ e: WallpaperEntry, for t: Theme) throws {
-        try updateConfig { $0.chosenWallpapers[t.id] = e.id }
+        try updateConfig { $0.chosenWallpapers[t.id] = e.id; $0.wallpaper = true }
         if !config.isEnabled(ThemeWallpapers.adapterID), adapter(ThemeWallpapers.adapterID) != nil {
             _ = try enable(ThemeWallpapers.adapterID, applyNow: false)
         }
         try reapplyWallpaper(t)
     }
 
-    /// Back to none for `themeID`: switching to it leaves the desktop picture as it is.
+    /// Back to none for `themeID`: your own picture comes back now if the theme is applied,
+    /// and switching to it leaves the desktop as it is.
     public func clearWallpaper(for themeID: String? = nil) throws {
         let t = try wallpaperTheme(themeID)
-        try updateConfig { $0.chosenWallpapers[t.id] = nil }
+        try updateConfig { $0.chosenWallpapers[t.id] = t.meta.wallpaper == nil ? nil : ThemeWallpapers.noneID }
+        try reapplyWallpaper(t)
     }
 
     /// Sets the chosen wallpaper of `theme` if it's the applied one and the integration is on.
     func reapplyWallpaper(_ theme: Theme) throws {
         guard state.current == theme.id, config.isEnabled(ThemeWallpapers.adapterID),
               adapter(ThemeWallpapers.adapterID) != nil else { return }
-        _ = try withLock {
+        let report = try withLock {
             try applyLocked(theme, only: [ThemeWallpapers.adapterID], recordHistory: false, install: false)
         }
+        // Someone just clicked a picture: say why the desktop didn't change.
+        if let r = report.failures.first { throw UThemeError.io(r.message ?? "couldn't set the wallpaper") }
     }
 
     /// The themes "next theme" steps through, in picker order: the installed favourites if

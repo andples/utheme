@@ -132,8 +132,11 @@ public enum ThemeGenerator {
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         let f = files(r, id: final)
         try atomicWrite(f.colors, to: dir.appendingPathComponent("colors.toml"))
-        try atomicWrite(f.meta, to: dir.appendingPathComponent("utheme.toml"))
-        if let background, fm.fileExists(atPath: background.path) {
+        let picture = background.flatMap { fm.fileExists(atPath: $0.path) ? $0.lastPathComponent : nil }
+        // Named, so the theme brings it (ThemeWallpapers.chosen).
+        let macos = picture.map { "\n[macos]\nwallpaper = \(TOML.quote("backgrounds/" + $0))\n" } ?? ""
+        try atomicWrite(f.meta + macos, to: dir.appendingPathComponent("utheme.toml"))
+        if let background, picture != nil {
             // The picture the colours came from becomes the theme's background.
             let bg = dir.appendingPathComponent("backgrounds")
             try fm.createDirectory(at: bg, withIntermediateDirectories: true)

@@ -104,4 +104,34 @@ final class AutoKeysTests: XCTestCase {
         XCTAssertFalse(all.autoKeys.contains("background"), "core keys are never auto")
         XCTAssertEqual(all["orange"], AutoKeys.compute(all.palette)["orange"])
     }
+
+    /// A colour edited in the file, a light/dark twin and a history snapshot keep their
+    /// values when the next edit recomputes the auto keys.
+    func testRecomputeLeavesValuesThatArentAuto() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("utheme-auto-\(UUID().uuidString.prefix(6))")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let paths = Paths(home: home)
+        let id = try ThemeGenerator.save(ThemeRecipe(accent: RGB(0x7a, 0xa2, 0xf7), name: "Mine"), paths: paths)
+        let dir = paths.userThemesDir.appendingPathComponent(id), file = dir.appendingPathComponent("colors.toml")
+        var d = try ThemeDraft(directory: dir)
+        XCTAssertEqual(d.autoKeys, Set(AutoKeys.autoable), "as made, everything is auto")
+        let text = try String(contentsOf: file, encoding: .utf8)
+        try text.replacingOccurrences(of: "orange = \"\(d["orange"]!)\"", with: "orange = \"#123456\"").write(to: file, atomically: true, encoding: .utf8)
+        d = try ThemeDraft(directory: dir)
+        d.recomputeAuto()
+        XCTAssertEqual(d["orange"], "#123456")
+
+        var twin = ContrastFit.twin(of: d, targets: ContrastTargets(metric: .wcag))
+        let shown = twin.raw
+        twin.recomputeAuto()
+        XCTAssertEqual(twin.raw, shown)
+
+        var h = DraftHistory()
+        h.record(d, label: "Opened")
+        d.makeAuto(AutoKeys.autoable)
+        XCTAssertNotEqual(d["orange"], "#123456")
+        DraftHistory.restore(h.items[0], into: &d)
+        d.recomputeAuto()
+        XCTAssertEqual(d["orange"], "#123456")
+    }
 }

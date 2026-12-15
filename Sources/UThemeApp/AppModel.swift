@@ -62,6 +62,13 @@ final class AppModel: ObservableObject {
     /// exactly once (typically when its cover is fully drawn) to make the switch. Nil: the
     /// switch commits at once. Called on the main actor. See AppModel+Wallpapers.swift.
     var transition: ((_ fromWallpaper: URL?, _ toWallpaper: URL?, _ theme: Theme, _ commit: @escaping () -> Void) -> Void)?
+    /// Makes a switch still waiting for its animation now, so a second press of "next"
+    /// steps on from it instead of to the same theme again.
+    var commitPendingTransition: (() -> Void)?
+    /// For `wallpaperChanged`: the last picture of the user's own, and whether utheme's
+    /// covered it since.
+    private var lastOwnPicture: String?
+    private var uthemePictureShown = false
     /// Bumped whenever a theme's wallpapers change, so wallpaper strips reload.
     @Published var wallpaperRevision = 0
     private var messageTimer: Timer?
@@ -277,6 +284,7 @@ final class AppModel: ObservableObject {
 
     /// Next (1) or previous (-1) theme: around the installed favourites, else every installed theme.
     func next(_ step: Int) {
+        commitPendingTransition?()
         work({ e in e.cycleTarget(step) }) { [weak self] r in
             guard let self, case .success(let t?) = r else { return }
             // Animated unless auto mode only saves the pick for later.
@@ -453,13 +461,21 @@ final class AppModel: ObservableObject {
         guard config.followWallpaper else { return }
         let mode: ThemeRecipe.Mode? = config.auto ? (Self.systemIsDark ? .dark : .light) : nil
         let current = currentID
+        let picture = WallpaperTheme.fingerprint(image: url, mode: nil)
+        // utheme put this one back itself (a theme with no wallpaper picked): not a change.
+        let restored = !force && uthemePictureShown && picture == lastOwnPicture
         work({ e -> Bool? in
             if WallpaperTheme.isUthemeImage(url, paths: e.paths, library: e.library) { return nil }
+            if restored { return false }
             let pixels = Thumbnails.pixels(url)
             let changed = try e.makeWallpaperTheme(image: url, pixels: pixels, mode: mode, force: force)
             return changed || current != WallpaperTheme.themeID
         }) { [weak self] r in
             guard let self else { return }
+            switch r {
+            case .success(nil): self.uthemePictureShown = true
+            default: (self.lastOwnPicture, self.uthemePictureShown) = (picture, false)
+            }
             switch r {
             case .success(true?):
                 self.reload()

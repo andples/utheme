@@ -63,7 +63,9 @@ final class PickerState: ObservableObject {
         selection = target
         clearHover()
         // Its own window (Dock, ⌘-Tab), not the floating picker panel.
-        let order = navigable.filter { model.theme($0) != nil }
+        var order = navigable.filter { model.theme($0) != nil }
+        // In a closed folder, or filtered out: walk every installed theme instead.
+        if !order.contains(target) { order = model.installedThemes.map(\.id) }
         AppDelegate.shared?.showPreviewWindow(themeID: target, order: order, language: previewLanguage)
     }
 

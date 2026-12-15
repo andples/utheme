@@ -26,10 +26,13 @@ shown as "Diagonal gradient" etc. An edited theme gets a new file (macOS caches 
 
 Stored in config.toml, `[chosen_wallpapers]`: theme id → entry id. **Default: none** (owner,
 2026-11-26): a theme brings no wallpaper unless one was picked for it, or its own utheme.toml
-names one (`[macos] wallpaper`; the Studio names the first picture you add). No built-in or
+names one (`[macos] wallpaper`; the Studio names the first picture you add, the maker the
+picture the colours came from). No built-in or
 imported theme names one. With none, switching puts the person's own picture back if utheme
 had changed it, else leaves the desktop alone. The strip's "None" tile and
-`utheme wallpaper set none` go back to none. Picking, linking or generating a picture chooses
+`utheme wallpaper set none` go back to none, at once for the applied theme (stored as
+`"none"` only for a theme that names a wallpaper of its own). With `wallpaper = false`
+(Settings → Use the theme's background) no theme sets one. Picking, linking or generating a picture chooses
 it, and turns the wallpaper integration on if it was off (picking is the opt-in). Choosing, linking or
 removing the chosen picture of the applied theme re-applies just the wallpaper
 (`apply(only: ["macos-wallpaper"])`, no history, no install).
@@ -64,8 +67,8 @@ General). Adding one is a case in `HotkeyAction` plus its action in `AppDelegate
 | `next_wallpaper` | ⌃⌘W | the current theme's next wallpaper |
 | `next_theme_wallpaper` | ⌃⌘N | the next theme in the rotation (installed favourites if two or more, else installed themes, `Engine.rotation`), with its chosen wallpaper |
 
-The picker stays on ⌃⌘T, next/previous theme on ⌃⌘] / ⌃⌘[. Neither default is a macOS
-shortcut; ⌃⌘ chords are rare in apps.
+The picker stays on ⌃⌘T, next/previous theme on ⌃⌘] / ⌃⌘[. ⌃⌘ chords are rare in
+apps, but Finder has two of these: ⌃⌘N (New Folder with Selection) and ⌃⌘T (Add to Sidebar).
 
 Both hotkeys go through `AppModel.transition` (from picture, to picture, theme, commit), the
 seam a full-screen transition plugs into; with none plugged in they commit at once.

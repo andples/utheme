@@ -83,6 +83,7 @@ extension AppModel {
 
     /// The "Next wallpaper" hotkey: the current theme's next wallpaper, through `transition`.
     func nextWallpaperByHotkey() {
+        commitPendingTransition?()
         work({ e -> (Theme, URL?, WallpaperEntry, URL?)? in
             let (t, list, chosen) = try e.wallpapers()
             guard !list.isEmpty else { return nil }
@@ -104,6 +105,7 @@ extension AppModel {
     /// The "Next theme + wallpaper" hotkey: the next theme in the rotation (favourites if
     /// two or more, else installed), with its chosen wallpaper, through `transition`.
     func nextThemeByHotkey() {
+        commitPendingTransition?()
         work({ e -> (Theme, URL?, URL?)? in
             guard let target = e.cycleTarget(1) else { return nil }
             func file(_ t: Theme?) -> URL? {
@@ -113,6 +115,8 @@ extension AppModel {
             return (target, file(e.currentTheme), file(target))
         }) { [weak self] r in
             guard let self, case .success(let (t, from, to)?) = r else { return }
+            // Auto mode only saves a pick for the other appearance: nothing to animate.
+            if self.config.auto && t.isLight == Self.systemIsDark { self.apply(t); return }
             self.viaTransition(from, to, t) { self.apply(t) }
         }
     }

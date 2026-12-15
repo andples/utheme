@@ -55,7 +55,10 @@ extension AppDelegate {
         case .recipe(let r, let bg):
             recipe = r
             draft = ThemeDraft(recipe: r)
-            if let bg { draft.backgrounds = [bg] }
+            if let bg {
+                draft.backgrounds = [bg]
+                draft.setPreferredBackground(bg)
+            }
         case .draft(let d):
             if let s = studio, s.draft.id == d.id { return frontStudio() }
             draft = d

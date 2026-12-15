@@ -18,6 +18,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN/UThemeApp" "$APP/Contents/MacOS/utheme-app"
 cp "$BIN/utheme" "$APP/Contents/MacOS/utheme"
 cp -R "$BIN/utheme_UThemeCore.bundle" "$APP/Contents/Resources/"
+# The bundled themes' licences ask for their notices in every copy.
+cp NOTICE CREDITS.md licenses/Apache-2.0.txt "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

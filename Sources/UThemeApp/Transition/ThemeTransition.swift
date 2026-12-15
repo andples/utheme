@@ -58,6 +58,14 @@ final class ThemeTransition {
 
     var isPlaying: Bool { run != nil }
 
+    /// Makes the switch that's waiting for its moment in the animation, if one is.
+    func commitPending() {
+        guard var r = run, !r.committed else { return }
+        r.committed = true
+        run = r
+        r.commit()
+    }
+
     /// Plays the transition from the picture `from` to `to` (nil: `theme`'s gradient, or the
     /// current theme's for `from`), calling `commit` (the real switch) as the wipe starts.
     /// A new call while one plays commits the old one at once and carries on from the

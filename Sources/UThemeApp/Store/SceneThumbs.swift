@@ -435,7 +435,7 @@ final class SceneThumbs {
 
         func send(_ key: String, _ request: String) {
             job = key
-            input.fileHandleForWriting.write(Data("\(key)\t\(request)\n".utf8))
+            try? input.fileHandleForWriting.write(contentsOf: Data("\(key)\t\(request)\n".utf8)) // dead: workerDied follows
         }
 
         func received(_ line: String) {

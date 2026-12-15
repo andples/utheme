@@ -176,6 +176,8 @@ public struct DraftHistory: Codable, Sendable, Equatable {
         public var name: String?
         /// The values as saved to the library at that moment.
         public var saved: Bool
+        /// Which keys were auto (Simple mode); missing in strips from before it was kept.
+        public var auto: [String]?
 
         public var raw: [String: String] { Dictionary(colors.map { ($0.key, $0.value) }, uniquingKeysWith: { _, b in b }) }
         public var palette: Palette { Palette.resolve(raw: raw, lightModeFile: lightModeFile) }
@@ -209,12 +211,12 @@ public struct DraftHistory: Codable, Sendable, Equatable {
             return true
         }
         let item = Item(id: nextID, date: date, label: label, colors: d.colors, locked: d.locked.sorted(),
-                        lightModeFile: d.lightModeFile, name: d.meta.name, saved: saved)
+                        lightModeFile: d.lightModeFile, name: d.meta.name, saved: saved, auto: d.autoKeys.sorted())
         nextID += 1
         if let last = items.last, items.count > 1, !last.saved, !saved, last.label == label,
            date.timeIntervalSince(last.date) < Self.coalesce {
             items[items.count - 1] = Item(id: last.id, date: date, label: label, colors: item.colors, locked: item.locked,
-                                          lightModeFile: item.lightModeFile, name: item.name, saved: false)
+                                          lightModeFile: item.lightModeFile, name: item.name, saved: false, auto: item.auto)
             return true
         }
         items.append(item)
@@ -243,6 +245,12 @@ public struct DraftHistory: Codable, Sendable, Equatable {
         d.locked = Set(item.locked)
         d.lightModeFile = item.lightModeFile
         d.meta.name = item.name
+        // Auto keys as they were then, or the next recompute would undo the restore.
+        let computed = AutoKeys.compute(d.palette)
+        d.autoKeys = (item.auto.map(Set.init) ?? d.autoKeys).filter { k in
+            guard let own = d[k], let want = computed[k] else { return true }
+            return RGB(hex: own) == RGB(hex: want)
+        }
     }
 
     public func write(to dir: URL) throws {

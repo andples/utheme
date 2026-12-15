@@ -22,9 +22,10 @@ final class AppLook: ObservableObject {
 
     /// Take on `look` now (called at the commit).
     func hold(_ look: SystemLook) {
+        // Nothing to hold (a wallpaper-only change): leave a release in progress running.
+        guard !look.isEmpty else { return }
         releaseTimer?.invalidate()
         releaseTimer = nil
-        guard !look.isEmpty else { return }
         held = look
         if let dark = look.dark {
             let want = NSAppearance(named: dark ? .darkAqua : .aqua)

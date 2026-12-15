@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import Combine
 import SwiftUI
 import UThemeKit
 
@@ -27,7 +28,23 @@ final class ArcState: ObservableObject {
 
     static let spring = Animation.spring(response: 0.34, dampingFraction: 0.84)
 
-    init(model: AppModel) { self.model = model }
+    private var cancellables = Set<AnyCancellable>()
+
+    init(model: AppModel) {
+        self.model = model
+        // The stars and "Current" come from the model, which the view doesn't observe.
+        model.$config.map(\.favorites).removeDuplicates().dropFirst().receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.favouritesChanged() }.store(in: &cancellables)
+        model.$currentID.removeDuplicates().dropFirst().receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
+    }
+
+    /// The star is redrawn; the Favourites list loses (or gains) the theme. All keeps its
+    /// order until it's opened again, so nothing jumps under you.
+    private func favouritesChanged() {
+        objectWillChange.send()
+        if mode == .favourites { withAnimation(Self.spring) { rebuild(keep: focused?.id) } }
+    }
 
     /// Installed themes in the picker's order (folders, then the rest), favourites first.
     func rebuild(keep id: String? = nil) {

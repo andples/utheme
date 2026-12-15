@@ -76,9 +76,10 @@ final class ReleaseReviewTests: XCTestCase {
         try e.apply("nord")
         try e.enable("helix")
         XCTAssertNotEqual(read(".config/helix/config.toml"), "theme = \"mine\"\n")
-        try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: file.path)
+        let themed = try Data(contentsOf: file)
+        try (themed + Data([0xFF])).write(to: file) // not UTF-8 for now, so it's refused
         XCTAssertFalse(try e.disable("helix").isEmpty)
-        try fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        try themed.write(to: file)
         try e.disable("helix")
         XCTAssertEqual(read(".config/helix/config.toml"), "theme = \"mine\"\n")
     }

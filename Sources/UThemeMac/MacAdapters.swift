@@ -91,7 +91,8 @@ struct WallpaperAdapter: Adapter {
     func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan {
         var p = AdapterPlan()
         // The theme's chosen wallpaper (ThemeWallpapers: own, linked or generated).
-        let chosen = ThemeWallpapers.chosen(for: theme, paths: ctx.paths, config: ctx.config)
+        // `wallpaper = false` (Settings → Use the theme's background) means never.
+        let chosen = ctx.config.wallpaper ? ThemeWallpapers.chosen(for: theme, paths: ctx.paths, config: ctx.config) : nil
         // Said in the change itself, so the preview before enabling shows it too.
         let lossy = chosen != nil && Self.cantRestore(ctx.paths, ctx.system)
         let warning = lossy ? " (\(DesktopPicture.cantRestoreMessage))" : ""
@@ -205,12 +206,12 @@ struct WallpaperAdapter: Adapter {
     /// keeps the one it has, never a stand-in.
     static func restore(_ paths: Paths, _ sys: SystemRunner) -> String? {
         guard let saved = saved(paths) else { return nil }
+        // Can't see the desktops (System Events busy or not allowed): keep the record for next time.
+        guard let now = desktops(sys) else { return "couldn't read the desktops, so your own wallpaper wasn't put back yet" }
         var lost = false
-        if let now = desktops(sys) {
-            for (i, current) in now.enumerated() where current == saved.ours {
-                if let original = DesktopPicture.known(saved.original[safe: i] ?? saved.original.first) { setDesktop(i, to: original, sys) }
-                else { lost = true }
-            }
+        for (i, current) in now.enumerated() where current == saved.ours {
+            if let original = DesktopPicture.known(saved.original[safe: i] ?? saved.original.first) { setDesktop(i, to: original, sys) }
+            else { lost = true }
         }
         try? FileManager.default.removeItem(at: savedURL(paths))
         return lost ? "couldn't put back the wallpaper you had before utheme: it was dynamic (or otherwise not a picture file); choose it again in System Settings → Wallpaper" : nil
