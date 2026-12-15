@@ -28,9 +28,17 @@ extension AppModel {
 
     /// Runs a wallpaper change on the worker, then refreshes strips and settings.
     private func wallpaperJob(_ job: @escaping @Sendable (Engine) throws -> Void) {
-        work({ e in try job(e) }) { [weak self] r in
+        work({ e -> String? in
+            let had = e.adapter(ThemeWallpapers.adapterID)?.warnings(e.planContext) ?? []
+            try job(e)
+            // The first change over a wallpaper utheme can't put back: say so once.
+            return had.isEmpty ? e.adapter(ThemeWallpapers.adapterID)?.warnings(e.planContext).first : nil
+        }) { [weak self] r in
             guard let self else { return }
-            if case .failure(let err) = r { self.flash("\(err)") }
+            switch r {
+            case .success(let warning): if let warning { self.flash("Wallpaper set. Note: " + warning + ".") }
+            case .failure(let err): self.flash("\(err)")
+            }
             self.wallpaperRevision += 1
             self.refreshStatuses()
         }
@@ -115,7 +123,7 @@ extension AppModel {
     /// with none picked, the same desktop picture (it won't change).
     private func viaTransition(_ from: URL?, _ to: URL?, _ theme: Theme, _ commit: @escaping () -> Void) {
         let on = config.isEnabled(ThemeWallpapers.adapterID)
-        let desk = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
+        let desk = WallpaperWatcher.currentURL()
         if let transition { transition(desk ?? from, (on ? to : nil) ?? desk, theme, commit) } else { commit() }
     }
 }

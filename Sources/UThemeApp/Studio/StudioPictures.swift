@@ -84,9 +84,8 @@ struct StudioPicturesPanel: View {
     }
 
     private func addDesktopPicture() {
-        guard let screen = NSScreen.main, let url = NSWorkspace.shared.desktopImageURL(for: screen),
-              ThemeDraft.isImage(url) else {
-            studio.app.flash("Couldn't read the desktop picture")
+        guard let url = WallpaperWatcher.currentURL(), ThemeDraft.isImage(url) else {
+            studio.app.flash("Couldn't read the desktop picture: \(DesktopPicture.unknownMessage).")
             return
         }
         studio.addPictures([url])

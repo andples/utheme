@@ -155,4 +155,45 @@ final class ThemeWallpaperTests: XCTestCase {
         try e.apply("nord")
         XCTAssertEqual(sys.desktops, mine)
     }
+
+    // MARK: wallpapers macOS doesn't name (dynamic, aerial)
+
+    func testPlaceholderDesktopPictureIsUnknown() throws {
+        let real = try picture("DefaultAerial.heic")
+        let link = home.appendingPathComponent("DefaultDesktop.heic"), other = home.appendingPathComponent("alias.heic")
+        try fm.createSymbolicLink(at: link, withDestinationURL: real)
+        try fm.createSymbolicLink(at: other, withDestinationURL: link)
+        let mine = try picture("mine.heic")
+        for p in [link, real, other] { XCTAssertNil(DesktopPicture.known(p.path, placeholder: link.path), p.path) }
+        XCTAssertEqual(DesktopPicture.known(mine.path, placeholder: link.path), mine.path)
+        XCTAssertNil(DesktopPicture.known(DesktopPicture.placeholder))
+        for s in [nil, "", "missing value"] as [String?] { XCTAssertNil(DesktopPicture.known(s)) }
+    }
+
+    /// An animated wallpaper can't be saved: utheme says so before and after, and turning it
+    /// off never sets macOS's stand-in picture (or "missing value") as if it were the user's.
+    func testDynamicWallpaperIsNeverRestoredAsThePlaceholder() throws {
+        for unknown in ["missing value", DesktopPicture.placeholder] {
+            let sys = FakeSystem(mac: true)
+            sys.desktops = [unknown, "/Users/me/Pictures/mine.jpg"]
+            let e = Engine(paths: paths, system: sys)
+            try e.apply("nord")
+            try e.updateConfig { $0.chosenWallpapers["nord"] = "generated"; $0.adapters[ThemeWallpapers.adapterID] = true }
+            let plan = try e.apply("nord", dryRun: true).preview.flatMap(\.changes)
+            XCTAssertTrue(plan.contains { $0.contains("can't put it back") }, "\(plan)")
+            let r = try e.apply("nord")
+            XCTAssertTrue(r.results.flatMap(\.notes).contains(DesktopPicture.cantRestoreMessage))
+            XCTAssertTrue(e.doctor().contains { $0.adapter == ThemeWallpapers.adapterID && $0.message.contains("dynamic") })
+
+            let ours = sys.desktops[0]
+            let notes = try e.disable(ThemeWallpapers.adapterID)
+            XCTAssertTrue(notes.contains { $0.contains("couldn't put back the wallpaper") }, "\(notes)")
+            XCTAssertEqual(sys.desktops, [ours, "/Users/me/Pictures/mine.jpg"], "the known one is back, the other left as it is")
+            // utheme's own picture, still showing, isn't mistaken for the user's next time.
+            try e.setWallpaper("generated", for: "nord")
+            XCTAssertTrue(e.doctor().contains { $0.adapter == ThemeWallpapers.adapterID && $0.message.contains("dynamic") })
+            try e.disable(ThemeWallpapers.adapterID)
+            try? fm.removeItem(at: paths.stateDir)
+        }
+    }
 }

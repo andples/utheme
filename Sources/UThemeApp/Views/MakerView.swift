@@ -251,7 +251,10 @@ struct MakerView: View {
     }
 
     private func useWallpaper() {
-        guard let screen = NSScreen.main, let url = NSWorkspace.shared.desktopImageURL(for: screen) else { return }
+        guard let url = WallpaperWatcher.currentURL() else {
+            model.flash("No wallpaper to use: \(DesktopPicture.unknownMessage).")
+            return
+        }
         fromImage(url)
     }
 

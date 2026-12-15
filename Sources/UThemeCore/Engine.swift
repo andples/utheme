@@ -1058,7 +1058,7 @@ public final class Engine: @unchecked Sendable {
             removeIfEmpty(URL(fileURLWithPath: path))
         }
         st.createdDirs[id] = nil
-        adapter(id)?.cleanup(ctx)
+        problems += adapter(id)?.cleanup(ctx) ?? []
         st.results.removeAll { $0.id == id }
         if !problems.isEmpty { log("disable \(id): " + problems.joined(separator: "; ")) }
         return problems
@@ -1127,6 +1127,9 @@ public final class Engine: @unchecked Sendable {
             if !s.installed {
                 items.append(DoctorItem(adapter: s.id, severity: .warning, message: "\(s.info.name) is enabled but not installed", fixable: false))
                 continue
+            }
+            for w in adapter(s.id)?.warnings(planContext) ?? [] {
+                items.append(DoctorItem(adapter: s.id, severity: .warning, message: w, fixable: false))
             }
             for h in s.hooks where !h.present {
                 items.append(DoctorItem(adapter: s.id, severity: .error, message: "hook missing from \(h.file)", fixable: true))

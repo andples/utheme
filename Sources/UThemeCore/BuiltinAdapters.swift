@@ -161,8 +161,9 @@ struct VSCodeAdapter: Adapter {
         return nil
     }
 
-    func cleanup(_ ctx: PlanContext) {
+    func cleanup(_ ctx: PlanContext) -> [String] {
         Self.unregister(base: ctx.paths.expand(extensions), backups: backupsDir(ctx))
+        return []
     }
 
     static func unregister(base: URL, backups: URL) {

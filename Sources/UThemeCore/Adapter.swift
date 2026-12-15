@@ -259,7 +259,10 @@ public protocol Adapter: Sendable {
     /// The work for one theme switch. Must not have side effects.
     func plan(_ theme: Theme, _ ctx: PlanContext) throws -> AdapterPlan
     /// Extra undo work when disabled, beyond the hooks, files and keys the engine tracks.
-    func cleanup(_ ctx: PlanContext)
+    /// Returns anything it couldn't put back, for the user.
+    func cleanup(_ ctx: PlanContext) -> [String]
+    /// Things `utheme doctor` should say while the integration is on.
+    func warnings(_ ctx: PlanContext) -> [String]
     /// The template text this adapter renders colours from, by template name, for the
     /// Studio's "used by" (`TemplateKeys`). Adapters that set colours in Swift return none.
     func colorSources(_ templates: TemplateStore) -> [String: String]
@@ -267,7 +270,8 @@ public protocol Adapter: Sendable {
 
 extension Adapter {
     public func hooks(_ ctx: PlanContext) -> [Hook] { [] }
-    public func cleanup(_ ctx: PlanContext) {}
+    public func cleanup(_ ctx: PlanContext) -> [String] { [] }
+    public func warnings(_ ctx: PlanContext) -> [String] { [] }
     public func colorSources(_ templates: TemplateStore) -> [String: String] { [:] }
 }
 

@@ -428,7 +428,12 @@ final class AppModel: ObservableObject {
     /// Starts or stops watching the desktop picture to match `config.followWallpaper`.
     func syncWallpaperFollowing() {
         if config.followWallpaper {
-            if !wallpaperWatcher.isRunning { wallpaperWatcher.start(fireNow: true) }
+            if !wallpaperWatcher.isRunning {
+                wallpaperWatcher.start(fireNow: true)
+                if WallpaperWatcher.currentURL() == nil {
+                    flash("Nothing to follow yet: macOS only names the desktop picture when it's a picture file, not a dynamic, aerial or colour wallpaper.")
+                }
+            }
         } else {
             wallpaperWatcher.stop()
         }
@@ -461,7 +466,7 @@ final class AppModel: ObservableObject {
     /// The maker's "Use My Wallpaper" and the menu: make the theme from the current picture
     /// now and apply it, whether or not following is on.
     func themeFromWallpaperNow() {
-        guard let url = WallpaperWatcher.currentURL() else { flash("Couldn't find the desktop picture"); return }
+        guard let url = WallpaperWatcher.currentURL() else { flash("No wallpaper to use: \(DesktopPicture.unknownMessage)."); return }
         let mode: ThemeRecipe.Mode? = config.auto ? (Self.systemIsDark ? .dark : .light) : nil
         work({ e in
             try e.makeWallpaperTheme(image: url, pixels: Thumbnails.pixels(url), mode: mode, force: true)

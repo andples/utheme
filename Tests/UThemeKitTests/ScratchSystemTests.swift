@@ -92,7 +92,7 @@ final class ScratchSystemTests: XCTestCase {
         XCTAssertEqual(scratch.run(["defaults", "read", "-g", "AppleAccentColor"]).stdout, "3\n")
         XCTAssertFalse(scratch.run(["defaults", "read", "-g", "AppleHighlightColor"]).ok)
         XCTAssertTrue(MacSystem.isDarkMode(scratch), (try? String(contentsOf: scratch.store.file, encoding: .utf8)) ?? "")
-        XCTAssertEqual(scratch.store.desktops, ["(scratch desktop)"])
+        XCTAssertEqual(scratch.store.desktops, ["/scratch/desktop.png"])
     }
 
     func testFakesLastAcrossRuns() {

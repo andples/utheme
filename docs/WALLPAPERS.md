@@ -38,6 +38,17 @@ Engine: `wallpapers(for:)`, `linkWallpaper(_:to:)`, `generateWallpaper(_:for:)`,
 `unlinkWallpaper(_:from:)`, `setWallpaper(_:for:)`, `nextWallpaper(_ step:)` (current theme,
 wraps). Names accept the id, the file name, the display name or a 1-based number.
 
+## Wallpapers macOS doesn't name
+
+For a dynamic wallpaper (aerials, the Sonoma-style landscapes, plain colours) there is no
+picture file: `NSWorkspace.desktopImageURL` returns the stand-in
+`/System/Library/CoreServices/DefaultDesktop.heic` and System Events says "missing value".
+`DesktopPicture.known` turns both into nil, and every reader goes through it: the switch
+transition draws the themes' gradients, and "use my wallpaper" says it has nothing to read.
+The wallpaper integration can't save such a wallpaper, so it can't put it back either. It
+says so in the preview, the switch's notes and `utheme doctor`, and on disable leaves the
+desktop as it is, to be chosen again in System Settings → Wallpaper.
+
 ## Follow my wallpaper
 
 Linked pictures live under `~/.config/utheme`, so `WallpaperTheme.isUthemeImage` treats them

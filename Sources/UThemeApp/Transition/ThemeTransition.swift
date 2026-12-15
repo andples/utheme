@@ -196,14 +196,15 @@ final class ThemeTransition {
     // MARK: hooking up and previewing
 
     /// The pictures before and after switching to `theme`, as macOS will show them: the
-    /// current desktop picture, then the theme's background if the wallpaper integration is
-    /// on (nil: the generated gradient), else the same picture.
+    /// current desktop picture, then the one picked for the theme if the wallpaper integration
+    /// is on, else the same picture (it won't change). Nil (macOS doesn't name the picture,
+    /// e.g. a dynamic wallpaper): `play` draws the theme's gradient.
     static func wallpapers(for theme: Theme, model: AppModel) -> (from: URL?, to: URL?) {
         let from = WallpaperWatcher.currentURL()
         let on = model.config.wallpaper && model.statuses.contains { $0.id == "macos-wallpaper" && $0.enabled }
-        guard on else { return (from, from) }
-        if let bg = theme.preferredBackground { return (from, bg) }
-        return (from, model.config.generatedWallpaper ? nil : from)
+        let paths = model.engine.paths
+        guard on, let chosen = ThemeWallpapers.chosen(for: theme, paths: paths, config: model.config) else { return (from, from) }
+        return (from, (try? ThemeWallpapers.file(for: chosen, theme: theme, paths: paths)) ?? nil)
     }
 
     /// Settings → Preview: plays to the next theme without switching.

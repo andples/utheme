@@ -439,7 +439,9 @@ func run() throws -> Int32 {
         if a.has("from-wallpaper") {
             #if canImport(AppKit)
             guard let screen = NSScreen.main ?? NSScreen.screens.first,
-                  let url = NSWorkspace.shared.desktopImageURL(for: screen) else { throw CLIError("couldn't find the desktop picture") }
+                  let url = DesktopPicture.known(NSWorkspace.shared.desktopImageURL(for: screen)) else {
+                throw CLIError("no wallpaper to use: \(DesktopPicture.unknownMessage) (--from-image PATH)")
+            }
             if WallpaperTheme.isUthemeImage(url, paths: engine.paths, library: engine.library) {
                 print(dim("note: the desktop picture is a theme's background (utheme set it); using it anyway"))
             }
@@ -678,6 +680,7 @@ func wallpaperCommand(_ e: Engine, _ a: Args) throws -> Int32 {
         let id = t ?? e.state.current
         let now = id == e.state.current && e.config.isEnabled(ThemeWallpapers.adapterID)
         print("\(statusMark(.ok)) \(entry.name)" + dim(now ? "  (set as the wallpaper)" : "  (chosen for \(id ?? "?"))"))
+        for w in e.adapter(ThemeWallpapers.adapterID)?.warnings(e.planContext) ?? [] where now { print(paint("! ", "33") + w) }
     }
     switch sub {
     case "list", "ls":

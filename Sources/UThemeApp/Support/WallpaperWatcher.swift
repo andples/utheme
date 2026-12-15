@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import UThemeKit
 
 /// Notices when the desktop picture changes, cheaply. macOS has no public notification
 /// for it, so this listens for the moments it usually changes (System Settings writing
@@ -89,9 +90,10 @@ final class WallpaperWatcher {
         onChange(url)
     }
 
+    /// The picture on the main screen; nil when macOS doesn't say (`DesktopPicture`).
     static func currentURL() -> URL? {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return nil }
-        return NSWorkspace.shared.desktopImageURL(for: screen)
+        return DesktopPicture.known(NSWorkspace.shared.desktopImageURL(for: screen))
     }
 
     private static func key(_ url: URL?) -> String? {

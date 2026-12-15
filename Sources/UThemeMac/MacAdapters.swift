@@ -39,15 +39,16 @@ struct AppearanceAdapter: Adapter {
     static func savedURL(_ paths: Paths) -> URL { paths.stateDir.appendingPathComponent("appearance-original") }
 
     /// Puts the user's light/dark back, unless they've switched it themselves since.
-    func cleanup(_ ctx: PlanContext) {
+    func cleanup(_ ctx: PlanContext) -> [String] {
         let file = Self.savedURL(ctx.paths)
-        guard let original = try? String(contentsOf: file, encoding: .utf8) else { return }
+        guard let original = try? String(contentsOf: file, encoding: .utf8) else { return [] }
         try? FileManager.default.removeItem(at: file)
         let ours = State.load(ctx.paths).current.flatMap { ThemeLibrary.load(paths: ctx.paths, config: ctx.config).theme($0) }
             .map { ($0.meta.appearance ?? $0.palette.mode) != "light" }
         let now = MacSystem.isDarkMode(ctx.system)
-        if let ours, now != ours { return } // changed by the user since: keep it
+        if let ours, now != ours { return [] } // changed by the user since: keep it
         if now != (original == "dark") { _ = MacSystem.setDarkMode(original == "dark", ctx.system) }
+        return []
     }
 }
 
@@ -91,13 +92,17 @@ struct WallpaperAdapter: Adapter {
         var p = AdapterPlan()
         // The theme's chosen wallpaper (ThemeWallpapers: own, linked or generated).
         let chosen = ThemeWallpapers.chosen(for: theme, paths: ctx.paths, config: ctx.config)
+        // Said in the change itself, so the preview before enabling shows it too.
+        let lossy = chosen != nil && Self.cantRestore(ctx.paths, ctx.system)
+        let warning = lossy ? " (\(DesktopPicture.cantRestoreMessage))" : ""
+        if lossy { p.notes.append(DesktopPicture.cantRestoreMessage) }
         if let bg = chosen?.url {
-            p.changes.append(.custom(name: "set wallpaper to \(bg.lastPathComponent)") { actx in
+            p.changes.append(.custom(name: "set wallpaper to \(bg.lastPathComponent)\(warning)") { actx in
                 Self.set(bg, actx)
             })
         } else if chosen?.kind == .generated {
             let dir = ctx.paths.wallpapersDir
-            p.changes.append(.custom(name: "set wallpaper to a generated gradient") { actx in
+            p.changes.append(.custom(name: "set wallpaper to a generated gradient\(warning)") { actx in
                 do {
                     return Self.set(try WallpaperGenerator.file(for: actx.theme, in: dir), actx)
                 } catch {
@@ -108,7 +113,6 @@ struct WallpaperAdapter: Adapter {
             // None picked: the person's own wallpaper. utheme changed it earlier, so put theirs back.
             p.changes.append(.custom(name: "put your own wallpaper back") { actx in
                 Self.restore(actx.paths, actx.system)
-                return nil
             })
         } else {
             p.notes.append("no wallpaper picked for this theme; the desktop picture is left alone")
@@ -116,7 +120,8 @@ struct WallpaperAdapter: Adapter {
         return p
     }
 
-    /// The pictures before utheme's first change (one per desktop), and the one it last set.
+    /// The pictures before utheme's first change (one per desktop; "" where macOS didn't say,
+    /// `DesktopPicture`), and the one it last set.
     struct Saved: Codable { var original: [String]; var ours: String }
 
     static func savedURL(_ paths: Paths) -> URL { paths.stateDir.appendingPathComponent("wallpaper.json") }
@@ -131,7 +136,33 @@ struct WallpaperAdapter: Adapter {
             return out
             """], timeout: 5)
         guard r.ok else { return nil }
-        return r.stdout.split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
+        // One line per desktop, then blank ones; an empty line between keeps its place.
+        var lines = r.stdout.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        while lines.last == "" { lines.removeLast() }
+        return lines
+    }
+
+    /// The pictures worth saving as the user's own: not utheme's (left on the desktop because
+    /// there was nothing to put back), and "" where macOS doesn't name one.
+    static func originals(_ now: [String], _ paths: Paths) -> [String] {
+        let ours = [paths.dataDir, paths.configDir].map { $0.path + "/" }
+        return now.map { p in ours.contains { p.hasPrefix($0) } ? "" : DesktopPicture.known(p) ?? "" }
+    }
+
+    static func saved(_ paths: Paths) -> Saved? {
+        (try? Data(contentsOf: savedURL(paths))).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }
+    }
+
+    /// Whether a desktop's own wallpaper is (or, before the first change, would be) one utheme
+    /// can't put back.
+    static func cantRestore(_ paths: Paths, _ sys: SystemRunner) -> Bool {
+        let original = saved(paths)?.original ?? desktops(sys) ?? []
+        return original.contains { DesktopPicture.known($0) == nil }
+    }
+
+    func warnings(_ ctx: PlanContext) -> [String] {
+        guard let s = Self.saved(ctx.paths), s.original.contains(where: { DesktopPicture.known($0) == nil }) else { return [] }
+        return ["the wallpaper you had before utheme was dynamic (or otherwise not a picture file), so turning this off can't put it back; choose it again in System Settings → Wallpaper"]
     }
 
     static func setDesktop(_ index: Int, to path: String, _ sys: SystemRunner) {
@@ -143,36 +174,46 @@ struct WallpaperAdapter: Adapter {
     /// Remembers the user's pictures before the first change, so disable can put them back.
     static func set(_ url: URL, _ actx: ApplyContext) -> String? {
         let file = savedURL(actx.paths)
-        var saved = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }
-        if saved == nil {
-            guard let original = desktops(actx.system) else {
+        func write(_ s: Saved) -> Bool {
+            guard let data = try? JSONEncoder().encode(s) else { return false }
+            return (try? atomicWrite(data, to: file)) != nil
+        }
+        let before = saved(actx.paths)
+        var record: Saved
+        if let before { record = before } else {
+            guard let now = desktops(actx.system) else {
                 return "left untouched for safety: couldn't read the current wallpaper to restore it later"
             }
-            saved = Saved(original: original, ours: url.path)
+            record = Saved(original: originals(now, actx.paths), ours: url.path)
+            // On disk before the change, so a crash in between can't lose them.
+            guard write(record) else { return "left untouched for safety: couldn't save the current wallpaper to restore it later" }
         }
-        if let err = MacSystem.setWallpaper(url, actx.system) { return err }
-        saved?.ours = url.path
-        if let data = try? JSONEncoder().encode(saved) {
-            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? atomicWrite(data, to: file)
+        if let err = MacSystem.setWallpaper(url, actx.system) {
+            if before == nil { try? FileManager.default.removeItem(at: file) }
+            return err
         }
-        return nil
+        record.ours = url.path
+        return write(record) ? nil : "couldn't record the wallpaper change"
     }
 
     /// Puts back the user's picture on every desktop still showing utheme's.
-    func cleanup(_ ctx: PlanContext) { Self.restore(ctx.paths, ctx.system) }
+    func cleanup(_ ctx: PlanContext) -> [String] { [Self.restore(ctx.paths, ctx.system)].compactMap { $0 } }
 
     /// The user's own pictures back on every desktop still showing utheme's; a desktop they
     /// changed since keeps theirs. Forgets the saved pictures (the next change saves anew).
-    static func restore(_ paths: Paths, _ sys: SystemRunner) {
-        let file = savedURL(paths)
-        guard let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
+    /// Returns a message when a desktop's wallpaper wasn't a picture utheme could save: it
+    /// keeps the one it has, never a stand-in.
+    static func restore(_ paths: Paths, _ sys: SystemRunner) -> String? {
+        guard let saved = saved(paths) else { return nil }
+        var lost = false
         if let now = desktops(sys) {
             for (i, current) in now.enumerated() where current == saved.ours {
-                if let original = saved.original[safe: i] ?? saved.original.first { setDesktop(i, to: original, sys) }
+                if let original = DesktopPicture.known(saved.original[safe: i] ?? saved.original.first) { setDesktop(i, to: original, sys) }
+                else { lost = true }
             }
         }
-        try? FileManager.default.removeItem(at: file)
+        try? FileManager.default.removeItem(at: savedURL(paths))
+        return lost ? "couldn't put back the wallpaper you had before utheme: it was dynamic (or otherwise not a picture file); choose it again in System Settings → Wallpaper" : nil
     }
 }
 
@@ -282,10 +323,11 @@ struct TerminalAppAdapter: Adapter {
         return nil
     }
 
-    func cleanup(_ ctx: PlanContext) {
-        guard ctx.system.isMac else { return }
-        if let s = ctx.system.scratch { s.note("remove the “utheme” Terminal.app profile"); return }
+    func cleanup(_ ctx: PlanContext) -> [String] {
+        guard ctx.system.isMac else { return [] }
+        if let s = ctx.system.scratch { s.note("remove the “utheme” Terminal.app profile"); return [] }
         Self.removeProfile(prefs: UserDefaults(suiteName: Self.domain),
                            backups: ctx.paths.stateDir.appendingPathComponent("backups/\(info.id)"))
+        return []
     }
 }

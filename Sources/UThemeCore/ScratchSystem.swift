@@ -185,7 +185,7 @@ public final class ScratchSystem: SystemRunner, @unchecked Sendable {
         struct Contents: Codable {
             var defaults: [String: Entry] = [:]
             /// One fake screen until something sets it; never the real desktop.
-            var desktops: [String] = ["(scratch desktop)"]
+            var desktops: [String] = ["/scratch/desktop.png"]
         }
 
         let file: URL
