@@ -2,7 +2,7 @@ import XCTest
 @testable import UThemeCore
 import UThemeKit
 
-/// The large live preview's role mapping (docs/NEXT.md track C): every bundled theme gives
+/// The large live preview's role mapping: every bundled theme gives
 /// readable chrome, light themes stay light, greys get graphite, and missing keys don't break it.
 final class ScenePaletteTests: XCTestCase {
     func bundled() throws -> [Theme] {

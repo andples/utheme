@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 import UThemeKit
 
-/// The large live preview (docs/NEXT.md track C): a theme on a whole Mac desktop, filling
+/// The large live preview: a theme on a whole Mac desktop, filling
 /// the screen. Three pages (desktop, terminal, editor; ↑ ↓), the picker's themes in order
 /// (← →), Apply ⏎ or space, a random theme (s), ? for the keys, P or esc back to the picker. Keys live in
 /// `PickerState.handlePreview`.

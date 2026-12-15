@@ -1,8 +1,7 @@
 # utheme on Linux: maintainer's guide
 
-One repo, one shared core, a macOS build and a Linux build on top (docs/NEXT.md, "Linux
-build"). The themes, the integrations, Omarchy parity and the safety rules are shared, so
-fixes reach both platforms. Read CLAUDE.md (rules), SAFETY.md and DESIGN.md first.
+One repo, one shared core, a macOS build and a Linux build on top. The themes, the
+integrations, Omarchy parity and the safety rules are shared, so fixes reach both platforms. Read CLAUDE.md (rules), SAFETY.md and DESIGN.md first.
 
 ## Layout
 
@@ -46,7 +45,7 @@ public protocol Platform: Sendable {
 
 ## Build and test
 
-In Docker (what the owner runs on the Mac; colima works):
+In Docker (colima works on a Mac):
 
 ```sh
 ./scripts/linux-test.sh                    # swift build + swift test, image swift:6.1

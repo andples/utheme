@@ -1,7 +1,7 @@
 import Foundation
 
 /// The roles the large live preview (and the Studio canvas) paint with, worked out from a
-/// theme's resolved palette the way the real integrations read it (docs/NEXT.md track C):
+/// theme's resolved palette the way the real integrations read it:
 ///
 /// - terminals use `color0–15`, `background` / `foreground`, `cursor` and the selection
 ///   pair, as the Ghostty / kitty / Alacritty templates write them;

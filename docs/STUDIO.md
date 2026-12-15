@@ -95,7 +95,7 @@ maker) that can go full screen; while it's open the app's activation policy swit
 - **⌘P** hides the canvas's secondary tiles and keeps the terminal + editor (same key
   as the picker's preview toggle).
 
-### Simple mode: core and auto keys (built 2026-11-24, TESTING §6c-8)
+### Simple mode: core and auto keys (built 2026-11-24)
 
 The owner found ~27 keys too much to configure. The Roles list has a **Simple / All**
 toggle at the top (Simple by default, remembered in UserDefaults `studioRolesSimple`).
@@ -169,7 +169,7 @@ snapshots restore colours, not the auto set.
 - **Meta**: name, family, author, license, tags, `[macos] appearance/accent`,
   `variant_of`: the `utheme.toml` fields, edited in a sheet.
 
-### Studio tricks: Shuffle, harmonies, paths (built 2026-11-21, TESTING §6c-4)
+### Studio tricks: Shuffle, harmonies, paths (built 2026-11-21)
 
 Maths in `PaletteGen` (UThemeCore, PaletteGenTests); UI in `Studio/StudioTricks.swift`
 (toolbar **Shuffle** popover). Everything goes through `StudioModel.edit`, so undo, the
@@ -377,7 +377,7 @@ handling for `--studio`.
    key; "used by"; per-integration rendered files and diffs (`Engine.plan(draft:)`);
    style toggle.
 
-   *Built 2026-11-20 (TESTING.md §6c-2), as decided while building:*
+   *Built 2026-11-20, as decided while building:*
    - The canvas shows the large preview's tiles (`SceneCanvas` pages + the phase 1
      close-up) from a `ScenePalette` of the live draft; no Studio-only tile code. Zed's
      own chrome isn't a separate tile: the VS Code-style editor page stands for editor chrome.
@@ -402,7 +402,7 @@ handling for `--studio`.
 3. **Try and compare.** Try-on-system for unsaved drafts, A/B compare and split,
    history strip, wallpaper management and extraction.
 
-   *Built 2026-11-20 (TESTING.md §6c-3, StudioTryTests), as decided while building:*
+   *Built 2026-11-20 (StudioTryTests), as decided while building:*
    - **Trials are journaled in state.json** (`State.trial`: what was tried, the theme to go
      back to, the draft id). `Engine.tryTheme` / `tryDraft` / `revertTrial`; any other full
      apply clears it. The app reverts a leftover trial at launch (crash) and reverts before
@@ -437,7 +437,7 @@ handling for `--studio`.
 
 Overlays and pages on the canvas that leave the shared `Views/Scene/*` tiles untouched
 (code: `UThemeCore/{VisionSim,ScenePair,RoleMap}.swift`, `Studio/StudioOverlays.swift`,
-`Studio/StudioTestScreens.swift`; tests: StudioTricksTests; TESTING §6c-4).
+`Studio/StudioTestScreens.swift`; tests: StudioTricksTests).
 - **Vision** (eye menu): Normal / Protanopia / Deuteranopia / Tritanopia / Grayscale.
   `VisionMode.simulate(Palette)` runs Machado 2009 (severity 1.0, linear RGB) over every
   colour value, and the canvas (and B) draws from that palette, so every tile is simulated
@@ -453,24 +453,6 @@ Overlays and pages on the canvas that leave the shared `Views/Scene/*` tiles unt
 - **Role map** (Inspector): `RoleMap.table`, what a key paints in each app, read off the
   bundled templates by hand; tests check keys are Studio keys and apps bundled adapters.
 
-## Open questions for the owner
-
-Answered 2026-11-20: Q1 save a copy, Q2 write `color0–15` only when changed (flagged
-"overridden"), Q3 Dock icon while open, Q4 the maker stays separate, Q5 overrides stay
-import-only, Q6 one shared syntax approximation.
-
-1. Editing a built-in: save a copy (proposed) or allow "edit in place" by shadowing it
-   in `~/.config/utheme/themes` with the same id?
-2. Should the Studio write `color0–15` explicitly when a user edits them, given Omarchy
-   derives them from the named colours? (Proposed: only when changed, flagged
-   "overridden".)
-3. Dock icon while the Studio is open (proposed yes), or stay a pure accessory app?
-4. Should the maker eventually become a mode of the Studio, or stay a separate small
-   window? (Proposed: stay separate; it's the quick path.)
-5. Editable override files in phase 4: worth it, or keep overrides import-only?
-6. Is the editor tile's syntax mapping per integration (show "as Zed sees it" vs "as
-   Neovim sees it"), or one shared approximation?
-
 ## Risks
 
 - **Parity drift.** Any Studio-side derivation would fork from Omarchy. Mitigation:
@@ -482,7 +464,7 @@ import-only, Q6 one shared syntax approximation.
 - **System churn while trying.** Live edits during Try could re-apply constantly.
   Mitigation: debounce; Try is explicit, never automatic.
 - **Scope.** This can grow into a design tool. Phases keep the MVP to what the maker's
-  "All colours" disclosure can't do well; later phases need the owner's go-ahead.
+  "All colours" disclosure can't do well.
 - **Safety.** Override files are user-authored text fed to apps. They go through the
   same `override_deny` checks as imports, and nothing leaves utheme's folders until an
   integration that's already enabled applies them.

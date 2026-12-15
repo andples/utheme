@@ -88,7 +88,7 @@ public final class Engine: @unchecked Sendable {
     }
 
     /// The runner used when none is passed in: the live system, or a `ScratchSystem` around
-    /// it from a scratch home, which must not change the real desktop (TESTING.md §4).
+    /// it from a scratch home, which must not change the real desktop.
     public static func defaultSystem(for paths: Paths) -> SystemRunner {
         let live = LiveSystem(home: paths.home)
         return paths.isRealHome ? live : ScratchSystem(inner: live, paths: paths)

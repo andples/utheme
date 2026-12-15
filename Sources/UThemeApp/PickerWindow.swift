@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// The picker as a "peek", like the owner's Peek app: a rounded panel in the middle of the
+/// The picker as a "peek", like Peek: a rounded panel in the middle of the
 /// screen under the mouse with the rest dimmed, opened by the hotkey or the menu bar icon.
 /// It doesn't hang from the menu bar, so a full-screen app, Hidden Bar or the notch can't
 /// stop it showing. Esc, a click outside, or switching apps closes it and hands focus back.

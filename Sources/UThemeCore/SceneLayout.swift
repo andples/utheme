@@ -3,7 +3,7 @@ import Foundation
 import CoreGraphics // CGSize/CGRect Equatable on Darwin (Foundation alone lacks it)
 #endif
 
-/// Where the large preview's windows sit (docs/NEXT.md track C), for a scene of any size.
+/// Where the large preview's windows sit, for a scene of any size.
 ///
 /// The scene is laid out in points at the screen's own size (`logicalSize(for:)`) and drawn
 /// at scale 1, like real windows on a real desktop: nothing is ever scaled up, so text and

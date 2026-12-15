@@ -3,7 +3,7 @@ import XCTest
 import UThemeKit
 
 /// A scratch home (`UTHEME_HOME`) must leave the real desktop alone: wallpaper, light/dark,
-/// accent and other macOS defaults, and running apps (TESTING.md §4).
+/// accent and other macOS defaults, and running apps.
 final class ScratchSystemTests: XCTestCase {
     var home: URL!
     var paths: Paths!

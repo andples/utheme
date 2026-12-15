@@ -4,9 +4,7 @@ One theme, applied everywhere on the Mac: terminal, editor, shell tools, wallpap
 system appearance, and as many apps as can be reached. It's Omarchy's theme
 switching brought to macOS, plus a menu bar app with an Arc-style picker.
 
-Status (2026-10-18): M0–M4 implemented. The engine and CLI are tested on Linux, and the
-menu bar app is written; macOS verification is pending (TESTING.md). Decisions made
-while building are in §12.
+Decisions made while building are in §12.
 
 ---
 

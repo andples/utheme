@@ -177,4 +177,4 @@ themes indexed and queried well under a frame. Kit: starter/migration rules, ins
 code round trip for every built-in (decode(encode(t)) gives the same 22 colours, name and
 mode), CRC/length/version errors, import idempotence and id clashes, and that a code
 import writes nothing outside `~/.config/utheme/themes`. App (Mac only): the + card, the
-Store window (TESTING.md §6e), install/remove reflected in the picker at once, import code preview, copy code.
+Store window, install/remove reflected in the picker at once, import code preview, copy code.
