@@ -301,5 +301,14 @@ func renderer(for theme: Theme, _ ctx: PlanContext) -> TemplateRenderer {
     context["paths.current"] = ctx.paths.current.path
     context["paths.home"] = ctx.paths.home.path
     context["paths.current_tilde"] = ctx.paths.tildify(ctx.paths.current)
-    return TemplateRenderer(palette: theme.palette, context: context)
+    // Omarchy lets a colour hold spaces and dashes, which in FZF_DEFAULT_OPTS would add
+    // options of the theme's choosing (--preview runs a command). One word is enough for
+    // any colour the templates write; plain hex values are untouched.
+    var values = theme.palette.values
+    let known = TemplateKeys.resolvedKeys.union(["accent"])
+    for (k, v) in values where v.contains(" ")
+        && (known.contains(k) || TemplateRenderer.suffixes.contains { k.hasSuffix($0.0) && known.contains(String(k.dropLast($0.0.count))) }) {
+        values[k] = v.split(separator: " ").first.map(String.init) ?? ""
+    }
+    return TemplateRenderer(palette: Palette(values: values, warnings: theme.palette.warnings), context: context)
 }

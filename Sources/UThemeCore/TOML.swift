@@ -18,7 +18,7 @@ public indirect enum TOMLValue: Equatable, Sendable {
     public var int: Int? {
         switch self {
         case .integer(let i): return i
-        case .float(let d): return Int(d)
+        case .float(let d): return Int(exactly: d.rounded(.towardZero))
         default: return nil
         }
     }
@@ -47,7 +47,7 @@ public indirect enum TOMLValue: Equatable, Sendable {
 
 public enum TOML {
     public static func parse(_ text: String) throws -> TOMLValue {
-        var p = Parser(Array(text.unicodeScalars))
+        var p = Parser(Array((text.unicodeScalars.first == "\u{FEFF}" ? text.unicodeScalars.dropFirst() : text.unicodeScalars[...])))
         return .table(try p.document())
     }
 
@@ -83,6 +83,7 @@ private struct Parser {
     let s: [Unicode.Scalar]
     var i = 0
     var line = 1
+    var depth = 0
 
     init(_ s: [Unicode.Scalar]) { self.s = s }
 
@@ -194,6 +195,10 @@ private struct Parser {
 
     mutating func value() throws -> TOMLValue {
         guard let c = peek else { throw fail("expected value") }
+        // A file of nothing but "[" would otherwise run out of stack.
+        depth += 1
+        defer { depth -= 1 }
+        guard depth < 100 else { throw fail("nested too deeply") }
         switch c {
         case "\"":
             if match("\"\"\"") { return .string(try multilineBasic()) }

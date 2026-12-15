@@ -13,7 +13,7 @@ paths = ["~/.config/alacritty"]
 template = "alacritty.toml.tpl"
 output = "alacritty.toml"
 override = "alacritty.toml"
-override_deny = ['^\s*(program|args|shell|working_directory|import)\b', '^\s*\[terminal\.shell\]']
+override_deny = ['''^\s*["']?(program|args|shell|working_directory|import|command|terminal|env|general|hints|bell|keyboard|mouse)\b''', '''^\s*\[+\s*["']?(terminal|env|general|hints|bell|keyboard|mouse)\b''']
 
 [[hook]]
 files = ["~/.config/alacritty/alacritty.toml"]

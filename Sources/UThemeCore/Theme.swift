@@ -100,19 +100,23 @@ public struct Theme: Sendable, Identifiable, Equatable {
 
     static func parseMeta(_ t: TOMLValue) -> ThemeMeta {
         var m = ThemeMeta()
-        m.name = t["name"]?.string
-        m.family = t["family"]?.string
-        m.variantOf = t["variant_of"]?.string
-        m.author = t["author"]?.string
-        m.license = t["license"]?.string
-        m.source = t["source"]?.string
-        m.collection = t["collection"]?.string
-        m.added = t["added"]?.string
-        m.tags = t["tags"]?.stringArray ?? []
+        // A theme can come from anyone. These land in generated files (some of them run: the
+        // shell integration's, Neovim's) and in terminals, so no line breaks or escapes.
+        func text(_ k: String) -> String? { t[k]?.string.map(oneLine) }
+        m.name = text("name")
+        m.family = text("family")
+        m.variantOf = text("variant_of")
+        m.author = text("author")
+        m.license = text("license")
+        m.source = text("source")
+        m.collection = text("collection")
+        m.added = text("added")
+        m.tags = (t["tags"]?.stringArray ?? []).map(oneLine)
         if let native = t["native"]?.table {
             flatten(native, prefix: "native", into: &m.native)
             // Strip the "native." prefix: keys are stored relative.
             m.native = Dictionary(uniqueKeysWithValues: m.native.map { (String($0.key.dropFirst(7)), $0.value) })
+                .filter { isSafeNative($0.key, $0.value) }
         }
         if let mac = t["macos"]?.table {
             m.appearance = mac["appearance"]?.string
@@ -138,7 +142,26 @@ public struct Theme: Sendable, Identifiable, Equatable {
 
     /// A theme name that can go into settings.json / AppleScript safely.
     static func isSafeLabel(_ s: String) -> Bool {
-        !s.isEmpty && s.count < 120 && !s.unicodeScalars.contains { $0.value < 0x20 || $0 == "\"" || $0 == "\\" }
+        !s.isEmpty && s.count < 120 && !s.unicodeScalars.contains { isBreak($0) || $0 == "\"" || $0 == "\\" }
+    }
+
+    /// Control characters and Unicode line breaks.
+    static func isBreak(_ u: Unicode.Scalar) -> Bool {
+        u.value < 0x20 || (0x7f...0x9f).contains(u.value) || u.value == 0x2028 || u.value == 0x2029
+    }
+
+    /// `s` with every control character or line break turned into a space.
+    static func oneLine(_ s: String) -> String {
+        guard s.unicodeScalars.contains(where: isBreak) else { return s }
+        return String(String.UnicodeScalarView(s.unicodeScalars.map { isBreak($0) ? " " : $0 }))
+    }
+
+    /// Whether a `[native]` entry may reach the templates: a plain label (BAT_THEME puts it
+    /// in shell quotes), under a key that can't pass for a transformed one: a theme setting
+    /// `colorscheme_json` itself would be pasted into Neovim's Lua unquoted.
+    static func isSafeNative(_ key: String, _ value: String) -> Bool {
+        isSafeLabel(value) && !value.contains(where: { "'`$".contains($0) })
+            && !TemplateRenderer.suffixes.contains { key.hasSuffix($0.0) }
     }
 
     static func isSafeExtensionID(_ s: String) -> Bool {
@@ -157,8 +180,9 @@ public struct Theme: Sendable, Identifiable, Equatable {
     /// Values exposed to templates beyond the palette.
     public var templateContext: [String: String] {
         var ctx: [String: String] = [
-            "theme.id": id,
-            "theme.name": name,
+            "theme.id": String(id.map { $0.unicodeScalars.contains { Theme.isBreak($0) || "'\"\\`$".unicodeScalars.contains($0) } ? "-" : $0 }),
+            // In comments of every kind of file, CSS's included.
+            "theme.name": Theme.oneLine(name).replacingOccurrences(of: "*/", with: "* /"),
             "theme.mode": palette.mode,
             "theme.is_light": palette.isLight ? "true" : "",
             "theme.is_dark": palette.isLight ? "" : "true",

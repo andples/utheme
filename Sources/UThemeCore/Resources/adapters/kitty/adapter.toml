@@ -13,7 +13,7 @@ paths = ["~/.config/kitty"]
 template = "kitty.conf.tpl"
 output = "kitty.conf"
 override = "kitty.conf"
-override_deny = ['^\s*(shell|startup_session|include|globinclude|envinclude|listen_on|allow_remote_control|kitty_mod|map|launch|exe_search_path|env)\b']
+override_deny = ['^\s*(shell|shell_integration|startup_session|include|globinclude|envinclude|geninclude|watcher|action_alias|kitten_alias|mouse_map|remote_control_password|editor|open_url_with|command_on_bell|clipboard_control|listen_on|allow_remote_control|kitty_mod|map|launch|exe_search_path|env)\b']
 
 [[hook]]
 files = ["~/.config/kitty/kitty.conf"]

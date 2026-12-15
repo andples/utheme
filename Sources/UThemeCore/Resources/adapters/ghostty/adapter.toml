@@ -13,7 +13,7 @@ paths = ["~/.config/ghostty", "~/Library/Application Support/com.mitchellh.ghost
 template = "ghostty.conf.tpl"
 output = "ghostty.conf"
 override = "ghostty.conf"
-override_deny = ['^\s*(command|initial-command|shell-integration|custom-shader|config-file)\b']
+override_deny = ['^\s*(command|initial-command|shell-integration|custom-shader|config-file|config-default-files|theme|keybind|env|input|working-directory|link|bell-audio-path|gtk-custom-css|abnormal-command-exit-runtime)\b']
 
 [[hook]]
 files = ["~/.config/ghostty/config", "~/.config/ghostty/config.ghostty",
