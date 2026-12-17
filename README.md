@@ -14,15 +14,28 @@ utheme is an early version, and some parts are unfinished.
 
 Requires macOS 14 or later and Swift.
 
+With Homebrew:
+
+```sh
+brew tap andples/tap
+brew trust andples/tap   # needed on Homebrew 6 and later
+brew install andples/tap/utheme
+ln -sf "$(brew --prefix)/opt/utheme/utheme.app" /Applications/utheme.app
+```
+
+Or from a clone of this repo:
+
 ```sh
 ./scripts/build-app.sh --install
 ```
 
-This builds `utheme.app` into `/Applications`. Open it and choose which apps to theme. macOS asks
-for permission to control System Events, which utheme uses to change light/dark mode and the
-wallpaper.
+The script builds `utheme.app` into `/Applications`.
 
-To use `utheme` in the terminal, go to Settings → General → Install `utheme` Command.
+Open utheme and choose which apps to theme. macOS asks for permission to control System Events,
+which utheme uses to change light/dark mode and the wallpaper.
+
+Homebrew also installs the `utheme` command. With the script, go to Settings → General → Install
+`utheme` Command to use it in the terminal.
 
 ## Supported apps
 
